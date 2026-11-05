@@ -77,6 +77,7 @@ function useNavGroups(): NavGroup[] {
           },
           { key: '/circle/mai2', icon: ShieldStar, label: texts.nav.mai2Circle, match: prefix('/circle') },
           { key: '/rank/mai2', icon: Trophy, label: texts.nav.mai2Rank, match: exact('/rank/mai2') },
+          { key: '/friends/mai2', icon: UsersThree, label: texts.nav.mai2Friends, match: exact('/friends/mai2') },
           { key: '/games/mai2/songs', icon: MusicNotes, label: texts.nav.mai2Music, match: exact('/games/mai2/songs') },
         ],
       },

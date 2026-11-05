@@ -31,6 +31,7 @@ import { CollectiblesPage } from '@/features/chu3/pages/Collectibles'
 import { On9CollectiblesPage } from '@/features/ongeki/pages/On9Collectibles'
 import { Mai2CollectiblesPage } from '@/features/mai2/pages/Mai2Collectibles'
 import { Mai2CirclePage } from '@/features/mai2/pages/Mai2Circle'
+import { Mai2FriendsPage } from '@/features/mai2/pages/Mai2Friends'
 import { Mai2RankPage } from '@/features/mai2/pages/Mai2Rank'
 import { On9StoryPage } from '@/features/ongeki/pages/On9Story'
 import { Chu3FavoritesPage } from '@/features/chu3/pages/Chu3Favorites'
@@ -88,6 +89,7 @@ export default function App() {
                       <Route path="/collectibles/ongeki" element={<On9CollectiblesPage />} />
                       <Route path="/collectibles/mai2" element={<Mai2CollectiblesPage />} />
                       <Route path="/circle/mai2" element={<Mai2CirclePage />} />
+                      <Route path="/friends/mai2" element={<Mai2FriendsPage />} />
                       <Route path="/rank/mai2" element={<Mai2RankPage />} />
                       <Route path="/on9-story" element={<On9StoryPage />} />
                       <Route path="/pictures" element={<MaiPhotoPage />} />

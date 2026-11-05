@@ -312,6 +312,80 @@ export interface Chu3RivalEntry {
   addedAt: string
 }
 
+// maimai DX rival (favorite_rival in maimai2_user_general_data, detail id — not card extId).
+export interface Mai2RivalEntry {
+  rivalId: number
+  username: string
+  userName: string
+  playerRating: number
+  highestRating: number
+  iconId: number
+  plateId: number
+  titleId: number
+  lastPlayDate: string
+}
+
+export interface Mai2RivalScore {
+  achievement: number
+  deluxscoreMax: number
+  comboStatus: number
+  syncStatus: number
+  scoreRank: number
+  playCount: number
+}
+
+export interface Mai2RivalCompareRow {
+  musicId: number
+  level: number
+  mine: Mai2RivalScore | null
+  rival: Mai2RivalScore | null
+  result: 'win' | 'lose' | 'draw' | null
+}
+
+export interface Mai2RivalCompare {
+  rival: Mai2RivalEntry
+  wins: number
+  losses: number
+  draws: number
+  rows: Mai2RivalCompareRow[]
+}
+
+// Per-chart nationwide stats from /api/v2/game/mai2/music-stats.
+export interface Mai2ChartLeaderEntry {
+  rank: number
+  userName: string | null
+  anonymous: boolean
+  achievement: number
+  deluxscoreMax: number
+  comboStatus: number
+  syncStatus: number
+  scoreRank: number
+}
+
+export interface Mai2ChartStats {
+  level: number
+  plays: number
+  players: number
+  avgAchievement: number
+  maxAchievement: number
+  scoreRanks: Record<string, number>
+  comboStatuses: Record<string, number>
+  syncStatuses: Record<string, number>
+  myRank: number | null
+  leaderboard: Mai2ChartLeaderEntry[]
+}
+
+export interface Mai2MusicStats {
+  musicId: number
+  levels: Mai2ChartStats[]
+}
+
+// /api/v2/game/mai2/music-stats-summary: musicId -> {plays, players}
+export type Mai2MusicStatsSummary = Record<
+  string,
+  { plays: number; players: number }
+>
+
 export interface OngekiRivalEntry {
   rivalExtId: number
   userName: string

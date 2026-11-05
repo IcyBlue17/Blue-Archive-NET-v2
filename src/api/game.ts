@@ -18,6 +18,10 @@ import type {
   Chu3UserMusicDetail,
   Mai2FriendBattle,
   Mai2FriendSeasonRanking,
+  Mai2MusicStats,
+  Mai2MusicStatsSummary,
+  Mai2RivalCompare,
+  Mai2RivalEntry,
   Mai2UserUdemae,
   GameName,
   GamePlayRecord,
@@ -519,6 +523,36 @@ export async function mai2CircleRequestReject(id: number) {
   return userPost('/api/v2/game/mai2/circle-request-reject', {
     requestId: String(id),
   }) as Promise<{ status: string }>
+}
+
+export async function mai2RivalList() {
+  return userPost('/api/v2/game/mai2/rival/list', {}) as Promise<Mai2RivalEntry[]>
+}
+
+export async function mai2RivalAdd(username: string) {
+  return userPost('/api/v2/game/mai2/rival/add', { username }) as Promise<Mai2RivalEntry>
+}
+
+export async function mai2RivalRemove(rivalId: number) {
+  return userPost('/api/v2/game/mai2/rival/remove', {
+    rivalId: String(rivalId),
+  }) as Promise<void>
+}
+
+export async function mai2RivalMusic(rivalId: number) {
+  return userPost('/api/v2/game/mai2/rival/music', {
+    rivalId: String(rivalId),
+  }) as Promise<Mai2RivalCompare>
+}
+
+export async function mai2MusicStats(musicId: number, limit?: number) {
+  const params: Record<string, string> = { musicId: String(musicId) }
+  if (typeof limit === 'number') params.limit = String(limit)
+  return userPost('/api/v2/game/mai2/music-stats', params) as Promise<Mai2MusicStats>
+}
+
+export async function mai2MusicStatsSummary() {
+  return userPost('/api/v2/game/mai2/music-stats-summary', {}) as Promise<Mai2MusicStatsSummary>
 }
 
 export async function mai2UserDetail(username: string) {

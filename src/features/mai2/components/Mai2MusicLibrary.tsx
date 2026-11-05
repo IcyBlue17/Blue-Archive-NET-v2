@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useQuery } from '@tanstack/react-query'
 import {
   chartExists,
   chartRating,
@@ -14,7 +15,14 @@ import { imgCross } from "@/lib/imgSign";
 import { musicJacketUrl } from "@/lib/musicCover";
 import { buildPageNumbers } from "@/lib/pagination";
 import { getAppTexts } from "@/content/texts";
-import type { GamePlayRecord, Mai2UserMusicDetail } from "@/lib/types";
+import * as gameApi from '@/api/game'
+import { qk } from '@/lib/query'
+import type {
+  GamePlayRecord,
+  Mai2ChartStats,
+  Mai2MusicStatsSummary,
+  Mai2UserMusicDetail,
+} from "@/lib/types";
 import type { MusicMetaLite } from "@/lib/scoring";
 import { Button, Checkbox, Input, Select, Typography } from 'antd'
 import { SectionCard } from '@/components/ui/SectionCard'
@@ -61,6 +69,109 @@ function orderedVersions(rows: SongRow[]): string[] {
   return [...set].sort();
 }
 
+// Horizontal share bar for a {bucket: count} distribution; buckets with no rows are skipped.
+function DistBar({
+  title,
+  dist,
+  labels,
+}: {
+  title: string
+  dist: Record<string, number>
+  labels: (bucket: number) => string
+}) {
+  const entries = Object.entries(dist)
+    .map(([k, v]) => ({ bucket: Number(k), count: Number(v) }))
+    .filter((e) => Number.isFinite(e.bucket) && e.count > 0)
+    .sort((a, b) => b.bucket - a.bucket)
+  const total = entries.reduce((s, e) => s + e.count, 0)
+  if (!entries.length || !total) return null
+  return (
+    <div>
+      <div className="text-app-subtle text-xs">{title}</div>
+      <div className="bg-app-recessed mt-1 flex h-3 overflow-hidden rounded-full">
+        {entries.map((e) => (
+          <div
+            key={e.bucket}
+            className="bg-app-brand"
+            style={{ width: `${(e.count / total) * 100}%`, opacity: 0.45 + (0.55 * entries.indexOf(e)) / Math.max(1, entries.length - 1 || 1) }}
+            title={`${labels(e.bucket)} ${e.count}`}
+          />
+        ))}
+      </div>
+      <div className="text-app-subtle mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+        {entries.map((e) => (
+          <span key={e.bucket}>
+            {labels(e.bucket)} {e.count}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const mai2ScoreRankLabel = (bucket: number) => {
+  // scoreRank is 1-based over the SSS+..D ladder (0 = no rank yet).
+  const ladder = ['SSS+', 'SSS', 'SS+', 'SS', 'S+', 'S', 'AAA', 'AA', 'A', 'BBB', 'BB', 'B', 'C', 'D']
+  return bucket >= 1 && bucket <= ladder.length ? ladder[bucket - 1] : `#${bucket}`
+}
+
+function NationwideSection({ stats, texts }: { stats: Mai2ChartStats | undefined; texts: ReturnType<typeof getAppTexts> }) {
+  if (!stats) {
+    return <Text className="text-app-subtle mt-3 block text-sm">{texts.mai2MusicLibrary.noData}</Text>
+  }
+  return (
+    <div className="border-app-line mt-3 rounded-lg border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Text strong className="text-sm">{texts.mai2MusicLibrary.nationwide}</Text>
+        {stats.myRank != null ? (
+          <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand">
+            {texts.mai2MusicLibrary.myNationwideRank(stats.myRank)}
+          </span>
+        ) : null}
+      </div>
+      <div className="text-app-subtle mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+        <span>{texts.mai2MusicLibrary.plays}: {stats.plays}</span>
+        <span>{texts.mai2MusicLibrary.nationwidePlayers(stats.players)}</span>
+        <span>{texts.mai2MusicLibrary.avgAchievement}: {(stats.avgAchievement / 10000).toFixed(2)}%</span>
+        <span>{texts.mai2MusicLibrary.bestScore}: {(stats.maxAchievement / 10000).toFixed(4)}%</span>
+      </div>
+      <div className="mt-3 space-y-3">
+        <DistBar title={texts.mai2MusicLibrary.rankDist} dist={stats.scoreRanks} labels={mai2ScoreRankLabel} />
+        <DistBar title={texts.mai2MusicLibrary.comboDist} dist={stats.comboStatuses} labels={comboLabel} />
+        <DistBar title={texts.mai2MusicLibrary.syncDist} dist={stats.syncStatuses} labels={syncLabel} />
+      </div>
+      {stats.leaderboard.length ? (
+        <div className="mt-3">
+          <div className="text-app-subtle text-xs">{texts.mai2MusicLibrary.leaderboard}</div>
+          <div className="mt-1 max-h-56 overflow-y-auto">
+            <table className="w-full text-sm">
+              <tbody>
+                {stats.leaderboard.map((row) => {
+                  const combo = comboLabel(row.comboStatus)
+                  return (
+                    <tr key={row.rank} className="border-app-line border-b last:border-0">
+                      <td className="text-app-subtle w-10 py-1">#{row.rank}</td>
+                      <td className="truncate py-1 pr-2">
+                        {row.anonymous || !row.userName ? texts.mai2MusicLibrary.anonymous : row.userName}
+                      </td>
+                      <td className="py-1 pr-2 text-right font-semibold">
+                        {(row.achievement / 10000).toFixed(4)}%
+                      </td>
+                      <td className="text-app-subtle w-24 py-1 text-right text-xs">
+                        <RankText rank={rank(row.achievement)} />{combo ? ` ${combo}` : ''}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function Mai2MusicLibrary({
   musicById,
   detailRows,
@@ -77,6 +188,11 @@ export function Mai2MusicLibrary({
   locale?: "zh" | "en";
 }) {
   const texts = getAppTexts(locale);
+  const statsSummaryQuery = useQuery<Mai2MusicStatsSummary>({
+    queryKey: qk.mai2MusicStatsSummary,
+    queryFn: async () => gameApi.mai2MusicStatsSummary(),
+  })
+  const statsSummary = statsSummaryQuery.data ?? {}
   const [key, setKey] = useState("");
   const [onlyPlayed, setOnlyPlayed] = useState(false);
   const [genre, setGenre] = useState("");
@@ -193,6 +309,18 @@ export function Mai2MusicLibrary({
 
   const pickCover = picked ? musicJacketUrl("mai2", picked.musicId) : "";
 
+  const statsQuery = useQuery({
+    queryKey: picked ? qk.mai2MusicStats(picked.musicId) : ['mai2-music-stats', 'none'],
+    enabled: picked != null,
+    placeholderData: (old) => old,
+    queryFn: async () => gameApi.mai2MusicStats(picked!.musicId),
+  })
+  const statsByLevel = useMemo(() => {
+    const map = new Map<number, Mai2ChartStats>()
+    statsQuery.data?.levels.forEach((lv) => map.set(lv.level, lv))
+    return map
+  }, [statsQuery.data])
+
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.9fr)]">
       <SectionCard className="min-w-0">
@@ -287,6 +415,7 @@ export function Mai2MusicLibrary({
           ) : list.length ? (
             list.map((row) => {
               const cover = musicJacketUrl("mai2", row.musicId);
+              const wide = statsSummary[String(row.musicId)];
               return (
                 <button
                   key={row.musicId}
@@ -317,6 +446,11 @@ export function Mai2MusicLibrary({
                         {row.playCount > 0 ? (
                           <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand">
                             {texts.mai2MusicLibrary.playCount(row.playCount)}
+                          </span>
+                        ) : null}
+                        {wide ? (
+                          <span className="text-app-subtle rounded-full bg-app-fill px-2 py-0.5 text-xs">
+                            {texts.mai2MusicLibrary.nationwidePlays(wide.plays)}
                           </span>
                         ) : null}
                       </div>
@@ -386,6 +520,11 @@ export function Mai2MusicLibrary({
                   <span className="rounded-full bg-app-fill px-2 py-1">
                     {texts.mai2MusicLibrary.totalPlays(picked.playCount)}
                   </span>
+                  {statsSummary[String(picked.musicId)] ? (
+                    <span className="text-app-subtle rounded-full bg-app-fill px-2 py-1">
+                      {texts.mai2MusicLibrary.nationwide}: {texts.mai2MusicLibrary.nationwidePlays(statsSummary[String(picked.musicId)].plays)} · {texts.mai2MusicLibrary.nationwidePlayers(statsSummary[String(picked.musicId)].players)}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -457,6 +596,7 @@ export function Mai2MusicLibrary({
                         {texts.mai2MusicLibrary.noRecord}
                       </Text>
                     )}
+                    <NationwideSection stats={statsByLevel.get(idx)} texts={texts} />
                   </div>
                 );
               })}

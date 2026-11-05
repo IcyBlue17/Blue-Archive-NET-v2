@@ -91,6 +91,16 @@ export function UserProfilePage() {
           setSummary((old) => (old ? { ...old, rival: false, rivalExtId: null } : old))
         }
         await qc.invalidateQueries({ queryKey: qk.ongekiRivals })
+      } else if (game === 'mai2') {
+        if (isAdd) {
+          const row = await gameApi.mai2RivalAdd(username)
+          setSummary((old) => (old ? { ...old, rival: true, rivalExtId: row.rivalId } : old))
+        } else {
+          if (!summary.rivalExtId) throw new Error(texts.userProfile.missingRivalId)
+          await gameApi.mai2RivalRemove(summary.rivalExtId)
+          setSummary((old) => (old ? { ...old, rival: false, rivalExtId: null } : old))
+        }
+        await qc.invalidateQueries({ queryKey: qk.mai2Rivals })
       } else {
         await gameApi.setRival(game, username, isAdd)
         setSummary((old) => (old ? { ...old, rival: isAdd } : old))
