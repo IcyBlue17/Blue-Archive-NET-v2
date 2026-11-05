@@ -6,8 +6,9 @@ import { imgCross, imgUrl } from '@/lib/imgSign'
 import { readToken } from '@/hooks/useAuth'
 import { useToast } from '@/components/ui/toast'
 import { Text } from '@/components/ui/Text'
+import { Mai2PortraitCropper, type PortraitCropCopy } from './Mai2PortraitCropper'
 
-export type Mai2PortraitCopy = {
+export type Mai2PortraitCopy = PortraitCropCopy & {
   title: string
   hint: string
   upload: string
@@ -32,6 +33,7 @@ export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [hasPortrait, setHasPortrait] = useState(false)
   const [updatedAtMs, setUpdatedAtMs] = useState(0)
+  const [cropFile, setCropFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -49,12 +51,17 @@ export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
     void reload()
   }, [reload])
 
-  async function onPick(file: File) {
+  const cropError = useCallback((e: unknown) => {
+    setErr(e instanceof Error ? e.message : copy.uploadFailed)
+  }, [copy.uploadFailed])
+
+  async function upload(file: File) {
     setErr(null)
     setBusy(true)
     try {
       await gameApi.uploadMai2Portrait(file)
       toast.add({ title: copy.uploaded, variant: 'success' })
+      setCropFile(null)
       await reload()
     } catch (e) {
       setErr(e instanceof Error ? e.message : copy.uploadFailed)
@@ -90,11 +97,11 @@ export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0]
-              if (f) void onPick(f)
+              if (f) { setErr(null); setCropFile(f) }
               e.currentTarget.value = ''
             }}
           />
-          <Button disabled={busy} onClick={() => fileRef.current?.click()}>
+          <Button disabled={busy || !!cropFile} onClick={() => fileRef.current?.click()}>
             {busy ? copy.uploading : copy.upload}
           </Button>
           {hasPortrait && updatedAtMs ? (
@@ -103,6 +110,8 @@ export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
           {err ? <Text className="text-app-danger text-sm">{err}</Text> : null}
         </div>
       </div>
+      {cropFile ? <Mai2PortraitCropper key={`${cropFile.name}-${cropFile.lastModified}`} file={cropFile} copy={copy} busy={busy}
+        onConfirm={upload} onCancel={() => { setCropFile(null); setErr(null) }} onError={cropError} /> : null}
     </section>
   )
 }
