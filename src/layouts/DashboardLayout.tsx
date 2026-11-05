@@ -16,6 +16,7 @@ import {
   CaretRight,
   Scroll,
   UsersThree,
+  MusicNotes,
 } from '@phosphor-icons/react'
 import { Button, Drawer, Grid, Layout, Menu } from 'antd'
 import type { MenuProps } from 'antd'
@@ -66,7 +67,18 @@ function useNavGroups(): NavGroup[] {
       },
       {
         label: texts.nav.groups.maimai,
-        entries: [{ key: '/pictures', icon: Images, label: texts.nav.pictures, match: exact('/pictures') }],
+        entries: [
+          { key: '/pictures', icon: Images, label: texts.nav.pictures, match: exact('/pictures') },
+          {
+            key: '/collectibles/mai2',
+            icon: IdentificationCard,
+            label: texts.nav.mai2Collectibles,
+            match: exact('/collectibles/mai2'),
+          },
+          { key: '/circle/mai2', icon: ShieldStar, label: texts.nav.mai2Circle, match: prefix('/circle') },
+          { key: '/rank/mai2', icon: Trophy, label: texts.nav.mai2Rank, match: exact('/rank/mai2') },
+          { key: '/games/mai2/songs', icon: MusicNotes, label: texts.nav.mai2Music, match: exact('/games/mai2/songs') },
+        ],
       },
       {
         label: texts.nav.groups.chunithm,

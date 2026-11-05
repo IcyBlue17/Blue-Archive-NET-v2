@@ -9,8 +9,16 @@ import type {
   Chu3TeamRankEntry,
   Chu3TeamRequestBox,
   Chu3TeamSummary,
+  Mai2CircleDetail,
+  Mai2CircleJoinResult,
+  Mai2CircleRankEntry,
+  Mai2CircleRequestBox,
+  Mai2CircleSummary,
   Chu3UserGameOption,
   Chu3UserMusicDetail,
+  Mai2FriendBattle,
+  Mai2FriendSeasonRanking,
+  Mai2UserUdemae,
   GameName,
   GamePlayRecord,
   GenericGameSummary,
@@ -91,6 +99,25 @@ export async function uploadMai2Portrait(file: File) {
   const fd = new FormData()
   fd.append('file', file)
   return userPostForm('/api/v2/game/mai2/upload-portrait', fd)
+}
+
+export async function mai2UserBox() {
+  return userPost('/api/v2/game/mai2/user-box', {}) as Promise<{
+    user: unknown
+    items: unknown[]
+    characters?: number[]
+    characterRows?: Array<{
+      characterId: number
+      level?: number
+      awakening?: number
+      useCount?: number
+    }>
+    intimateRows?: Array<{
+      partnerId: number
+      intimateLevel?: number
+      intimateCountRewarded?: number
+    }>
+  }>
 }
 
 export async function userBox() {
@@ -425,4 +452,109 @@ export async function chu3TeamRequestReject(id: number) {
   return userPost('/api/v2/game/chu3/team-request-reject', {
     requestId: String(id),
   }) as Promise<{ status: string }>
+}
+
+export async function mai2Circle() {
+  return userPost('/api/v2/game/mai2/circle', {}) as Promise<Mai2CircleSummary>
+}
+
+export async function mai2CircleDetail(circleId?: number) {
+  return userPost('/api/v2/game/mai2/circle-detail', circleId ? { circleId: String(circleId) } : {}) as Promise<Mai2CircleDetail>
+}
+
+export async function mai2CircleCreate(circleName: string) {
+  return userPost('/api/v2/game/mai2/circle-create', {
+    circleName,
+  }) as Promise<Mai2CircleDetail>
+}
+
+export async function mai2CircleJoin(circleId: number) {
+  return userPost('/api/v2/game/mai2/circle-join', {
+    circleId: String(circleId),
+  }) as Promise<Mai2CircleJoinResult>
+}
+
+export async function mai2CircleUpdate(circleName: string) {
+  return userPost('/api/v2/game/mai2/circle-update', {
+    circleName,
+  }) as Promise<Mai2CircleDetail>
+}
+
+// Pins the circle class (0..8) or restores the automatic computation with null/-1.
+export async function mai2CircleClassSet(circleClass: number | null) {
+  return userPost('/api/v2/game/mai2/circle-class-set', {
+    circleClass: String(circleClass ?? -1),
+  }) as Promise<Mai2CircleDetail>
+}
+
+export async function mai2CircleLeave() {
+  return userPost('/api/v2/game/mai2/circle-leave', {}) as Promise<{ status: string }>
+}
+
+export async function mai2CircleDisband() {
+  return userPost('/api/v2/game/mai2/circle-disband', {}) as Promise<{ status: string }>
+}
+
+export async function mai2CircleRanking(limit = 10) {
+  return userPost('/api/v2/game/mai2/circle-ranking', {
+    limit: String(limit),
+  }) as Promise<Mai2CircleRankEntry[]>
+}
+
+export async function mai2CircleRequests() {
+  return userPost('/api/v2/game/mai2/circle-requests', {}) as Promise<Mai2CircleRequestBox>
+}
+
+export async function mai2CircleRequestCancel() {
+  return userPost('/api/v2/game/mai2/circle-request-cancel', {}) as Promise<{ status: string }>
+}
+
+export async function mai2CircleRequestApprove(id: number) {
+  return userPost('/api/v2/game/mai2/circle-request-approve', {
+    requestId: String(id),
+  }) as Promise<Mai2CircleDetail>
+}
+
+export async function mai2CircleRequestReject(id: number) {
+  return userPost('/api/v2/game/mai2/circle-request-reject', {
+    requestId: String(id),
+  }) as Promise<{ status: string }>
+}
+
+export async function mai2UserDetail(username: string) {
+  return userPost('/api/v2/game/mai2/user-detail', { username }) as Promise<{
+    classRank?: number
+    courseRank?: number
+    playerRating?: number
+    [key: string]: unknown
+  }>
+}
+
+export async function mai2FriendBattle() {
+  return userPost('/api/v2/game/mai2/friend-battle', {}) as Promise<Mai2FriendBattle>
+}
+
+// The backend keeps classRank and udemae classValue in step: picking a class moves
+// classValue into it (and raises maxClassValue), counters pass through untouched.
+export async function mai2FriendBattleSet(body: {
+  classRank?: number
+} & Partial<Record<keyof Mai2UserUdemae, number>>) {
+  return userPost('/api/v2/game/mai2/friend-battle-set', {}, { json: body }) as Promise<Mai2FriendBattle>
+}
+
+export async function mai2FriendSeason() {
+  return userPost('/api/v2/game/mai2/friend-season', {}) as Promise<Mai2FriendSeasonRanking[]>
+}
+
+// The backend has no season reward tables, so with grantRewards the client sends the
+// qualifying Ranking rewards it computed from udemaeSeason.json.
+export async function mai2FriendSeasonSet(body: {
+  seasonId: number
+  point?: number
+  rank?: number
+  rewardGet?: boolean
+  grantRewards?: boolean
+  rewards?: { itemType: string; itemId: number }[]
+}) {
+  return userPost('/api/v2/game/mai2/friend-season-set', {}, { json: body }) as Promise<Mai2FriendSeasonRanking>
 }
