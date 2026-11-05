@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from 'antd'
 import * as gameApi from '@/api/game'
-import { apiUrl } from '@/lib/config'
-import { imgCross, imgUrl } from '@/lib/imgSign'
-import { readToken } from '@/hooks/useAuth'
+import { imgCross } from '@/lib/imgSign'
+import { portraitImageUrl } from '@/lib/mai2Portrait'
 import { useToast } from '@/components/ui/toast'
+import { useQueryClient } from '@tanstack/react-query'
+import { qk } from '@/lib/query'
 import { Text } from '@/components/ui/Text'
 import { Mai2PortraitCropper, type PortraitCropCopy } from './Mai2PortraitCropper'
 
@@ -19,17 +20,9 @@ export type Mai2PortraitCopy = PortraitCropCopy & {
   lastUpdated: (ts: number) => string
 }
 
-function portraitImageUrl(updatedAtMs: number): string {
-  const u = apiUrl('/api/v2/game/mai2/my-portrait/image')
-  const token = readToken()
-  if (token) u.searchParams.set('token', token)
-  // Bust the cache so a re-upload actually shows the new image.
-  if (updatedAtMs) u.searchParams.set('v', String(updatedAtMs))
-  return imgUrl(u.toString())
-}
-
 export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
   const toast = useToast()
+  const queryClient = useQueryClient()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [hasPortrait, setHasPortrait] = useState(false)
   const [updatedAtMs, setUpdatedAtMs] = useState(0)
@@ -62,7 +55,7 @@ export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
       await gameApi.uploadMai2Portrait(file)
       toast.add({ title: copy.uploaded, variant: 'success' })
       setCropFile(null)
-      await reload()
+      await Promise.all([reload(), queryClient.invalidateQueries({ queryKey: qk.collectiblesMai2 }), queryClient.invalidateQueries({ queryKey: ['mai2-portrait'] })])
     } catch (e) {
       setErr(e instanceof Error ? e.message : copy.uploadFailed)
     } finally {

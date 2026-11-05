@@ -31,6 +31,7 @@ import { useAppTexts } from '@/content/texts'
 import { Button, Input, Modal } from 'antd'
 import { useToast } from '@/components/ui/toast'
 import { LabeledSwitch } from '@/components/ui/LabeledSwitch'
+import { portraitImageUrl } from '@/lib/mai2Portrait'
 import { Text } from '@/components/ui/Text'
 
 const UNLOCK_ALL_STORAGE_KEY = 'mai2-collectibles-unlock-all'
@@ -127,6 +128,16 @@ type Mai2CollectibleLoad = {
 export function Mai2CollectiblesPage() {
   const texts = useAppTexts()
   const toast = useToast()
+  const portraitQuery = useQuery({
+    queryKey: ['mai2-portrait'],
+    queryFn: gameApi.mai2PortraitStatus,
+    staleTime: 0,
+  })
+  const collectibleImage = (field: string, id: number, items: Mai2AllItems) =>
+    field === 'iconId' && id === 10 && portraitQuery.data?.hasPortrait
+      ? portraitImageUrl(portraitQuery.data.updatedAtMs)
+      : mai2CollectibleImageUrl(field, id, items)
+
   const [unlockAll, setUnlockAll] = useState(() => localStorage.getItem(UNLOCK_ALL_STORAGE_KEY) === '1')
   const [lockedRows, setLockedRows] = useState<Mai2UserboxSelectRow[]>([])
   const [catalogBundle, setCatalogBundle] = useState<Mai2CatalogBundle | null>(null)
@@ -170,10 +181,12 @@ export function Mai2CollectiblesPage() {
             options: buildMai2CatalogOptions(f, catalogBundle),
           }))
         : lockedRows
-    return base.map((row) =>
-      withMai2EquippedIfMissing(row, numFromUser(effectiveUser, row.field), allItems),
-    )
-  }, [unlockAll, catalogBundle, lockedRows, allItems, effectiveUser])
+    return base.map((row) => {
+      const withPortrait = row.field === 'iconId' && portraitQuery.data?.hasPortrait
+        ? withMai2EquippedIfMissing(row, 10, allItems) : row
+      return withMai2EquippedIfMissing(withPortrait, numFromUser(effectiveUser, row.field), allItems)
+    })
+  }, [unlockAll, catalogBundle, lockedRows, allItems, effectiveUser, portraitQuery.data?.hasPortrait])
 
   const loadQuery = useQuery<Mai2CollectibleLoad>({
     queryKey: qk.collectiblesMai2,
@@ -227,8 +240,9 @@ export function Mai2CollectiblesPage() {
   }, [loadQuery.data])
 
   const isOwned = useCallback(
-    (field: string, itemId: number) => ownedItemIds[field]?.has(itemId) ?? true,
-    [ownedItemIds],
+    (field: string, itemId: number) => (field === 'iconId' && itemId === 10 && portraitQuery.data?.hasPortrait)
+      || (ownedItemIds[field]?.has(itemId) ?? true),
+    [ownedItemIds, portraitQuery.data?.hasPortrait],
   )
 
   const activeRow = useMemo(
@@ -404,7 +418,7 @@ export function Mai2CollectiblesPage() {
           {modalRows.map((row) => {
             const cur = numFromUser(effectiveUser, row.field)
             const name = resolveName(row.field, cur, allItems, lookups)
-            const img = mai2CollectibleImageUrl(row.field, cur, allItems)
+            const img = collectibleImage(row.field, cur, allItems)
             const hasImg = mai2CollectibleHasImage(row.field)
             const textOnly = row.field === 'titleId'
             const emptyUnlocks = row.options.length === 0
@@ -574,7 +588,7 @@ export function Mai2CollectiblesPage() {
                   {pageSlice.map((o) => {
                     const isEquipped = equippedId === o.itemId
                     const owned = isOwned(activeRow.field, o.itemId)
-                    const img = mai2CollectibleImageUrl(activeRow.field, o.itemId, allItems)
+                    const img = collectibleImage(activeRow.field, o.itemId, allItems)
                     const displayName = resolveName(activeRow.field, o.itemId, allItems, lookups)
                     const hasImg = mai2CollectibleHasImage(activeRow.field)
                     const textOnly = activeRow.field === 'titleId'
