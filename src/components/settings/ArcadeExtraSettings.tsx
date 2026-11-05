@@ -7,6 +7,8 @@ import { fmtNameErr } from '@/lib/censor'
 import type { SettingFieldLocale } from '@/lib/settingsFieldLabels'
 import type { GameOption } from '@/lib/types'
 import { GameOptionFields } from '@/components/settings/GameOptionFields'
+import { Mai2CollectionSettings } from '@/components/settings/Mai2CollectionSettings'
+import { Mai2PortraitSettings } from '@/components/settings/Mai2PortraitSettings'
 import { SegaUsernameEditor, normalizeSegaUsername } from '@/components/settings/SegaUsernameEditor'
 import { Button } from 'antd'
 import { useToast } from '@/components/ui/toast'
@@ -190,6 +192,10 @@ export function ArcadeExtraSettings({
         locale={locale}
         onSet={onSet}
       />
+
+      {game === 'mai2' ? <Mai2PortraitSettings copy={copy.mai2Extra.portrait} /> : null}
+
+      {game === 'mai2' ? <Mai2CollectionSettings copy={copy.mai2Extra.collection} /> : null}
 
       {config.exportLabel && config.exportSave && !ioCopy ? (
         <Button disabled={exporting} onClick={() => void exportSave()}>

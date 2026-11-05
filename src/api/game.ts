@@ -17,7 +17,7 @@ import type {
   GenericRankingPlayer,
   TrendEntry,
 } from '@/lib/types'
-import { userPost } from '@/api/client'
+import { userPost, userPostForm } from '@/api/client'
 
 export async function trend(username: string, game: GameName) {
   return userPost(`/api/v2/game/${game}/trend`, { username }) as Promise<TrendEntry[]>
@@ -76,6 +76,21 @@ export async function setRival(game: GameName, rivalUserName: string, isAdd: boo
 
 export async function photos() {
   return userPost('/api/v2/game/mai2/my-photo', {}) as Promise<string[]>
+}
+
+/** Current stored cabinet portrait status for the logged-in user. */
+export async function mai2PortraitStatus() {
+  return userPost('/api/v2/game/mai2/my-portrait', {}) as Promise<{
+    hasPortrait: boolean
+    updatedAtMs: number
+  }>
+}
+
+/** Upload a photo that becomes the in-game portrait (delivered via GetUserPortraitApi). */
+export async function uploadMai2Portrait(file: File) {
+  const fd = new FormData()
+  fd.append('file', file)
+  return userPostForm('/api/v2/game/mai2/upload-portrait', fd)
 }
 
 export async function userBox() {
