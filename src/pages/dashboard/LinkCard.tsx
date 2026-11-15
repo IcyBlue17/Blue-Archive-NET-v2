@@ -7,14 +7,26 @@ import { useAppTexts } from '@/content/texts'
 import { useAuth } from '@/hooks/useAuth'
 import { qk } from '@/lib/query'
 import * as cardApi from '@/api/card'
+import type { SdgbForward } from '@/api/bridge'
 import type { Card, CardSummary } from '@/lib/types'
 import { useI18n } from '@/lib/i18n'
 import { Button, Input, Tag } from 'antd'
+import * as bridgeApi from '@/api/bridge'
 import { SectionCard } from '@/components/ui/SectionCard'
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 import { Text } from '@/components/ui/Text'
 
 const DEFAULT_MIGRATE = 'mai2,chu3'
+
+function forwardWhen(raw: string) {
+  return raw.replace('T', ' ').replace(/\.\d+$/, '')
+}
+
+function forwardDetail(detail: string, forwarded: string, localOnly: string) {
+  if (detail === 'forwarded') return forwarded
+  if (detail === 'local-only') return localOnly
+  return detail
+}
 
 function aimeDigits(raw: string) {
   return raw.replace(/\D/g, '').slice(0, 20)
@@ -33,6 +45,10 @@ export function LinkCardPage() {
   const [cardId, setCardId] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [qr, setQr] = useState('')
+  const [qrCode, setQrCode] = useState<string | null>(null)
+  const [qrErr, setQrErr] = useState<string | null>(null)
+  const [qrBusy, setQrBusy] = useState(false)
 
   const ghostQuery = useQuery<CardSummary | null>({
     queryKey: qk.cardSummary(me?.ghostCard?.luid ?? ''),
@@ -45,6 +61,36 @@ export function LinkCardPage() {
   })
   const ghostSummary = ghostQuery.data ?? null
   const loadingSummary = ghostQuery.isPending && !ghostSummary
+  const statusQuery = useQuery({
+    queryKey: ['sdgb-bridge-status'],
+    enabled: !!me,
+    queryFn: () => bridgeApi.sdgbStatus(),
+  })
+  const forwardsQuery = useQuery({
+    queryKey: ['sdgb-bridge-forwards'],
+    enabled: !!me,
+    queryFn: () => bridgeApi.sdgbForwards(),
+  })
+  const bridgeStatus = statusQuery.data
+  const forwards = forwardsQuery.data ?? []
+
+  async function exchangeQr() {
+    setQrErr(null)
+    setQrCode(null)
+    setQrBusy(true)
+    try {
+      const result = await bridgeApi.sdgbQrLogin(qr.trim())
+      if (!/^\d{20}$/.test(result.accessCode)) {
+        setQrErr(copy.common.failed)
+        return
+      }
+      setQrCode(result.accessCode)
+    } catch (e) {
+      setQrErr(e instanceof Error ? e.message : copy.common.failed)
+    } finally {
+      setQrBusy(false)
+    }
+  }
 
   async function link() {
     setErr(null)
@@ -103,6 +149,124 @@ export function LinkCardPage() {
             />
           </div>
         )}
+      </SectionCard>
+      <SectionCard title={<>{copy.linkCard.qrTitle}</>} className="mb-6">
+        <div className="mt-4 flex max-w-xl flex-col gap-3">
+          <Text className="text-app-subtle text-sm">{copy.linkCard.qrHint}</Text>
+          <Input.TextArea
+            value={qr}
+            rows={3}
+            maxLength={512}
+            onChange={(e) => setQr(e.target.value)}
+            placeholder={copy.linkCard.qrPlaceholder}
+          />
+          {qrCode ? (
+            <Text className="font-mono text-sm">
+              {copy.linkCard.qrAccessCode}: {qrCode}
+            </Text>
+          ) : null}
+          {qrErr ? <Text className="text-app-danger">{qrErr}</Text> : null}
+          <Button htmlType="button" loading={qrBusy} disabled={qr.trim().length === 0} onClick={exchangeQr}>
+            {copy.linkCard.qrSubmit}
+          </Button>
+        </div>
+      </SectionCard>
+      <SectionCard title={<>{copy.linkCard.bridgeTitle}</>} className="mb-6">
+        <div className="mt-4 flex flex-col gap-4">
+          {statusQuery.isLoading ? (
+            <SkeletonBox className="h-16 w-full rounded-md" />
+          ) : statusQuery.isError ? (
+            <Text className="text-app-danger">
+              {statusQuery.error instanceof Error ? statusQuery.error.message : copy.common.failed}
+            </Text>
+          ) : bridgeStatus ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Text className="text-sm">
+                {copy.linkCard.bridgeState}:{' '}
+                {bridgeStatus.ready
+                  ? copy.linkCard.bridgeReady
+                  : bridgeStatus.enabled
+                    ? copy.linkCard.bridgeNotReady
+                    : copy.linkCard.bridgeOff}
+              </Text>
+              <Text className="text-sm">
+                {copy.linkCard.liveSessions}: {bridgeStatus.liveSessions}
+              </Text>
+              <Text className="text-sm">
+                {copy.linkCard.musicCutoff}:{' '}
+                {bridgeStatus.localOnlyMusicAbove > 0 ? bridgeStatus.localOnlyMusicAbove : copy.linkCard.cutoffOff}
+              </Text>
+              <Text className="text-sm">
+                {copy.linkCard.socks}: {bridgeStatus.socks ? copy.linkCard.socksOn : copy.linkCard.socksOff}
+              </Text>
+              <Text className="text-sm">
+                {copy.linkCard.encoding}: {bridgeStatus.maiEncoding}
+              </Text>
+            </div>
+          ) : null}
+          <div>
+            <Button
+              htmlType="button"
+              onClick={() => {
+                void statusQuery.refetch()
+                void forwardsQuery.refetch()
+              }}
+            >
+              {copy.linkCard.refresh}
+            </Button>
+          </div>
+          {forwardsQuery.isLoading ? (
+            <SkeletonBox className="h-10 w-full rounded-md" />
+          ) : forwardsQuery.isError ? (
+            <Text className="text-app-danger">
+              {forwardsQuery.error instanceof Error ? forwardsQuery.error.message : copy.common.failed}
+            </Text>
+          ) : forwards.length === 0 ? (
+            <Text className="text-app-subtle text-sm">{copy.linkCard.noForwards}</Text>
+          ) : (
+            <ResponsiveTable<SdgbForward>
+              rowKey={(row) => row.id}
+              dataSource={forwards}
+              pagination={{ pageSize: 10, hideOnSinglePage: true }}
+              columns={[
+                {
+                  title: copy.linkCard.forwardTime,
+                  key: 'time',
+                  render: (_, row) => <span className="font-mono text-xs">{forwardWhen(row.createdAt)}</span>,
+                },
+                {
+                  title: copy.linkCard.forwardApi,
+                  dataIndex: 'api',
+                  key: 'api',
+                },
+                {
+                  title: copy.linkCard.forwardResult,
+                  key: 'result',
+                  render: (_, row) => (
+                    <Tag color={row.detail === 'local-only' ? 'default' : row.succeeded ? 'success' : 'error'}>
+                      {row.detail === 'local-only'
+                        ? copy.linkCard.localOnly
+                        : row.succeeded
+                          ? copy.linkCard.forwarded
+                          : copy.common.failed}
+                    </Tag>
+                  ),
+                },
+                {
+                  title: copy.linkCard.forwardDetail,
+                  key: 'detail',
+                  render: (_, row) => forwardDetail(row.detail, copy.linkCard.forwarded, copy.linkCard.localOnly),
+                },
+                {
+                  title: copy.linkCard.officialUser,
+                  dataIndex: 'officialUserId',
+                  key: 'user',
+                  render: (_, row) => <span className="font-mono text-xs">{row.officialUserId}</span>,
+                },
+              ]}
+            />
+          )}
+        </div>
       </SectionCard>
       <SectionCard title={<>{copy.linkCard.bindCard}</>} className="mb-6">
         <div className="mt-4 flex max-w-md flex-col gap-3">
