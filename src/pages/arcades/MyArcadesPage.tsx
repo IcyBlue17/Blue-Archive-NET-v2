@@ -25,7 +25,7 @@ import type {
   SdxMachine,
 } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
-import { fmtRelative } from '@/lib/format'
+import { fmtRelative, formatKeychip, normalizeKeychip } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import {
   Badge,
@@ -167,13 +167,16 @@ export function MyArcadesPage() {
   })
 
   const allocateKeychipMutation = useMutation({
-    mutationFn: () => apiV2<{ keychipId: string }>('/api/v2/user/keychip/allocate'),
+    // Append-only: /api/v2 allocate (AquaDX) deletes every existing keychip,
+    // which silently unbinds cabinets registered with an earlier one.
+    mutationFn: () =>
+      apiSdx<{ keychipId: string }>('/api/sdx/keychip/generate', { method: 'POST' }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
-      toast.success(`${bi('已分配 Keychip', 'Keychip allocated')}: ${res.keychipId}`)
+      toast.success(`${bi('已生成 Keychip', 'Keychip generated')}: ${formatKeychip(res.keychipId)}`)
       if (activeId) {
         setEditingMachine(null)
-        setMachineForm({ ...DEFAULT_MACHINE_FORM, serial: res.keychipId })
+        setMachineForm({ ...DEFAULT_MACHINE_FORM, serial: formatKeychip(res.keychipId) })
         setMachineDialogOpen(true)
       }
     },
@@ -313,7 +316,7 @@ export function MyArcadesPage() {
   }
 
   const copySerial = (serial: string) => {
-    void navigator.clipboard?.writeText(serial)
+    void navigator.clipboard?.writeText(formatKeychip(serial))
     toast.success(t('common.copied'))
   }
 
@@ -327,9 +330,9 @@ export function MyArcadesPage() {
 
   const machineBySerial = new Map<string, SdxMachine>()
   for (const m of machines) {
-    machineBySerial.set(m.serial, m)
+    machineBySerial.set(normalizeKeychip(m.serial), m)
   }
-  const unboundKeychips = keychips.filter((kc) => !machineBySerial.has(kc))
+  const unboundKeychips = keychips.filter((kc) => !machineBySerial.has(normalizeKeychip(kc)))
 
   const canManageArcade =
     activeArcade?.role === 'owner' ||
@@ -502,7 +505,7 @@ export function MyArcadesPage() {
                             </TableCell>
                             <TableCell>
                               <div className="inline-flex items-center gap-1.5">
-                                <span className="font-mono text-xs tabular-nums">{m.serial}</span>
+                                <span className="font-mono text-xs tabular-nums">{formatKeychip(m.serial)}</span>
                                 <Button
                                   variant="ghost"
                                   size="xs"
@@ -611,10 +614,10 @@ export function MyArcadesPage() {
                       </TableHead>
                       <TableBody>
                         {keychips.map((kc) => {
-                          const bound = machineBySerial.get(kc)
+                          const bound = machineBySerial.get(normalizeKeychip(kc))
                           return (
                             <TableRow key={kc}>
-                              <TableCell className="font-mono text-xs tabular-nums">{kc}</TableCell>
+                              <TableCell className="font-mono text-xs tabular-nums">{formatKeychip(kc)}</TableCell>
                               <TableCell>
                                 {bound ? (
                                   <span className="inline-flex items-center gap-1.5 text-xs">
@@ -880,14 +883,14 @@ export function MyArcadesPage() {
                 <button
                   key={kc}
                   type="button"
-                  onClick={() => setMachineForm((f) => ({ ...f, serial: kc }))}
+                  onClick={() => setMachineForm((f) => ({ ...f, serial: formatKeychip(kc) }))}
                   className={`rounded border px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
-                    machineForm.serial === kc
+                    normalizeKeychip(machineForm.serial) === normalizeKeychip(kc)
                       ? 'border-fg bg-surface-subtle text-fg'
                       : 'border-border bg-surface text-fg-muted hover:border-border-strong'
                   }`}
                 >
-                  {kc}
+                  {formatKeychip(kc)}
                 </button>
               ))}
             </div>

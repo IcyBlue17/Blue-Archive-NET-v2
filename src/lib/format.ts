@@ -109,3 +109,19 @@ export function levelLabel(game: GameId | string, level: number): string {
   }
   return ['NOR', 'HRD', 'EXP', 'INF'][level] ?? `LV${level}`
 }
+
+/** Keychip: strip dashes/spaces, upper-case (DB storage form, same as AquaDX). */
+export function normalizeKeychip(id: string | null | undefined): string {
+  return (id ?? '').replace(/[\s-]+/g, '').toUpperCase()
+}
+
+/** Keychip in segatools form: 15 chars -> "XXXX-XXXXXXXXXXX". */
+export function formatKeychip(id: string | null | undefined): string {
+  const n = normalizeKeychip(id)
+  return n.length === 15 ? `${n.slice(0, 4)}-${n.slice(4)}` : n
+}
+
+/** First 11 chars: what the cabinet sends as serial / clientId. */
+export function shortKeychip(id: string | null | undefined): string {
+  return normalizeKeychip(id).slice(0, 11)
+}

@@ -120,6 +120,23 @@ export async function mockDispatch(
     }
     return { ok: true }
   }
+  if (pathname === '/api/sdx/keychip/generate') {
+    const id = `A63E-${String(Math.floor(1000000 + Math.random() * 8999999))}1337`
+    state.keychips.push(id)
+    saveMockState()
+    return { keychipId: id, serial: id.replace('-', ''), short: id.replace('-', '').slice(0, 11) }
+  }
+  if (pathname === '/api/sdx/keychip/add') {
+    const raw = String(payload.keychipId ?? params.get('keychipId') ?? '')
+    const n = raw.replace(/[\s-]+/g, '').toUpperCase()
+    if (!/^A[0-9A-Z]{14}$/.test(n)) throw new Error('Invalid keychip format')
+    const id = `${n.slice(0, 4)}-${n.slice(4)}`
+    if (!state.keychips.includes(id)) {
+      state.keychips.push(id)
+      saveMockState()
+    }
+    return { keychipId: id, serial: n, short: n.slice(0, 11) }
+  }
   if (pathname === '/api/v2/user/keychip/delete') {
     const id = params.get('keychipId')
     state.keychips = state.keychips.filter((k) => k !== id)

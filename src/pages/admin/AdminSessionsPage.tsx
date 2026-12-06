@@ -5,7 +5,7 @@ import { KeyRound, LogOut, Plus, Radio, RefreshCw, Search, Trash2, Zap } from 'l
 import { apiSdx } from '@/api/client'
 import type { PaginatedResp, SdxKeychipItem, SdxSessionItem } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
-import { fmtDateTime } from '@/lib/format'
+import { fmtDateTime, formatKeychip } from '@/lib/format'
 import {
   Badge,
   Button,
@@ -288,7 +288,7 @@ export function AdminSessionsPage({ initialTab }: { initialTab?: 'sessions' | 'k
                 <TableBody>
                   {keychipsQuery.data.items.map((k) => (
                     <TableRow key={k.id}>
-                      <TableCell className="font-mono text-xs font-medium">{k.keychipId}</TableCell>
+                      <TableCell className="font-mono text-xs font-medium">{formatKeychip(k.keychipId)}</TableCell>
                       <TableCell className="text-xs">@{k.username}</TableCell>
                       <TableCell className="text-xs text-fg-muted">{k.arcadeName || '—'}</TableCell>
                       <TableCell>

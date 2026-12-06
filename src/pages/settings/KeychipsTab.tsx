@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, KeyRound, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, apiV2, ApiError } from '@/api/client'
+import { formatKeychip, shortKeychip } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import {
   Button,
@@ -31,10 +32,11 @@ export function KeychipsTab() {
   })
 
   const allocateMutation = useMutation({
-    mutationFn: () => apiV2<{ keychipId: string }>('/api/v2/user/keychip/allocate'),
+    mutationFn: () =>
+      apiSdx<{ keychipId: string }>('/api/sdx/keychip/generate', { method: 'POST' }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
-      toast.success(`${bi('已分配', 'Allocated')}: ${res.keychipId}`)
+      toast.success(`${bi('已生成', 'Generated')}: ${formatKeychip(res.keychipId)}`)
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('分配失败', 'Allocate failed'))
@@ -43,7 +45,7 @@ export function KeychipsTab() {
 
   const addMutation = useMutation({
     mutationFn: () =>
-      apiV2('/api/v2/user/keychip/add', { query: { keychipId: manualId.trim() } }),
+      apiSdx('/api/sdx/keychip/add', { method: 'POST', body: { keychipId: manualId.trim() } }),
     onSuccess: () => {
       setManualId('')
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
@@ -88,7 +90,7 @@ export function KeychipsTab() {
             onClick={() => allocateMutation.mutate()}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {bi('自动分配', 'Allocate')}
+            {bi('生成 Keychip', 'Generate')}
           </Button>
         }
       />
@@ -121,21 +123,25 @@ export function KeychipsTab() {
         <Table>
           <TableHead>
             <TableRow>
-              <TableHeader>Keychip ID</TableHeader>
+              <TableHeader>{bi('Keychip（segatools）', 'Keychip (segatools)')}</TableHeader>
+              <TableHeader>{bi('机台上报', 'Cabinet sends')}</TableHeader>
               <TableHeader className="text-right">{t('common.actions')}</TableHeader>
             </TableRow>
           </TableHead>
           <TableBody>
             {keychips.map((kc) => (
               <TableRow key={kc}>
-                <TableCell className="font-mono text-xs tabular-nums">{kc}</TableCell>
+                <TableCell className="font-mono text-xs tabular-nums">{formatKeychip(kc)}</TableCell>
+                <TableCell className="font-mono text-xs tabular-nums text-fg-subtle">
+                  {shortKeychip(kc)}
+                </TableCell>
                 <TableCell className="text-right">
                   <div className="inline-flex items-center gap-1">
                     <Button
                       variant="ghost"
                       size="xs"
                       onClick={async () => {
-                        await navigator.clipboard.writeText(kc)
+                        await navigator.clipboard.writeText(formatKeychip(kc))
                         toast.success(t('common.copied'))
                       }}
                     >
@@ -169,7 +175,7 @@ export function KeychipsTab() {
         danger
         loading={deleteMutation.isPending}
       >
-        <p className="text-xs font-mono text-fg-muted">{deleteTarget}</p>
+        <p className="text-xs font-mono text-fg-muted">{formatKeychip(deleteTarget)}</p>
       </ConfirmDialog>
     </div>
   )
