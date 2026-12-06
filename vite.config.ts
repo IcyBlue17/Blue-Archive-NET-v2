@@ -1,6 +1,7 @@
-import { defineConfig, loadEnv, type HtmlTagDescriptor } from 'vite'
+import { defineConfig, loadEnv, type HtmlTagDescriptor, type PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -76,6 +77,20 @@ export default defineConfig(({ mode }) => {
   const umamiUrl = env.VITE_UMAMI_SCRIPT_URL?.trim() || siteCfg.analytics?.umamiScriptUrl?.trim()
   const umamiId = env.VITE_UMAMI_WEBSITE_ID?.trim() || siteCfg.analytics?.umamiWebsiteId?.trim()
 
+  const sentryAuth = env.SENTRY_AUTH_TOKEN?.trim()
+  const sentryOrg = env.SENTRY_ORG?.trim()
+  const sentryProject = env.SENTRY_PROJECT?.trim()
+  const sentryPlugins: PluginOption[] =
+    sentryAuth && sentryOrg && sentryProject
+      ? sentryVitePlugin({
+          authToken: sentryAuth,
+          org: sentryOrg,
+          project: sentryProject,
+          release: { name: buildInfo.commit, inject: false },
+          sourcemaps: { delete: true },
+        })
+      : []
+
   return {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -116,6 +131,7 @@ export default defineConfig(({ mode }) => {
           }
         },
       },
+      ...sentryPlugins,
     ],
     server: {
       proxy: {

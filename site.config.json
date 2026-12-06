@@ -48,6 +48,10 @@
     "umamiScriptUrl": "",
     "umamiWebsiteId": ""
   },
+  "sentry": {
+    "dsn": "https://e5f366c0ea9f5e81b9343863d07d70ae@o4511804929802240.ingest.us.sentry.io/4511841489911808",
+    "tracesSampleRate": 1
+  },
   "matching": {
     "chu3": [
       {
