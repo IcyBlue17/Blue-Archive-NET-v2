@@ -5,7 +5,7 @@ import { apiStreamNDJSON, apiV2, ApiError } from '@/api/client'
 import type { AllNetClient, TrCheckGood, TrStreamMessage } from '@/api/types'
 import { GAMES, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
-import { Button, Field, Input, SectionHeader, Select, toast } from '@/components/ui'
+import { Button, Field, Input, SectionHeader, Select, Switch, toast } from '@/components/ui'
 
 export function DataTab() {
   const { bi } = useI18n()
@@ -38,6 +38,30 @@ export function DataTab() {
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('导出失败', 'Export failed'))
+    },
+  })
+
+  const [lxnsToken, setLxnsToken] = useState('')
+  const [lxnsFriendCode, setLxnsFriendCode] = useState('')
+  const [lxnsRecent, setLxnsRecent] = useState(true)
+  const [lxnsResult, setLxnsResult] = useState<LxnsImportResult | null>(null)
+
+  // port of AquaNet's LXNS import (ChusanLxnsImport.kt: POST /api/v2/game/chu3/import-lxns)
+  const lxnsMutation = useMutation({
+    mutationFn: () =>
+      apiV2<LxnsImportResult>('/api/v2/game/chu3/import-lxns', {
+        body: {
+          lxnsToken: lxnsToken.trim(),
+          friendCode: lxnsFriendCode.trim() || null,
+          importRecent: lxnsRecent,
+        },
+      }),
+    onSuccess: (res) => {
+      setLxnsResult(res)
+      toast.success(bi('落雪数据导入完成', 'LXNS import finished'))
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : bi('导入失败', 'Import failed'))
     },
   })
 
@@ -145,6 +169,79 @@ export function DataTab() {
             {bi('导入 JSON', 'Import JSON')}
           </Button>
         </div>
+      </section>
+
+      {/* LXNS (落雪) import, CHUNITHM only */}
+      <section className="space-y-3.5 pb-6 border-b border-border">
+        <SectionHeader title={bi('从落雪查分器导入 CHUNITHM 成绩', 'Import CHUNITHM scores from LXNS')} />
+        <p className="text-xs text-fg-subtle">
+          {bi(
+            '在落雪查分器的账号设置里生成个人 API 密钥，填到下面。好友码可留空，默认用密钥对应的玩家。',
+            'Create a personal API key in your LXNS account settings and paste it below. Friend code is optional.',
+          )}
+        </p>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (lxnsToken.trim()) lxnsMutation.mutate()
+          }}
+        >
+          <Field label={bi('落雪 API 密钥', 'LXNS API key')} htmlFor="lxns-token" required>
+            <Input
+              id="lxns-token"
+              type="password"
+              autoComplete="off"
+              value={lxnsToken}
+              onChange={(e) => setLxnsToken(e.target.value)}
+            />
+          </Field>
+          <Field label={bi('好友码（可选）', 'Friend code (optional)')} htmlFor="lxns-fc">
+            <Input
+              id="lxns-fc"
+              inputMode="numeric"
+              value={lxnsFriendCode}
+              onChange={(e) => setLxnsFriendCode(e.target.value)}
+            />
+          </Field>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="lxns-recent" className="text-sm text-fg">
+              {bi('同时导入最近游玩记录', 'Also import recent plays')}
+            </label>
+            <Switch
+              id="lxns-recent"
+              label={bi('同时导入最近游玩记录', 'Also import recent plays')}
+              checked={lxnsRecent}
+              onCheckedChange={setLxnsRecent}
+            />
+          </div>
+          <Button type="submit" variant="outline" size="md" disabled={!lxnsToken.trim()} loading={lxnsMutation.isPending}>
+            <ArrowDownToLine className="h-3.5 w-3.5" />
+            {bi('开始导入', 'Import')}
+          </Button>
+        </form>
+        {lxnsResult ? (
+          <div className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-fg-muted space-y-1">
+            <div>
+              {bi('玩家', 'Player')}: <span className="text-fg">{lxnsResult.playerName ?? '-'}</span>
+              {lxnsResult.createdLocalProfile ? ` · ${bi('已新建本地存档', 'created a local profile')}` : ''}
+            </div>
+            <div>
+              {bi('成绩', 'Scores')}: {lxnsResult.scoresFetched} · {bi('新增', 'new')} {lxnsResult.scoresInserted} ·{' '}
+              {bi('更新', 'updated')} {lxnsResult.scoresUpdated} · {bi('未变', 'unchanged')} {lxnsResult.scoresUnchanged}
+            </div>
+            <div>
+              {bi('最近游玩', 'Recent')}: {lxnsResult.recentsFetched} · {bi('新增', 'new')} {lxnsResult.recentsInserted} ·{' '}
+              {bi('跳过', 'skipped')} {lxnsResult.recentsSkipped}
+            </div>
+            <div>
+              Rating: {(lxnsResult.currentRating / 100).toFixed(2)} / {bi('最高', 'max')} {(lxnsResult.highestRating / 100).toFixed(2)}
+            </div>
+            {lxnsResult.warnings?.map((w, i) => (
+              <div key={i} className="text-warning">{w}</div>
+            ))}
+          </div>
+        ) : null}
       </section>
 
       {/* ALL.Net Transfer */}
@@ -259,4 +356,22 @@ export function DataTab() {
       </section>
     </div>
   )
+}
+
+/** LxnsChusanImportResponse in AquaDX ChusanLxnsImport.kt */
+interface LxnsImportResult {
+  playerName: string | null
+  friendCodeUsed: number | null
+  createdLocalProfile: boolean
+  scoresFetched: number
+  scoresInserted: number
+  scoresUpdated: number
+  scoresUnchanged: number
+  recentsFetched: number
+  recentsInserted: number
+  recentsSkipped: number
+  currentRating: number
+  highestRating: number
+  lastPlayDate: string | null
+  warnings?: string[]
 }
