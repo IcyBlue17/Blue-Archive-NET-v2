@@ -48,17 +48,26 @@ VITE_MOCK_DEMO=1 bun run dev
 | `matching.chu3` | CHUNITHM 全国对战匹配服务器预设，在「设置 → 游戏设置」里可一键选择 |
 | `features.sorutoSdx` | 后端是 SorutoDX 时为 `true`，启用 `/api/sdx` 的管理与审核功能 |
 
-环境变量会覆盖对应的配置：
+环境变量会覆盖对应的配置（变量名与旧版前端一致，旧部署的 Vercel 变量可以直接沿用）：
 
 | 变量 | 覆盖 |
 | --- | --- |
+| `VITE_APP_NAME` | `app.name` / `app.title`（也改网页标题） |
 | `VITE_AQUA_HOST` | `api.host` |
+| `VITE_OAUTH_HOST` | `api.oauthHost` |
 | `VITE_DATA_HOST` | `api.dataHost` |
 | `VITE_DEV_PROXY_TARGET` | `api.devProxyTarget` |
-| `VITE_TURNSTILE_SITE_KEY` | `auth.turnstileSiteKey` |
+| `VITE_AQUA_CONNECTION` / `VITE_AQUA_CONNECTION_ACCEL` | `connection.primary` / `connection.accel` |
 | `VITE_IMAGE_HOST` | `assets.imageHost` |
+| `VITE_IMAGE_AUTH`（旧名 `VITE_IMAGE_AUTHING`） | `assets.imageAuth`，`1` / `true` / `on` 为开 |
+| `VITE_IMAGE_COOKIE_NAME` / `_DOMAIN` / `_PATH` / `_SAMESITE` / `_SECURE` / `_MAX_AGE` | `assets.imageCookie*` |
 | `VITE_CHU3_ASSET_BASE` / `VITE_MAI2_ASSET_BASE` / `VITE_ON9_ASSET_BASE` | `assets.chu3Base` / `mai2Base` / `on9Base` |
+| `VITE_TURNSTILE_SITE_KEY` | `auth.turnstileSiteKey` |
+| `VITE_DISCORD_INVITE` / `VITE_TELEGRAM_INVITE` / `VITE_QQ_INVITE` / `VITE_GITHUB_REPOSITORY` | `community.*` |
+| `VITE_UMAMI_SCRIPT_URL` / `VITE_UMAMI_WEBSITE_ID` | `analytics.*` |
 | `VITE_MOCK_DEMO` | 设为 `1` 进入演示模式 |
+
+`/d/{game}/...` 静态数据（all-music.json、all-items.json、歌曲封面）按旧版前端的顺序找：CHUNITHM / maimai 先找各自的 `*_ASSET_BASE`（相对路径时拼在 `VITE_IMAGE_HOST` 后面），再找 `VITE_DATA_HOST`，最后找 `https://aquadx.net`。旧版的 `VITE_SENTRY_*` 不再支持。
 
 ## 部署
 
