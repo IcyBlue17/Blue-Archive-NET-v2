@@ -17,6 +17,7 @@ import {
   ListMusic,
   MapPin,
   Search,
+  SlidersHorizontal,
   Swords,
   Trophy,
   Users,
@@ -106,6 +107,7 @@ const Chu3FavoritesPage = lazyNamed(() => import('./Chu3FavoritesPage'), 'Chu3Fa
 const Mai2RankPage = lazyNamed(() => import('./Mai2RankPage'), 'Mai2RankPage')
 const MaiPhotoPage = lazyNamed(() => import('./MaiPhotoPage'), 'MaiPhotoPage')
 const On9StoryPage = lazyNamed(() => import('./On9StoryPage'), 'On9StoryPage')
+const UserOptionsPage = lazyNamed(() => import('./UserOptionsPage'), 'UserOptionsPage')
 
 type SectionTab =
   | 'overview'
@@ -118,6 +120,7 @@ type SectionTab =
   | 'rank'
   | 'photos'
   | 'story'
+  | 'ingame'
   | 'ranking'
 
 function getAllowedSections(game: GameId): SectionTab[] {
@@ -127,6 +130,7 @@ function getAllowedSections(game: GameId): SectionTab[] {
   if (game === 'chu3') tabs.push('favorites')
   if (game === 'mai2') tabs.push('rank', 'photos')
   if (game === 'ongeki') tabs.push('story')
+  if (game === 'chu3' || game === 'mai2' || game === 'ongeki') tabs.push('ingame')
   tabs.push('ranking')
   return tabs
 }
@@ -222,6 +226,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       if (v === 'rank') return 'rank'
       if (v === 'photos' || v === 'pictures') return 'photos'
       if (v === 'story') return 'story'
+      if (v === 'ingame' || v === 'user-option') return 'ingame'
       if (v === 'ranking') return 'ranking'
       return null
     }
@@ -499,6 +504,12 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <Tab value="story">
               <BookOpen className="h-3.5 w-3.5" />
               {bi('章节进度', 'Story')}
+            </Tab>
+          ) : null}
+          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
+            <Tab value="ingame">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {bi('游戏内设置', 'In-game options')}
             </Tab>
           ) : null}
           </>
@@ -1029,6 +1040,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
 
         <TabPanel value="story">
           {game === 'ongeki' ? <On9StoryPage embedded /> : null}
+        </TabPanel>
+
+        <TabPanel value="ingame">
+          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? <UserOptionsPage game={game} /> : null}
         </TabPanel>
         </Suspense>
 
