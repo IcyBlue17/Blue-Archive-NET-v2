@@ -143,3 +143,54 @@
 .skip-link:focus {
   top: 0.5rem;
 }
+
+/* Collectible loadout: each game is a packed bento. Below the desktop
+   breakpoint every tile is just its own height, so nothing spans a hole. */
+.loadout-bento {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .loadout-bento.is-chu3 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "plate plate plate plate plate plate plate plate chara chara chara chara"
+      "trophy trophy trophy trophy trophy trophy trophy trophy chara chara chara chara"
+      "sub1 sub1 sub1 sub1 sub1 sub1 sub1 sub1 chara chara chara chara"
+      "sub2 sub2 sub2 sub2 sub2 sub2 sub2 sub2 chara chara chara chara"
+      "frame frame frame frame frame frame frame frame frame frame frame frame"
+      "map map map map voice voice voice voice mate mate mate mate"
+      "wear wear head head face face skin skin item item front front"
+      "back back stage stage stage stage stage stage stage stage stage stage";
+  }
+
+  .loadout-bento.is-mai2 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "icon icon icon icon icon icon partner partner partner partner partner partner"
+      "plate plate plate plate plate plate plate plate plate plate plate plate"
+      "title title title title title title title title title title title title"
+      "frame frame frame frame frame frame frame frame frame frame frame frame";
+  }
+
+  .loadout-bento.is-ongeki {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "card card card card card card chara chara chara chara chara chara"
+      "plate plate plate plate plate plate plate plate plate plate plate plate"
+      "trophy trophy trophy trophy trophy trophy trophy trophy trophy trophy trophy trophy"
+      "pvoice pvoice pvoice pvoice pvoice pvoice svoice svoice svoice svoice svoice svoice";
+  }
+
+  .loadout-bento [data-area] {
+    grid-area: var(--loadout-area);
+  }
+
+  .loadout-bento.is-chu3 [data-area='chara'] {
+    align-self: stretch;
+    height: 100%;
+  }
+}
