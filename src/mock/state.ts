@@ -57,7 +57,7 @@ import type {
 import type { GameId } from '@/lib/config'
 import { avatarSvg, coverSvg, photoSvg } from './art'
 
-const STORAGE_KEY = 'banet-mock-state-v3.2'
+const STORAGE_KEY = 'banet-mock-state-v3.3'
 export const MOCK_TOKEN = 'demo-jwt-sora-v3'
 
 export interface Chu3MockUserBox {
@@ -920,6 +920,51 @@ export function createInitialMockState(): MockState {
       placeName: 'Akihabara Base',
       romVersion: '2.25.00',
     },
+    ...Array.from({ length: 60 }, (_, idx): GenericGamePlaylog => {
+      const pool = [2041, 2088, 2115, 2142, 2190, 2205, 2230, 2254]
+      const musicId = pool[idx % pool.length]
+      const isFc = idx % 3 !== 0
+      const isAj = idx % 5 === 0
+      const isNew = idx % 4 === 0
+      const score = isAj
+        ? 1009400 + (idx % 7) * 80
+        : isFc
+          ? 1007500 + (idx % 9) * 180
+          : 1002200 + (idx % 12) * 320
+      return {
+        id: 5000 + idx,
+        musicId,
+        level: idx % 7 === 0 ? 4 : 3,
+        playDate: daysAgoIso(5 + idx * 0.35),
+        achievement: score,
+        score,
+        scoreRank: score >= 1009000 ? 13 : score >= 1007500 ? 12 : 11,
+        maxCombo: isFc ? 1600 : 1240 + (idx % 5) * 40,
+        totalCombo: 1600,
+        afterRating: 1670 - Math.floor(idx / 6),
+        beforeRating: 1670 - Math.floor(idx / 6) - (isNew ? 1 : 0),
+        isFullCombo: isFc,
+        isAllJustice: isAj,
+        isNewRecord: isNew,
+        fullChainKind: isAj ? 2 : isFc ? 1 : 0,
+        judgeHeaven: 1320,
+        judgeCritical: 240,
+        judgeJustice: isAj ? 0 : 28,
+        judgeAttack: isFc ? 0 : 8,
+        judgeGuilty: isFc ? 0 : 3,
+        rateTap: 9960,
+        rateHold: 9990,
+        rateSlide: 9980,
+        rateAir: 10000,
+        rateFlick: 9950,
+        skillId: 104101,
+        skillLevel: 15,
+        skillName: 'ABSOLUTE',
+        track: (idx % 3) + 1,
+        placeName: idx % 2 === 0 ? 'Shibuya Arcade' : 'Akihabara Base',
+        romVersion: '2.25.00',
+      }
+    }),
   ]
 
   const ongekiRecents: GenericGamePlaylog[] = [
@@ -1394,14 +1439,30 @@ export function createInitialMockState(): MockState {
     },
   }
 
-  const makeRanking = (top: number, step: number, accBase: number): GenericRankingPlayer[] => [
-    { rank: 1, name: 'Hina', username: 'hina', rating: top, lastSeen: hoursAgoIso(1), accuracy: accBase + 0.3, fullCombo: 240, allPerfect: 96 },
-    { rank: 2, name: 'Arisu', username: 'arisu', rating: top - step, lastSeen: hoursAgoIso(2), accuracy: accBase + 0.15, fullCombo: 210, allPerfect: 78 },
-    { rank: 3, name: 'Sora', username: 'sora', rating: top - step * 2, lastSeen: hoursAgoIso(1), accuracy: accBase, fullCombo: 196, allPerfect: 64 },
-    { rank: 4, name: 'Shiroko', username: 'shiroko', rating: top - step * 3, lastSeen: hoursAgoIso(5), accuracy: accBase - 0.12, fullCombo: 174, allPerfect: 52 },
-    { rank: 5, name: 'Yuuka', username: 'yuuka', rating: top - step * 4, lastSeen: daysAgoIso(1), accuracy: accBase - 0.25, fullCombo: 148, allPerfect: 39 },
-    { rank: 6, name: 'Mika', username: 'mika', rating: top - step * 5, lastSeen: daysAgoIso(2), accuracy: accBase - 0.4, fullCombo: 122, allPerfect: 28 },
-  ]
+  const makeRanking = (top: number, step: number, accBase: number, game: GameId): GenericRankingPlayer[] => {
+    const base = [
+      { rank: 1, name: 'Hina', username: 'hina', rating: top, lastSeen: hoursAgoIso(1), accuracy: accBase + 0.3, fullCombo: 240, allPerfect: 96, avatarSeed: 1002, gameId: 102 },
+      { rank: 2, name: 'Arisu', username: 'arisu', rating: top - step, lastSeen: hoursAgoIso(2), accuracy: accBase + 0.15, fullCombo: 210, allPerfect: 78, avatarSeed: 1003, gameId: 103 },
+      { rank: 3, name: 'Sora', username: 'sora', rating: top - step * 2, lastSeen: hoursAgoIso(1), accuracy: accBase, fullCombo: 196, allPerfect: 64, avatarSeed: 1, gameId: 101 },
+      { rank: 4, name: 'Shiroko', username: 'shiroko', rating: top - step * 3, lastSeen: hoursAgoIso(5), accuracy: accBase - 0.12, fullCombo: 174, allPerfect: 52, avatarSeed: 1004, gameId: 104 },
+      { rank: 5, name: 'Yuuka', username: 'yuuka', rating: top - step * 4, lastSeen: daysAgoIso(1), accuracy: accBase - 0.25, fullCombo: 148, allPerfect: 39, avatarSeed: 1005, gameId: 105 },
+      { rank: 6, name: 'Mika', username: 'mika', rating: top - step * 5, lastSeen: daysAgoIso(2), accuracy: accBase - 0.4, fullCombo: 122, allPerfect: 28, avatarSeed: 1006, gameId: 106 },
+    ]
+    return base.map((p) => ({
+      rank: p.rank,
+      name: p.name,
+      username: p.username,
+      rating: p.rating,
+      lastSeen: p.lastSeen,
+      accuracy: p.accuracy,
+      fullCombo: p.fullCombo,
+      allPerfect: p.allPerfect,
+      profilePicture: p.username === 'sora' ? (me.profilePicture ?? undefined) : avatarSvg(p.avatarSeed, p.name.slice(0, 2).toUpperCase()),
+      ...(game === 'mai2' ? { iconId: p.gameId } : {}),
+      ...(game === 'chu3' ? { characterId: p.gameId } : {}),
+      ...(game === 'ongeki' ? { cardId: 1000 + p.rank, characterId: p.gameId } : {}),
+    }))
+  }
 
   const arcades: SdxArcade[] = [
     {
@@ -1456,8 +1517,8 @@ export function createInitialMockState(): MockState {
         },
       ],
       members: [
-        { arcadeId: 1, auId: 1001, username: 'sora', displayName: 'Sora', role: 'owner' },
-        { arcadeId: 1, auId: 1002, username: 'hina', displayName: 'Hina', role: 'manager' },
+        { arcadeId: 1, auId: 1001, username: 'sora', displayName: 'Sora', profilePicture: (me.profilePicture ?? undefined), role: 'owner' },
+        { arcadeId: 1, auId: 1002, username: 'hina', displayName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), role: 'manager' },
       ],
     },
     {
@@ -1495,8 +1556,8 @@ export function createInitialMockState(): MockState {
         },
       ],
       members: [
-        { arcadeId: 2, auId: 1002, username: 'hina', displayName: 'Hina', role: 'owner' },
-        { arcadeId: 2, auId: 1001, username: 'sora', displayName: 'Sora', role: 'manager' },
+        { arcadeId: 2, auId: 1002, username: 'hina', displayName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), role: 'owner' },
+        { arcadeId: 2, auId: 1001, username: 'sora', displayName: 'Sora', profilePicture: (me.profilePicture ?? undefined), role: 'manager' },
       ],
     },
   ]
@@ -1516,11 +1577,11 @@ export function createInitialMockState(): MockState {
   ]
 
   const adminUsers: SdxAdminUserSummary[] = [
-    { auId: 1001, username: 'sora', email: 'sora@banet.demo', emailConfirmed: true, displayName: 'Sora', country: 'JP', region: 'Tokyo', lastLogin: nowSec - 900, regTime: nowSec - 86400 * 180, ghostCardId: 1, role: 'owner', banned: false, cardCount: 2 },
-    { auId: 1002, username: 'hina', email: 'hina@banet.demo', emailConfirmed: true, displayName: 'Hina', country: 'JP', region: 'Tokyo', lastLogin: nowSec - 1800, regTime: nowSec - 86400 * 150, ghostCardId: 2, role: 'moderator', banned: false, cardCount: 1 },
-    { auId: 1003, username: 'arisu', email: 'arisu@banet.demo', emailConfirmed: true, displayName: 'Arisu', country: 'JP', region: 'Osaka', lastLogin: nowSec - 7200, regTime: nowSec - 86400 * 120, ghostCardId: 3, banned: false, cardCount: 1 },
-    { auId: 1004, username: 'shiroko', email: 'shiroko@banet.demo', emailConfirmed: true, displayName: 'Shiroko', country: 'CN', region: 'Shanghai', lastLogin: nowSec - 18000, regTime: nowSec - 86400 * 90, ghostCardId: 4, banned: false, cardCount: 1 },
-    { auId: 1005, username: 'yuuka', email: 'yuuka@banet.demo', emailConfirmed: false, displayName: 'Yuuka', country: 'JP', region: 'Kanagawa', lastLogin: nowSec - 86400, regTime: nowSec - 86400 * 60, ghostCardId: 5, banned: false, cardCount: 1 },
+    { auId: 1001, username: 'sora', email: 'sora@banet.demo', emailConfirmed: true, displayName: 'Sora', profilePicture: avatarSvg(1, 'SO'), country: 'JP', region: 'Tokyo', lastLogin: nowSec - 900, regTime: nowSec - 86400 * 180, ghostCardId: 1, role: 'owner', banned: false, cardCount: 2 },
+    { auId: 1002, username: 'hina', email: 'hina@banet.demo', emailConfirmed: true, displayName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), country: 'JP', region: 'Tokyo', lastLogin: nowSec - 1800, regTime: nowSec - 86400 * 150, ghostCardId: 2, role: 'moderator', banned: false, cardCount: 1 },
+    { auId: 1003, username: 'arisu', email: 'arisu@banet.demo', emailConfirmed: true, displayName: 'Arisu', profilePicture: avatarSvg(1003, 'AR'), country: 'JP', region: 'Osaka', lastLogin: nowSec - 7200, regTime: nowSec - 86400 * 120, ghostCardId: 3, role: undefined, banned: false, cardCount: 1 },
+    { auId: 1004, username: 'shiroko', email: 'shiroko@banet.demo', emailConfirmed: true, displayName: 'Shiroko', profilePicture: avatarSvg(1004, 'SH'), country: 'CN', region: 'Shanghai', lastLogin: nowSec - 18000, regTime: nowSec - 86400 * 90, ghostCardId: 4, role: undefined, banned: false, cardCount: 1 },
+    { auId: 1005, username: 'yuuka', email: 'yuuka@banet.demo', emailConfirmed: false, displayName: 'Yuuka', profilePicture: avatarSvg(1005, 'YU'), country: 'JP', region: 'Kanagawa', lastLogin: nowSec - 86400, regTime: nowSec - 86400 * 60, ghostCardId: 5, role: undefined, banned: false, cardCount: 1 },
   ]
 
   const adminUserDetails: Record<number, SdxAdminUserDetail> = Object.fromEntries(
@@ -1652,10 +1713,10 @@ export function createInitialMockState(): MockState {
       wacca: waccaRecents,
     },
     gameRankings: {
-      mai2: makeRanking(16120, 140, 100.42),
-      chu3: makeRanking(1712, 14, 1006420),
-      ongeki: makeRanking(1658, 18, 1005120),
-      wacca: makeRanking(2620, 45, 991420),
+      mai2: makeRanking(16120, 140, 100.42, 'mai2'),
+      chu3: makeRanking(1712, 14, 1006420, 'chu3'),
+      ongeki: makeRanking(1658, 18, 1005120, 'ongeki'),
+      wacca: makeRanking(2620, 45, 991420, 'wacca'),
     },
     gameOptions: {
       mai2: { noteSpeed: 7, touchSpeed: 6, slideSpeed: 0, mirrorMode: 0, trackSkip: 1, dispJudge: 2 },
@@ -1688,8 +1749,8 @@ export function createInitialMockState(): MockState {
       { musicId: 4055, level: 3, playCount: 12, scoreMax: 986400 },
     ],
     mai2Rivals: [
-      { rivalId: 100201, username: 'hina', userName: 'Hina', playerRating: 16120, highestRating: 16150, iconId: 102, plateId: 10, titleId: 20, lastPlayDate: hoursAgoIso(1) },
-      { rivalId: 100301, username: 'arisu', userName: 'Arisu', playerRating: 15980, highestRating: 16010, iconId: 103, plateId: 12, titleId: 24, lastPlayDate: hoursAgoIso(2) },
+      { rivalId: 100201, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), playerRating: 16120, highestRating: 16150, iconId: 102, plateId: 10, titleId: 20, lastPlayDate: hoursAgoIso(1) },
+      { rivalId: 100301, username: 'arisu', userName: 'Arisu', profilePicture: avatarSvg(1003, 'AR'), playerRating: 15980, highestRating: 16010, iconId: 103, plateId: 12, titleId: 24, lastPlayDate: hoursAgoIso(2) },
     ],
     mai2Circle: {
       circleId: 10,
@@ -1701,6 +1762,9 @@ export function createInitialMockState(): MockState {
       memberCount: 3,
       leaderExtId: 100101,
       leaderName: 'Sora',
+      leaderUsername: 'sora',
+      leaderProfilePicture: (me.profilePicture ?? undefined),
+      leaderIconId: 101,
       isLeader: true,
       canManage: true,
       isMember: true,
@@ -1709,19 +1773,19 @@ export function createInitialMockState(): MockState {
       classOverride: null,
       autoCircleClass: 6,
       members: [
-        { extId: 100101, userName: 'Sora', playerRating: 15842, highestRating: 15890, iconId: 101, plateId: 10, titleId: 20, circlePoint: 16400, lastPlayDate: hoursAgoIso(1), isLeader: true },
-        { extId: 100201, userName: 'Hina', playerRating: 16120, highestRating: 16150, iconId: 102, plateId: 11, titleId: 21, circlePoint: 18900, lastPlayDate: hoursAgoIso(1), isLeader: false },
-        { extId: 100301, userName: 'Arisu', playerRating: 15980, highestRating: 16010, iconId: 103, plateId: 12, titleId: 22, circlePoint: 12900, lastPlayDate: hoursAgoIso(2), isLeader: false },
+        { extId: 100101, username: 'sora', userName: 'Sora', profilePicture: (me.profilePicture ?? undefined), playerRating: 15842, highestRating: 15890, iconId: 101, plateId: 10, titleId: 20, circlePoint: 16400, lastPlayDate: hoursAgoIso(1), isLeader: true },
+        { extId: 100201, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), playerRating: 16120, highestRating: 16150, iconId: 102, plateId: 11, titleId: 21, circlePoint: 18900, lastPlayDate: hoursAgoIso(1), isLeader: false },
+        { extId: 100301, username: 'arisu', userName: 'Arisu', profilePicture: avatarSvg(1003, 'AR'), playerRating: 15980, highestRating: 16010, iconId: 103, plateId: 12, titleId: 22, circlePoint: 12900, lastPlayDate: hoursAgoIso(2), isLeader: false },
       ],
     },
     mai2CircleRanking: [
-      { rank: 1, circleId: 11, circleName: 'Gehenna Beats', circleClass: 7, leaderExtId: 100401, leaderName: 'Shiroko', circlePoint: 54100, memberCount: 4 },
-      { rank: 2, circleId: 10, circleName: 'Schale Rhythm', circleClass: 6, leaderExtId: 100101, leaderName: 'Sora', circlePoint: 48200, memberCount: 3 },
-      { rank: 3, circleId: 12, circleName: 'Millennium DX', circleClass: 5, leaderExtId: 100501, leaderName: 'Yuuka', circlePoint: 31800, memberCount: 3 },
+      { rank: 1, circleId: 11, circleName: 'Gehenna Beats', circleClass: 7, leaderExtId: 100401, leaderName: 'Shiroko', leaderUsername: 'shiroko', leaderProfilePicture: avatarSvg(1004, 'SH'), leaderIconId: 104, circlePoint: 54100, memberCount: 4 },
+      { rank: 2, circleId: 10, circleName: 'Schale Rhythm', circleClass: 6, leaderExtId: 100101, leaderName: 'Sora', leaderUsername: 'sora', leaderProfilePicture: (me.profilePicture ?? undefined), leaderIconId: 101, circlePoint: 48200, memberCount: 3 },
+      { rank: 3, circleId: 12, circleName: 'Millennium DX', circleClass: 5, leaderExtId: 100501, leaderName: 'Yuuka', leaderUsername: 'yuuka', leaderProfilePicture: avatarSvg(1005, 'YU'), leaderIconId: 105, circlePoint: 31800, memberCount: 3 },
     ],
     mai2CircleRequests: {
       incoming: [
-        { id: 901, circleId: 10, circleName: 'Schale Rhythm', applicantExtId: 100401, applicantName: 'Shiroko', applicantRating: 15700, applicantIconId: 104, createdAt: hoursAgoIso(4) },
+        { id: 901, circleId: 10, circleName: 'Schale Rhythm', applicantExtId: 100401, applicantUsername: 'shiroko', applicantName: 'Shiroko', applicantProfilePicture: avatarSvg(1004, 'SH'), applicantRating: 15700, applicantIconId: 104, createdAt: hoursAgoIso(4) },
       ],
       outgoing: null,
     },
@@ -1761,7 +1825,7 @@ export function createInitialMockState(): MockState {
     },
     chu3Rivals: [
       {
-        rivalExtId: 100201, userName: 'Hina', playerRating: 1712, highestRating: 1718, level: 92,
+        rivalExtId: 100201, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), playerRating: 1712, highestRating: 1718, level: 92,
         teamId: 20, teamName: 'Kivotos Lab', characterId: 101, charaIllustId: 101,
         nameplateId: 1, frameId: 1, stageId: 1, trophyId: 1, classEmblemBase: 5, classEmblemMedal: 5,
         avatarWear: 1, avatarHead: 1, avatarFace: 1, avatarSkin: 1, avatarItem: 1, avatarFront: 1, avatarBack: 1,
@@ -1779,23 +1843,26 @@ export function createInitialMockState(): MockState {
       memberCount: 2,
       leaderExtId: 100101,
       leaderName: 'Sora',
+      leaderUsername: 'sora',
+      leaderProfilePicture: (me.profilePicture ?? undefined),
+      leaderCharacterId: 101,
       isLeader: true,
       canManage: true,
       isMember: true,
       createdAt: daysAgoIso(110),
       updatedAt: hoursAgoIso(2),
       members: [
-        { extId: 100101, userName: 'Sora', level: 88, playerRating: 1684, highestRating: 1692, characterId: 101, charaIllustId: 101, teamPoint: 24100, lastPlayDate: hoursAgoIso(2), isLeader: true },
-        { extId: 100201, userName: 'Hina', level: 92, playerRating: 1712, highestRating: 1718, characterId: 102, charaIllustId: 102, teamPoint: 38300, lastPlayDate: hoursAgoIso(1), isLeader: false },
+        { extId: 100101, username: 'sora', userName: 'Sora', profilePicture: (me.profilePicture ?? undefined), level: 88, playerRating: 1684, highestRating: 1692, characterId: 101, charaIllustId: 101, teamPoint: 24100, lastPlayDate: hoursAgoIso(2), isLeader: true },
+        { extId: 100201, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), level: 92, playerRating: 1712, highestRating: 1718, characterId: 102, charaIllustId: 102, teamPoint: 38300, lastPlayDate: hoursAgoIso(1), isLeader: false },
       ],
     },
     chu3TeamRanking: [
-      { rank: 1, teamId: 20, teamName: 'Kivotos Lab', emblemId: 3, leaderExtId: 100101, leaderName: 'Sora', teamPoint: 62400, memberCount: 2 },
-      { rank: 2, teamId: 21, teamName: 'Abydos Runners', emblemId: 5, leaderExtId: 100401, leaderName: 'Shiroko', teamPoint: 49100, memberCount: 3 },
+      { rank: 1, teamId: 20, teamName: 'Kivotos Lab', emblemId: 3, leaderExtId: 100101, leaderName: 'Sora', leaderUsername: 'sora', leaderProfilePicture: (me.profilePicture ?? undefined), leaderCharacterId: 101, teamPoint: 62400, memberCount: 2 },
+      { rank: 2, teamId: 21, teamName: 'Abydos Runners', emblemId: 5, leaderExtId: 100401, leaderName: 'Shiroko', leaderUsername: 'shiroko', leaderProfilePicture: avatarSvg(1004, 'SH'), leaderCharacterId: 104, teamPoint: 49100, memberCount: 3 },
     ],
     chu3TeamRequests: { incoming: [], outgoing: null },
     ongekiRivals: [
-      { rivalExtId: 100201, userName: 'Hina', playerRating: 1658, highestRating: 1664, level: 74, battlePoint: 18420, bestBattlePoint: 18600, cardId: 1001, characterId: 100, nameplateId: 1, trophyId: 1 },
+      { rivalExtId: 100201, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), playerRating: 1658, highestRating: 1664, level: 74, battlePoint: 18420, bestBattlePoint: 18600, cardId: 1001, characterId: 100, nameplateId: 1, trophyId: 1 },
     ],
     ongekiProgress: {
       chapters: [
@@ -1955,16 +2022,16 @@ export function createInitialMockState(): MockState {
       { id: 104, extId: 100301, luid: '01145140191981000004', netUserId: 1003, username: 'arisu', isGhost: false, rankingBanned: false, status: 1, registerTime: daysAgoIso(110), accessTime: hoursAgoIso(2) },
     ],
     adminSessions: [
-      { token: 'sess-mai2-01', auId: 1001, username: 'sora', gameId: 'SDEZ', lastUse: hoursAgoIso(0.1), lastUseMs: Date.now() - 360_000, online: true, machineId: 11, serial: 'A39E-01R94432534', arcadeId: 1, arcadeName: 'Shibuya Arcade' },
-      { token: 'sess-chu3-02', auId: 1002, username: 'hina', gameId: 'SDHD', lastUse: hoursAgoIso(0.2), lastUseMs: Date.now() - 720_000, online: true, machineId: 12, serial: 'A63E-01C22810944', arcadeId: 1, arcadeName: 'Shibuya Arcade' },
+      { token: 'sess-mai2-01', auId: 1001, username: 'sora', profilePicture: (me.profilePicture ?? undefined), gameId: 'SDEZ', lastUse: hoursAgoIso(0.1), lastUseMs: Date.now() - 360_000, online: true, machineId: 11, serial: 'A39E-01R94432534', arcadeId: 1, arcadeName: 'Shibuya Arcade' },
+      { token: 'sess-chu3-02', auId: 1002, username: 'hina', profilePicture: avatarSvg(1002, 'HI'), gameId: 'SDHD', lastUse: hoursAgoIso(0.2), lastUseMs: Date.now() - 720_000, online: true, machineId: 12, serial: 'A63E-01C22810944', arcadeId: 1, arcadeName: 'Shibuya Arcade' },
     ],
     adminKeychips: [
       { id: 1, auId: 1001, username: 'sora', keychipId: 'A39E-01R94432534', online: true, machineId: 11, arcadeId: 1, arcadeName: 'Shibuya Arcade', enabled: true, otaEnable: true, lastSeen: hoursAgoIso(0.1), lastIp: '203.0.113.10', lastGame: 'SDEZ', lastVer: '1.45' },
       { id: 2, auId: 1001, username: 'sora', keychipId: 'A63E-01C22810944', online: true, machineId: 12, arcadeId: 1, arcadeName: 'Shibuya Arcade', enabled: true, otaEnable: false, lastSeen: hoursAgoIso(0.3), lastIp: '203.0.113.10', lastGame: 'SDHD', lastVer: '2.25' },
     ],
     adminRoles: [
-      { auId: 1001, username: 'sora', displayName: 'Sora', role: 'owner', permissions: ['user.read', 'user.ban', 'user.delete', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'role.grant', 'system.read', 'arcade.read', 'arcade.edit'], createdAt: daysAgoIso(180), updatedAt: daysAgoIso(180) },
-      { auId: 1002, username: 'hina', displayName: 'Hina', role: 'moderator', permissions: ['user.read', 'user.ban', 'moderation.review'], grantedBy: 1001, grantedByName: 'sora', createdAt: daysAgoIso(60), updatedAt: daysAgoIso(10) },
+      { auId: 1001, username: 'sora', displayName: 'Sora', profilePicture: (me.profilePicture ?? undefined), role: 'owner', permissions: ['user.read', 'user.ban', 'user.delete', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'role.grant', 'system.read', 'arcade.read', 'arcade.edit'], createdAt: daysAgoIso(180), updatedAt: daysAgoIso(180) },
+      { auId: 1002, username: 'hina', displayName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), role: 'moderator', permissions: ['user.read', 'user.ban', 'moderation.review'], grantedBy: 1001, grantedByName: 'sora', createdAt: daysAgoIso(60), updatedAt: hoursAgoIso(10 * 24) },
     ],
     adminAudit: [
       { id: 1, actorAuId: 1001, actorName: 'sora', action: 'arcade.update', targetType: 'arcade', targetId: '1', reason: 'Updated IP allowlist', ip: '203.0.113.10', createdAt: hoursAgoIso(2) },

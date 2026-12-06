@@ -165,9 +165,11 @@ export interface RankCount {
 }
 
 export interface GenericGamePlaylog {
+  id?: number
   musicId: number
   level: number
   playDate: string
+  userPlayDate?: string
   achievement: number
   score?: number
   scoreRank?: number
@@ -179,6 +181,8 @@ export interface GenericGamePlaylog {
   isAllPerfect?: boolean
   isAllJustice?: boolean
   isNewRecord?: boolean
+  isAchieveNewRecord?: boolean
+  newRecord?: boolean
   track?: number
   placeName?: string
   romVersion?: string
@@ -282,6 +286,13 @@ export interface GenericGameSummary {
   stageId?: number
 }
 
+export interface RecentPlaylogPage {
+  items: GenericGamePlaylog[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 export interface GenericRankingPlayer {
   rank: number
   name: string
@@ -291,6 +302,10 @@ export interface GenericRankingPlayer {
   fullCombo: number
   allPerfect: number
   username: string
+  profilePicture?: string
+  iconId?: number
+  characterId?: number
+  cardId?: number
 }
 
 export interface Chu3UserMusicDetail {
@@ -355,7 +370,9 @@ export type Chu3FavoriteKind = 1 | 3
 
 export interface Chu3RivalEntry {
   rivalExtId: number
+  username?: string
   userName: string
+  profilePicture?: string
   playerRating: number
   highestRating: number
   level: number
@@ -390,11 +407,16 @@ export interface Chu3TeamSummary {
   memberCount?: number
   leaderExtId?: number
   leaderName?: string
+  leaderUsername?: string
+  leaderProfilePicture?: string
+  leaderCharacterId?: number
 }
 
 export interface Chu3TeamMember {
   extId: number
+  username?: string
   userName: string
+  profilePicture?: string
   level: number
   playerRating: number
   highestRating: number
@@ -421,6 +443,9 @@ export interface Chu3TeamRankEntry {
   emblemId: number
   leaderExtId?: number
   leaderName?: string
+  leaderUsername?: string
+  leaderProfilePicture?: string
+  leaderCharacterId?: number
   teamPoint: number
   memberCount: number
 }
@@ -441,7 +466,9 @@ export interface Chu3TeamRequestBox {
     teamName: string
     emblemId: number
     applicantExtId: number
+    applicantUsername?: string
     applicantName: string
+    applicantProfilePicture?: string
     applicantLevel: number
     applicantRating: number
     applicantCharacterId: number
@@ -454,6 +481,9 @@ export interface Chu3TeamRequestBox {
     emblemId: number
     leaderExtId: number
     leaderName: string
+    leaderUsername?: string
+    leaderProfilePicture?: string
+    leaderCharacterId?: number
     createdAt: string
   } | null
 }
@@ -488,11 +518,16 @@ export interface Mai2CircleSummary {
   memberCount?: number
   leaderExtId?: number
   leaderName?: string
+  leaderUsername?: string
+  leaderProfilePicture?: string
+  leaderIconId?: number
 }
 
 export interface Mai2CircleMember {
   extId: number
+  username?: string
   userName: string
+  profilePicture?: string
   playerRating: number
   highestRating: number
   iconId: number
@@ -521,6 +556,9 @@ export interface Mai2CircleRankEntry {
   circleClass?: Mai2CircleClass
   leaderExtId?: number
   leaderName?: string
+  leaderUsername?: string
+  leaderProfilePicture?: string
+  leaderIconId?: number
   circlePoint: number
   memberCount: number
 }
@@ -539,7 +577,9 @@ export interface Mai2CircleRequestBox {
     circleId: number
     circleName: string
     applicantExtId: number
+    applicantUsername?: string
     applicantName: string
+    applicantProfilePicture?: string
     applicantRating: number
     applicantIconId: number
     createdAt: string
@@ -550,6 +590,9 @@ export interface Mai2CircleRequestBox {
     circleName: string
     leaderExtId: number
     leaderName: string
+    leaderUsername?: string
+    leaderProfilePicture?: string
+    leaderIconId?: number
     createdAt: string
   } | null
 }
@@ -558,6 +601,7 @@ export interface Mai2RivalEntry {
   rivalId: number
   username: string
   userName: string
+  profilePicture?: string
   playerRating: number
   highestRating: number
   iconId: number
@@ -603,7 +647,10 @@ export interface Mai2MusicStats {
     myRank: number | null
     leaderboard: Array<{
       rank: number
+      username?: string
       userName: string | null
+      profilePicture?: string
+      iconId?: number
       anonymous: boolean
       achievement: number
       deluxscoreMax: number
@@ -652,7 +699,9 @@ export interface Mai2FriendSeasonRanking {
 // O.N.G.E.K.I. Specific
 export interface OngekiRivalEntry {
   rivalExtId: number
+  username?: string
   userName: string
+  profilePicture?: string
   playerRating: number
   highestRating: number
   level: number
@@ -724,6 +773,7 @@ export interface SdxArcadeMember {
   auId: number
   username: string
   displayName?: string
+  profilePicture?: string
   role: 'owner' | 'manager' | 'viewer' | string
 }
 
@@ -996,6 +1046,7 @@ export interface SdxRoleAssignment {
   auId: number
   username: string
   displayName?: string
+  profilePicture?: string
   role: string
   permissions: string[]
   grantedBy?: number
@@ -1093,6 +1144,7 @@ export interface SdxAdminUserSummary {
   email: string
   emailConfirmed: boolean
   displayName: string
+  profilePicture?: string
   country: string
   region: string
   lastLogin: number
@@ -1188,6 +1240,7 @@ export interface SdxSessionItem {
   token: string
   auId?: number | null
   username?: string
+  profilePicture?: string
   gameId?: string
   lastUse: string
   lastUseMs: number

@@ -1135,6 +1135,75 @@ export function buildOn9CatalogOptions(
   }
 }
 
+export function chu3CharacterFaceUrl(
+  characterId?: number | null,
+  variant: '00' | '02' = '02',
+): string | null {
+  const id = Number(characterId ?? 0)
+  if (!Number.isFinite(id) || id <= 0) return null
+  if (IS_MOCK_DEMO) return chu3CollectibleImageUrl('characterId', id, null)
+  const base = ASSETS.chu3Base
+  const pre = String(Math.floor(id / 10)).padStart(4, '0')
+  const suf = String(Math.floor(id % 10)).padStart(2, '0')
+  return assetUrl(base, `chara/CHU_UI_Character_${pre}_${suf}_${variant}.webp`)
+}
+
+export function gameAvatarUrls(
+  game?: string | null,
+  opts?: {
+    iconId?: number | null
+    characterId?: number | null
+    cardId?: number | null
+  },
+): string[] {
+  const out: string[] = []
+  const push = (url: string | null | undefined) => {
+    if (url && !out.includes(url)) out.push(url)
+  }
+  const iconId = Number(opts?.iconId ?? 0)
+  const characterId = Number(opts?.characterId ?? 0)
+  const cardId = Number(opts?.cardId ?? 0)
+
+  if (game === 'chu3') {
+    if (Number.isFinite(characterId) && characterId > 0) {
+      push(chu3CharacterFaceUrl(characterId, '02'))
+      push(chu3CharacterFaceUrl(characterId, '00'))
+    }
+    if (Number.isFinite(iconId) && iconId > 0) {
+      push(mai2CollectibleImageUrl('iconId', iconId, null))
+    }
+    return out
+  }
+  if (game === 'ongeki') {
+    if (Number.isFinite(cardId) && cardId > 0) {
+      push(on9CollectibleImageUrl('cardId', cardId, null))
+    }
+    if (Number.isFinite(characterId) && characterId > 0) {
+      push(chu3CharacterFaceUrl(characterId, '02'))
+      push(chu3CharacterFaceUrl(characterId, '00'))
+    }
+    return out
+  }
+  if (game === 'mai2') {
+    if (Number.isFinite(iconId) && iconId > 0) {
+      push(mai2CollectibleImageUrl('iconId', iconId, null))
+    }
+    return out
+  }
+
+  if (Number.isFinite(iconId) && iconId > 0) {
+    push(mai2CollectibleImageUrl('iconId', iconId, null))
+  }
+  if (Number.isFinite(characterId) && characterId > 0) {
+    push(chu3CharacterFaceUrl(characterId, '02'))
+    push(chu3CharacterFaceUrl(characterId, '00'))
+  }
+  if (Number.isFinite(cardId) && cardId > 0) {
+    push(on9CollectibleImageUrl('cardId', cardId, null))
+  }
+  return out
+}
+
 export function getCollectibleFieldLabel(field: string, locale: 'zh' | 'en' | 'ja'): string {
   const labels: Record<string, [string, string]> = {
     nameplateId: ['名牌', 'Nameplate'],

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Crown, Flame, Inbox, LogOut, Plus, Save, Trash2, Trophy, UserPlus, Users, X } from 'lucide-react'
 import { apiV2 } from '@/api/client'
@@ -17,8 +17,7 @@ import { useI18n } from '@/lib/i18n'
 import { fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
-import { Avatar } from '@/components/Avatar'
-import { chu3CollectibleImageUrl, mai2CollectibleImageUrl } from '@/lib/collectibleAssets'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -323,8 +322,21 @@ export function TeamCirclePage({
             <>
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <h2 className="text-base font-semibold tracking-tight text-fg">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <PlayerAvatar
+                      game={isChu3 ? 'chu3' : 'mai2'}
+                      name={
+                        isChu3
+                          ? chu3Team?.leaderName || chu3Team?.teamName
+                          : mai2Circle?.leaderName || mai2Circle?.circleName
+                      }
+                      username={isChu3 ? chu3Team?.leaderUsername : mai2Circle?.leaderUsername}
+                      profilePicture={isChu3 ? chu3Team?.leaderProfilePicture : mai2Circle?.leaderProfilePicture}
+                      characterId={isChu3 ? chu3Team?.leaderCharacterId : undefined}
+                      iconId={!isChu3 ? mai2Circle?.leaderIconId : undefined}
+                      size="sm"
+                    />
+                    <h2 className="text-base font-semibold tracking-tight text-fg truncate">
                       {isChu3 ? chu3Team?.teamName : mai2Circle?.circleName}
                     </h2>
                     <Badge tone="neutral" mono>
@@ -448,15 +460,33 @@ export function TeamCirclePage({
                       {(chu3Team?.members ?? []).map((m) => (
                         <TableRow key={m.extId}>
                           <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Avatar
-                                square
-                                size="sm"
-                                src={chu3CollectibleImageUrl('characterId', m.characterId, null)}
+                            <div className="flex items-center gap-2.5">
+                              <PlayerAvatar
+                                game="chu3"
                                 name={m.userName}
+                                username={m.username}
+                                profilePicture={m.profilePicture}
+                                characterId={m.characterId}
+                                size="sm"
                               />
-                              <span className="font-medium text-fg">{m.userName}</span>
-                              {m.isLeader ? <Badge tone="warning">Leader</Badge> : null}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  {m.username ? (
+                                    <Link
+                                      to={`/u/${encodeURIComponent(m.username)}`}
+                                      className="font-medium text-fg hover:underline truncate"
+                                    >
+                                      {m.userName}
+                                    </Link>
+                                  ) : (
+                                    <span className="font-medium text-fg truncate">{m.userName}</span>
+                                  )}
+                                  {m.isLeader ? <Badge tone="warning">Leader</Badge> : null}
+                                </div>
+                                {m.username ? (
+                                  <div className="text-[11px] text-fg-subtle truncate">@{m.username}</div>
+                                ) : null}
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums text-fg-muted">{m.level}</TableCell>
@@ -485,15 +515,33 @@ export function TeamCirclePage({
                       {(mai2Circle?.members ?? []).map((m) => (
                         <TableRow key={m.extId}>
                           <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Avatar
-                                square
-                                size="sm"
-                                src={mai2CollectibleImageUrl('iconId', m.iconId, null)}
+                            <div className="flex items-center gap-2.5">
+                              <PlayerAvatar
+                                game="mai2"
                                 name={m.userName}
+                                username={m.username}
+                                profilePicture={m.profilePicture}
+                                iconId={m.iconId}
+                                size="sm"
                               />
-                              <span className="font-medium text-fg">{m.userName}</span>
-                              {m.isLeader ? <Badge tone="warning">Leader</Badge> : null}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  {m.username ? (
+                                    <Link
+                                      to={`/u/${encodeURIComponent(m.username)}`}
+                                      className="font-medium text-fg hover:underline truncate"
+                                    >
+                                      {m.userName}
+                                    </Link>
+                                  ) : (
+                                    <span className="font-medium text-fg truncate">{m.userName}</span>
+                                  )}
+                                  {m.isLeader ? <Badge tone="warning">Leader</Badge> : null}
+                                </div>
+                                {m.username ? (
+                                  <div className="text-[11px] text-fg-subtle truncate">@{m.username}</div>
+                                ) : null}
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums font-semibold">
@@ -592,10 +640,33 @@ export function TeamCirclePage({
           {/* Outgoing */}
           {(isChu3 ? chu3ReqQuery.data?.outgoing : mai2ReqQuery.data?.outgoing) ? (
             <Card className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-xs text-fg-subtle">{bi('已发出的申请', 'Outgoing Request')}</div>
-                <div className="mt-0.5 text-sm font-semibold text-fg">
-                  {isChu3 ? chu3ReqQuery.data?.outgoing?.teamName : mai2ReqQuery.data?.outgoing?.circleName}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <PlayerAvatar
+                  game={isChu3 ? 'chu3' : 'mai2'}
+                  name={
+                    isChu3
+                      ? chu3ReqQuery.data?.outgoing?.leaderName || chu3ReqQuery.data?.outgoing?.teamName
+                      : mai2ReqQuery.data?.outgoing?.leaderName || mai2ReqQuery.data?.outgoing?.circleName
+                  }
+                  username={
+                    isChu3
+                      ? chu3ReqQuery.data?.outgoing?.leaderUsername
+                      : mai2ReqQuery.data?.outgoing?.leaderUsername
+                  }
+                  profilePicture={
+                    isChu3
+                      ? chu3ReqQuery.data?.outgoing?.leaderProfilePicture
+                      : mai2ReqQuery.data?.outgoing?.leaderProfilePicture
+                  }
+                  characterId={isChu3 ? chu3ReqQuery.data?.outgoing?.leaderCharacterId : undefined}
+                  iconId={!isChu3 ? mai2ReqQuery.data?.outgoing?.leaderIconId : undefined}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs text-fg-subtle">{bi('已发出的申请', 'Outgoing Request')}</div>
+                  <div className="mt-0.5 text-sm font-semibold text-fg truncate">
+                    {isChu3 ? chu3ReqQuery.data?.outgoing?.teamName : mai2ReqQuery.data?.outgoing?.circleName}
+                  </div>
                 </div>
               </div>
               <Button
@@ -628,8 +699,32 @@ export function TeamCirclePage({
                 {(isChu3 ? chu3ReqQuery.data?.incoming ?? [] : mai2ReqQuery.data?.incoming ?? []).map((req) => (
                   <TableRow key={req.id}>
                     <TableCell>
-                      <div className="font-medium text-fg">{req.applicantName}</div>
-                      <div className="text-[11px] font-mono text-fg-subtle">#{req.applicantExtId}</div>
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar
+                          game={isChu3 ? 'chu3' : 'mai2'}
+                          name={req.applicantName}
+                          username={req.applicantUsername}
+                          profilePicture={req.applicantProfilePicture}
+                          characterId={isChu3 && 'applicantCharacterId' in req ? req.applicantCharacterId : undefined}
+                          iconId={!isChu3 && 'applicantIconId' in req ? req.applicantIconId : undefined}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          {req.applicantUsername ? (
+                            <Link
+                              to={`/u/${encodeURIComponent(req.applicantUsername)}`}
+                              className="font-medium text-fg hover:underline truncate block"
+                            >
+                              {req.applicantName}
+                            </Link>
+                          ) : (
+                            <div className="font-medium text-fg truncate">{req.applicantName}</div>
+                          )}
+                          <div className="text-[11px] font-mono text-fg-subtle">
+                            {req.applicantUsername ? `@${req.applicantUsername}` : `#${req.applicantExtId}`}
+                          </div>
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums font-semibold">
                       {fmtRating(game, req.applicantRating)}
@@ -688,7 +783,32 @@ export function TeamCirclePage({
                       <div className="font-medium text-fg">{row.teamName}</div>
                       <div className="text-[11px] font-mono text-fg-subtle">#{row.teamId}</div>
                     </TableCell>
-                    <TableCell className="text-xs text-fg-muted">{row.leaderName || '—'}</TableCell>
+                    <TableCell className="text-xs text-fg-muted">
+                      {row.leaderName ? (
+                        <div className="flex items-center gap-2">
+                          <PlayerAvatar
+                            game="chu3"
+                            name={row.leaderName}
+                            username={row.leaderUsername}
+                            profilePicture={row.leaderProfilePicture}
+                            characterId={row.leaderCharacterId}
+                            size="xs"
+                          />
+                          {row.leaderUsername ? (
+                            <Link
+                              to={`/u/${encodeURIComponent(row.leaderUsername)}`}
+                              className="hover:text-fg hover:underline truncate"
+                            >
+                              {row.leaderName}
+                            </Link>
+                          ) : (
+                            <span className="truncate">{row.leaderName}</span>
+                          )}
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
                     <TableCell className="text-right font-mono tabular-nums text-fg-muted">
                       {fmtNumber(row.memberCount)}
                     </TableCell>
@@ -739,7 +859,32 @@ export function TeamCirclePage({
                         '—'
                       )}
                     </TableCell>
-                    <TableCell className="text-xs text-fg-muted">{row.leaderName || '—'}</TableCell>
+                    <TableCell className="text-xs text-fg-muted">
+                      {row.leaderName ? (
+                        <div className="flex items-center gap-2">
+                          <PlayerAvatar
+                            game="mai2"
+                            name={row.leaderName}
+                            username={row.leaderUsername}
+                            profilePicture={row.leaderProfilePicture}
+                            iconId={row.leaderIconId}
+                            size="xs"
+                          />
+                          {row.leaderUsername ? (
+                            <Link
+                              to={`/u/${encodeURIComponent(row.leaderUsername)}`}
+                              className="hover:text-fg hover:underline truncate"
+                            >
+                              {row.leaderName}
+                            </Link>
+                          ) : (
+                            <span className="truncate">{row.leaderName}</span>
+                          )}
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
                     <TableCell className="text-right font-mono tabular-nums text-fg-muted">
                       {fmtNumber(row.memberCount)}
                     </TableCell>

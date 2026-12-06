@@ -1,4 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { apiV2, resolvePortraitUrl } from '@/api/client'
+import type { AquaNetUser } from '@/api/types'
+import { gameAvatarUrls } from '@/lib/collectibleAssets'
+import type { GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
 
 const SIZES = {
@@ -6,47 +11,182 @@ const SIZES = {
   sm: 'h-7 w-7 text-[11px]',
   md: 'h-10 w-10 text-sm',
   lg: 'h-12 w-12 text-sm',
+  xl: 'h-16 w-16 text-lg',
 } as const
 
-/** Profile picture with an initials fallback (also used when the image fails to load). */
+export type AvatarSize = keyof typeof SIZES
+
+const FALLBACK_TONES = [
+  'bg-sky-500/12 text-sky-600 dark:text-sky-300 border-sky-500/25',
+  'bg-violet-500/12 text-violet-600 dark:text-violet-300 border-violet-500/25',
+  'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border-emerald-500/25',
+  'bg-amber-500/12 text-amber-600 dark:text-amber-300 border-amber-500/25',
+  'bg-rose-500/12 text-rose-600 dark:text-rose-300 border-rose-500/25',
+  'bg-cyan-500/12 text-cyan-600 dark:text-cyan-300 border-cyan-500/25',
+] as const
+
+function toneForName(name?: string | null): string {
+  const s = (name ?? '').trim()
+  if (!s) return 'bg-surface-subtle text-fg border-border'
+  let hash = 0
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash * 31 + s.charCodeAt(i)) | 0
+  }
+  return FALLBACK_TONES[Math.abs(hash) % FALLBACK_TONES.length]
+}
+
+export interface AvatarProps {
+  src?: string | null
+  srcs?: Array<string | null | undefined>
+  name?: string | null
+  size?: AvatarSize
+  rounded?: 'full' | 'md'
+  className?: string
+}
+
+/** Profile picture with multi-source candidate fallback and a styled monogram fallback. */
 export function Avatar({
   src,
+  srcs,
   name,
   size = 'md',
-  square = false,
+  rounded = 'full',
   className,
-}: {
-  src?: string | null
-  name?: string | null
-  size?: keyof typeof SIZES
-  /** Rounded square instead of a circle (game icons / character art). */
-  square?: boolean
-  className?: string
-}) {
-  const shape = square ? 'rounded-md' : 'rounded-full'
-  const [broken, setBroken] = useState<string | null>(null)
+}: AvatarProps) {
+  const candidates = useMemo(() => {
+    const out: string[] = []
+    const push = (val?: string | null) => {
+      if (val && !out.includes(val)) out.push(val)
+    }
+    push(resolvePortraitUrl(src))
+    if (srcs) {
+      for (const s of srcs) push(s)
+    }
+    return out
+  }, [src, srcs])
+
+  const candidatesKey = candidates.join('\n')
+  const [failState, setFailState] = useState<{ key: string; index: number }>({
+    key: '',
+    index: 0,
+  })
+  const activeIndex = failState.key === candidatesKey ? failState.index : 0
+  const activeSrc = activeIndex < candidates.length ? candidates[activeIndex] : null
+  const radiusClass = rounded === 'md' ? 'rounded-md' : 'rounded-full'
   const initials = (name?.trim() || '?').slice(0, 2)
-  if (src && broken !== src) {
+
+  if (activeSrc) {
     return (
       <img
-        src={src}
+        src={activeSrc}
         alt=""
-        onError={() => setBroken(src)}
-        className={cn(shape, 'object-cover border border-border shrink-0', SIZES[size], className)}
+        loading="lazy"
+        decoding="async"
+        onError={() =>
+          setFailState((prev) => ({
+            key: candidatesKey,
+            index: (prev.key === candidatesKey ? prev.index : 0) + 1,
+          }))
+        }
+        className={cn('object-cover border border-border shrink-0', radiusClass, SIZES[size], className)}
       />
     )
   }
+
   return (
     <span
       aria-hidden
       className={cn(
-        shape,
-        'flex items-center justify-center bg-surface-subtle border border-border font-semibold uppercase text-fg shrink-0',
+        'flex items-center justify-center border font-semibold uppercase shrink-0 select-none',
+        radiusClass,
+        toneForName(name),
         SIZES[size],
         className,
       )}
     >
       {initials}
     </span>
+  )
+}
+
+export interface PlayerAvatarProps {
+  name?: string | null
+  username?: string | null
+  profilePicture?: string | null
+  game?: GameId | string | null
+  iconId?: number | null
+  characterId?: number | null
+  cardId?: number | null
+  preferPortrait?: boolean
+  enableLookup?: boolean
+  size?: AvatarSize
+  rounded?: 'full' | 'md'
+  className?: string
+}
+
+/**
+ * Resolves a player's avatar from their uploaded AquaNet portrait (`profile_picture`),
+ * game collectible icon/character/card, lazy `/api/v2/user/user-info` lookup, or monogram.
+ */
+export function PlayerAvatar({
+  name,
+  username,
+  profilePicture,
+  game,
+  iconId,
+  characterId,
+  cardId,
+  preferPortrait = true,
+  enableLookup = true,
+  size = 'sm',
+  rounded = 'full',
+  className,
+}: PlayerAvatarProps) {
+  const cleanUsername = username?.trim() || ''
+  const hasDirectPortrait = Boolean(profilePicture?.trim())
+  const gameUrls = useMemo(
+    () => gameAvatarUrls(game, { iconId, characterId, cardId }),
+    [game, iconId, characterId, cardId],
+  )
+  const shouldLookup =
+    enableLookup &&
+    Boolean(cleanUsername) &&
+    !hasDirectPortrait &&
+    gameUrls.length === 0
+
+  const infoQuery = useQuery({
+    queryKey: ['profile', 'info', cleanUsername],
+    queryFn: () =>
+      apiV2<AquaNetUser>('/api/v2/user/user-info', {
+        query: { username: cleanUsername },
+      }),
+    enabled: shouldLookup,
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+
+  const portraitUrl = useMemo(
+    () => resolvePortraitUrl(profilePicture ?? infoQuery.data?.profilePicture),
+    [profilePicture, infoQuery.data?.profilePicture],
+  )
+
+  const srcs = useMemo(() => {
+    const out: string[] = []
+    if (preferPortrait && portraitUrl) out.push(portraitUrl)
+    for (const u of gameUrls) {
+      if (!out.includes(u)) out.push(u)
+    }
+    if (!preferPortrait && portraitUrl && !out.includes(portraitUrl)) out.push(portraitUrl)
+    return out
+  }, [preferPortrait, portraitUrl, gameUrls])
+
+  return (
+    <Avatar
+      srcs={srcs}
+      name={name || cleanUsername}
+      size={size}
+      rounded={rounded}
+      className={className}
+    />
   )
 }

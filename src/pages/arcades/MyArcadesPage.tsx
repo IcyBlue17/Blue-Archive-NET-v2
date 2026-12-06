@@ -27,6 +27,7 @@ import type {
 import { useI18n } from '@/lib/i18n'
 import { fmtRelative, formatKeychip, normalizeKeychip } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -703,7 +704,14 @@ export function MyArcadesPage() {
                         {members.map((mem) => (
                           <TableRow key={mem.auId}>
                             <TableCell>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <PlayerAvatar
+                                  name={mem.displayName || mem.username}
+                                  username={mem.username}
+                                  profilePicture={mem.profilePicture}
+                                  preferPortrait
+                                  size="xs"
+                                />
                                 <span className="font-medium text-fg">
                                   {mem.displayName || mem.username}
                                 </span>

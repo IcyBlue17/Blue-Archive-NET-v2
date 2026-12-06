@@ -4,8 +4,7 @@ import { Heart, Music, Plus, Search, Trash2, User } from 'lucide-react'
 import { apiV2 } from '@/api/client'
 import type { Chu3FavoriteBox, Chu3FavoriteKind } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
-import { chu3CollectibleImageUrl } from '@/lib/collectibleAssets'
-import { Avatar } from '@/components/Avatar'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -232,10 +231,13 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
                     key={id}
                     className="flex items-center gap-2.5 rounded-md border border-border bg-surface-subtle/40 p-2.5"
                   >
-                    <Avatar
-                      square
-                      src={chu3CollectibleImageUrl('characterId', id, null)}
-                      name={`C${id % 100}`}
+                    <PlayerAvatar
+                      game="chu3"
+                      characterId={id}
+                      name={`#${id}`}
+                      size="sm"
+                      rounded="md"
+                      enableLookup={false}
                       className="h-9 w-9"
                     />
                     <div className="min-w-0 flex-1">
@@ -286,10 +288,13 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
                       key={c.characterId}
                       className="flex items-center gap-2.5 rounded-md border border-border p-2"
                     >
-                      <Avatar
-                        square
-                        src={chu3CollectibleImageUrl('characterId', c.characterId, null)}
-                        name={`C${c.characterId % 100}`}
+                      <PlayerAvatar
+                        game="chu3"
+                        characterId={c.characterId}
+                        name={`#${c.characterId}`}
+                        size="sm"
+                        rounded="md"
+                        enableLookup={false}
                         className="h-8 w-8"
                       />
                       <div className="min-w-0 flex-1">

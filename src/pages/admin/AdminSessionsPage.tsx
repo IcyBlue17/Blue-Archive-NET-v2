@@ -6,6 +6,7 @@ import { apiSdx } from '@/api/client'
 import type { PaginatedResp, SdxKeychipItem, SdxSessionItem } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime, formatKeychip } from '@/lib/format'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -211,8 +212,21 @@ export function AdminSessionsPage({ initialTab }: { initialTab?: 'sessions' | 'k
                   {sessionsQuery.data.items.map((s) => (
                     <TableRow key={s.token}>
                       <TableCell>
-                        <div className="font-medium text-xs">{s.username ? `@${s.username}` : '—'}</div>
-                        <div className="font-mono text-[11px] text-fg-subtle truncate max-w-[180px]">{s.token}</div>
+                        <div className="flex items-center gap-2.5">
+                          {s.username ? (
+                            <PlayerAvatar
+                              name={s.username}
+                              username={s.username}
+                              profilePicture={s.profilePicture}
+                              preferPortrait
+                              size="sm"
+                            />
+                          ) : null}
+                          <div className="min-w-0">
+                            <div className="font-medium text-xs truncate">{s.username ? `@${s.username}` : '—'}</div>
+                            <div className="font-mono text-[11px] text-fg-subtle truncate max-w-[180px]">{s.token}</div>
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge tone="info" mono>

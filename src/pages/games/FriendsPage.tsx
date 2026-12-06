@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Star, Trash2, UserPlus, Users } from 'lucide-react'
 import { apiV2 } from '@/api/client'
@@ -14,8 +14,7 @@ import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
-import { Avatar } from '@/components/Avatar'
-import { chu3CollectibleImageUrl, mai2CollectibleImageUrl, on9CollectibleImageUrl } from '@/lib/collectibleAssets'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -24,6 +23,7 @@ import {
   Input,
   PageHeader,
   PageSkeleton,
+  Pagination,
   Select,
   Sheet,
   Skeleton,
@@ -47,6 +47,8 @@ import {
 } from './shared'
 
 type RivalGame = 'chu3' | 'mai2' | 'ongeki'
+
+const COMPARE_PAGE_SIZE = 20
 
 function resolveRivalGame(paramGame?: string, pathname = ''): RivalGame {
   if (paramGame === 'mai2' || paramGame === 'chu3' || paramGame === 'ongeki') return paramGame
@@ -79,6 +81,7 @@ export function FriendsPage({
   const [addUsername, setAddUsername] = useState('')
   const [compareRivalId, setCompareRivalId] = useState<number | null>(null)
   const [compareFilter, setCompareFilter] = useState<'all' | 'win' | 'lose' | 'draw'>('all')
+  const [comparePage, setComparePage] = useState(0)
 
   const mai2Catalog = useMusicCatalog('mai2')
 
@@ -147,6 +150,7 @@ export function FriendsPage({
     if (next !== 'chu3' && next !== 'mai2' && next !== 'ongeki') return
     setGame(next)
     setCompareRivalId(null)
+    setComparePage(0)
     if (location.pathname.startsWith('/games/')) {
       navigate(`/games/${next}/rivals`)
     } else if (location.pathname.startsWith('/friends')) {
@@ -166,6 +170,13 @@ export function FriendsPage({
     if (compareFilter === 'all') return list
     return list.filter((r) => r.result === compareFilter)
   }, [compareQuery.data?.rows, compareFilter])
+
+  const compareTotalPages = Math.max(1, Math.ceil(compareRows.length / COMPARE_PAGE_SIZE))
+  const safeComparePage = Math.min(comparePage, compareTotalPages - 1)
+  const pagedCompareRows = useMemo(() => {
+    const start = safeComparePage * COMPARE_PAGE_SIZE
+    return compareRows.slice(start, start + COMPARE_PAGE_SIZE)
+  }, [compareRows, safeComparePage])
 
   const isLoading =
     (game === 'chu3' && chu3Query.isLoading) ||
@@ -232,15 +243,25 @@ export function FriendsPage({
                 <TableRow key={r.rivalExtId}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <Avatar
-                        square
-                        size="sm"
-                        src={chu3CollectibleImageUrl('characterId', r.characterId, null)}
+                      <PlayerAvatar
+                        game="chu3"
                         name={r.userName}
+                        username={r.username}
+                        profilePicture={r.profilePicture}
+                        characterId={r.characterId}
+                        size="sm"
                       />
                       <div>
-                        <div className="text-sm font-medium text-fg">{r.userName}</div>
-                        <div className="text-[11px] font-mono text-fg-subtle">#{r.rivalExtId}</div>
+                        {r.username ? (
+                          <Link to={`/u/${encodeURIComponent(r.username)}`} className="text-sm font-medium text-fg hover:underline">
+                            {r.userName}
+                          </Link>
+                        ) : (
+                          <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        )}
+                        <div className="text-[11px] font-mono text-fg-subtle">
+                          {r.username ? `@${r.username}` : `#${r.rivalExtId}`}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
@@ -303,14 +324,22 @@ export function FriendsPage({
                 <TableRow key={r.rivalId}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <Avatar
-                        square
-                        size="sm"
-                        src={mai2CollectibleImageUrl('iconId', r.iconId, null)}
+                      <PlayerAvatar
+                        game="mai2"
                         name={r.userName}
+                        username={r.username}
+                        profilePicture={r.profilePicture}
+                        iconId={r.iconId}
+                        size="sm"
                       />
                       <div>
-                        <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        {r.username ? (
+                          <Link to={`/u/${encodeURIComponent(r.username)}`} className="text-sm font-medium text-fg hover:underline">
+                            {r.userName}
+                          </Link>
+                        ) : (
+                          <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        )}
                         <div className="text-[11px] text-fg-subtle">@{r.username}</div>
                       </div>
                     </div>
@@ -329,6 +358,7 @@ export function FriendsPage({
                         variant="outline"
                         onClick={() => {
                           setCompareFilter('all')
+                          setComparePage(0)
                           setCompareRivalId(r.rivalId)
                         }}
                       >
@@ -372,15 +402,26 @@ export function FriendsPage({
                 <TableRow key={r.rivalExtId}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <Avatar
-                        square
-                        size="sm"
-                        src={on9CollectibleImageUrl('cardId', r.cardId, null)}
+                      <PlayerAvatar
+                        game="ongeki"
                         name={r.userName}
+                        username={r.username}
+                        profilePicture={r.profilePicture}
+                        cardId={r.cardId}
+                        characterId={r.characterId}
+                        size="sm"
                       />
                       <div>
-                        <div className="text-sm font-medium text-fg">{r.userName}</div>
-                        <div className="text-[11px] font-mono text-fg-subtle">#{r.rivalExtId}</div>
+                        {r.username ? (
+                          <Link to={`/u/${encodeURIComponent(r.username)}`} className="text-sm font-medium text-fg hover:underline">
+                            {r.userName}
+                          </Link>
+                        ) : (
+                          <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        )}
+                        <div className="text-[11px] font-mono text-fg-subtle">
+                          {r.username ? `@${r.username}` : `#${r.rivalExtId}`}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
@@ -426,6 +467,28 @@ export function FriendsPage({
           </div>
         ) : compareQuery.data ? (
           <div className="space-y-4">
+            {compareQuery.data.rival ? (
+              <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-subtle/50 p-3">
+                <PlayerAvatar
+                  game="mai2"
+                  name={compareQuery.data.rival.userName}
+                  username={compareQuery.data.rival.username}
+                  profilePicture={compareQuery.data.rival.profilePicture}
+                  iconId={compareQuery.data.rival.iconId}
+                  size="md"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-fg truncate">
+                    {compareQuery.data.rival.userName}
+                  </div>
+                  <div className="text-xs text-fg-subtle truncate">
+                    {compareQuery.data.rival.username ? `@${compareQuery.data.rival.username} · ` : ''}
+                    Rating {fmtRating('mai2', compareQuery.data.rival.playerRating)}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
             <StatGrid className="sm:grid-cols-3">
               <Stat label={bi('胜', 'Wins')} value={fmtNumber(compareQuery.data.wins)} />
               <Stat label={bi('负', 'Losses')} value={fmtNumber(compareQuery.data.losses)} />
@@ -439,7 +502,10 @@ export function FriendsPage({
               <div className="w-32">
                 <Select
                   value={compareFilter}
-                  onChange={(e) => setCompareFilter(e.target.value as 'all' | 'win' | 'lose' | 'draw')}
+                  onChange={(e) => {
+                    setCompareFilter(e.target.value as 'all' | 'win' | 'lose' | 'draw')
+                    setComparePage(0)
+                  }}
                 >
                   <option value="all">{t('common.all')}</option>
                   <option value="win">{bi('胜', 'Win')}</option>
@@ -452,66 +518,76 @@ export function FriendsPage({
             {compareRows.length === 0 ? (
               <EmptyState title={t('common.empty')} />
             ) : (
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeader>{bi('乐曲', 'Song')}</TableHeader>
-                    <TableHeader className="text-right">{bi('我方', 'Mine')}</TableHeader>
-                    <TableHeader className="text-right">{bi('对方', 'Rival')}</TableHeader>
-                    <TableHeader className="text-right">{bi('结果', 'Result')}</TableHeader>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {compareRows.map((row) => {
-                    const m = getMusicMeta(mai2Catalog.data, row.musicId)
-                    const diff =
-                      row.mine && row.rival ? (row.mine.achievement - row.rival.achievement) / 10000 : null
-                    return (
-                      <TableRow key={`${row.musicId}-${row.level}`}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <MusicJacket musicId={row.musicId} game="mai2" meta={m} size="xs" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-medium text-fg truncate max-w-[160px]">
-                                {m?.name ?? `#${row.musicId}`}
+              <>
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeader>{bi('乐曲', 'Song')}</TableHeader>
+                      <TableHeader className="text-right">{bi('我方', 'Mine')}</TableHeader>
+                      <TableHeader className="text-right">{bi('对方', 'Rival')}</TableHeader>
+                      <TableHeader className="text-right">{bi('结果', 'Result')}</TableHeader>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {pagedCompareRows.map((row) => {
+                      const m = getMusicMeta(mai2Catalog.data, row.musicId)
+                      const diff =
+                        row.mine && row.rival ? (row.mine.achievement - row.rival.achievement) / 10000 : null
+                      return (
+                        <TableRow key={`${row.musicId}-${row.level}`}>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <MusicJacket musicId={row.musicId} game="mai2" meta={m} size="xs" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-medium text-fg truncate max-w-[160px]">
+                                  {m?.name ?? `#${row.musicId}`}
+                                </div>
+                                <DifficultyBadge game="mai2" level={row.level} />
                               </div>
-                              <DifficultyBadge game="mai2" level={row.level} />
                             </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums text-xs font-semibold">
-                          {row.mine ? fmtAccuracy('mai2', row.mine.achievement) : '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums text-xs text-fg-muted">
-                          {row.rival ? fmtAccuracy('mai2', row.rival.achievement) : '—'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex flex-col items-end gap-0.5">
-                            <Badge
-                              tone={
-                                row.result === 'win'
-                                  ? 'success'
-                                  : row.result === 'lose'
-                                    ? 'danger'
-                                    : 'neutral'
-                              }
-                              mono
-                            >
-                              {row.result?.toUpperCase() ?? '—'}
-                            </Badge>
-                            {diff != null ? (
-                              <span className="text-[10px] font-mono tabular-nums text-fg-subtle">
-                                {diff >= 0 ? '+' : ''}
-                                {diff.toFixed(4)}%
-                              </span>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums text-xs font-semibold">
+                            {row.mine ? fmtAccuracy('mai2', row.mine.achievement) : '—'}
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums text-xs text-fg-muted">
+                            {row.rival ? fmtAccuracy('mai2', row.rival.achievement) : '—'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex flex-col items-end gap-0.5">
+                              <Badge
+                                tone={
+                                  row.result === 'win'
+                                    ? 'success'
+                                    : row.result === 'lose'
+                                      ? 'danger'
+                                      : 'neutral'
+                                }
+                                mono
+                              >
+                                {row.result?.toUpperCase() ?? '—'}
+                              </Badge>
+                              {diff != null ? (
+                                <span className="text-[10px] font-mono tabular-nums text-fg-subtle">
+                                  {diff >= 0 ? '+' : ''}
+                                  {diff.toFixed(4)}%
+                                </span>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+                {compareTotalPages > 1 ? (
+                  <Pagination
+                    page={safeComparePage}
+                    totalPages={compareTotalPages}
+                    total={compareRows.length}
+                    onPageChange={setComparePage}
+                  />
+                ) : null}
+              </>
             )}
           </div>
         ) : (

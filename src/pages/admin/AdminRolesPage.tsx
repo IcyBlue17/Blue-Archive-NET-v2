@@ -5,6 +5,7 @@ import { apiSdx } from '@/api/client'
 import type { SdxRoleAssignment, SdxRolesResp } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime } from '@/lib/format'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -148,8 +149,19 @@ export function AdminRolesPage() {
               <TableRow key={r.auId}>
                 <TableCell className="font-mono text-xs text-fg-subtle">#{r.auId}</TableCell>
                 <TableCell>
-                  <div className="font-medium text-fg">{r.displayName || r.username}</div>
-                  <div className="text-xs text-fg-subtle">@{r.username}</div>
+                  <div className="flex items-center gap-2.5">
+                    <PlayerAvatar
+                      name={r.displayName || r.username}
+                      username={r.username}
+                      profilePicture={r.profilePicture}
+                      preferPortrait
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-medium text-fg truncate">{r.displayName || r.username}</div>
+                      <div className="text-xs text-fg-subtle truncate">@{r.username}</div>
+                    </div>
+                  </div>
                 </TableCell>
                 <TableCell className="w-44">
                   <Select

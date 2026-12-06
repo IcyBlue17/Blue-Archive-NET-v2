@@ -12,6 +12,7 @@ import { getLastGame, setLastGame } from '@/lib/games'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -104,6 +105,17 @@ export function RankingPage({
   const meta = GAME_MAP[game]
   // SorutoDX / AquaDX return 100 players per page.
   const hasMore = (rankingQuery.data?.length ?? 0) >= RANKING_PAGE_SIZE
+  const hasServerAvatars = useMemo(
+    () =>
+      (rankingQuery.data ?? []).some(
+        (p) =>
+          Boolean(p.profilePicture) ||
+          (p.iconId ?? 0) > 0 ||
+          (p.characterId ?? 0) > 0 ||
+          (p.cardId ?? 0) > 0,
+      ),
+    [rankingQuery.data],
+  )
 
   const jumpToMe = () => {
     if (!myRank) return
@@ -208,12 +220,25 @@ export function RankingPage({
                     <TableCell>
                       <Link
                         to={`/u/${encodeURIComponent(p.username)}`}
-                        className="group inline-flex flex-col"
+                        className="group inline-flex items-center gap-2.5"
                       >
-                        <span className="text-sm font-medium text-fg group-hover:underline">
-                          {p.name}
+                        <PlayerAvatar
+                          game={game}
+                          name={p.name}
+                          username={p.username}
+                          profilePicture={p.profilePicture}
+                          iconId={p.iconId}
+                          characterId={p.characterId}
+                          cardId={p.cardId}
+                          enableLookup={!hasServerAvatars}
+                          size="sm"
+                        />
+                        <span className="flex flex-col min-w-0">
+                          <span className="text-sm font-medium text-fg group-hover:underline truncate">
+                            {p.name}
+                          </span>
+                          <span className="text-xs text-fg-subtle truncate">@{p.username}</span>
                         </span>
-                        <span className="text-xs text-fg-subtle">@{p.username}</span>
                       </Link>
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums font-semibold text-fg">

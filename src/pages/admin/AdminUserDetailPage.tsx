@@ -6,6 +6,7 @@ import { apiSdx } from '@/api/client'
 import type { SdxAdminUserDetail } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime, formatCardLuid } from '@/lib/format'
+import { Avatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -109,8 +110,20 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
       />
 
       {/* Profile Meta */}
-      <Card>
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs">
+      <Card className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Avatar src={u.profilePicture} name={u.displayName || u.username} size="lg" />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-fg truncate">{u.displayName || u.username}</div>
+            <div className="text-xs font-mono text-fg-subtle truncate">@{u.username}</div>
+            {u.profileLocation || u.profileBio ? (
+              <div className="mt-1 text-xs text-fg-muted truncate">
+                {[u.profileLocation, u.profileBio].filter(Boolean).join(' · ')}
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs border-t border-border pt-3">
           <div>
             <dt className="text-fg-subtle">{bi('邮箱', 'Email')}</dt>
             <dd className="mt-0.5 font-medium text-fg break-all">{u.email}</dd>

@@ -230,6 +230,20 @@ export function getPortraitUrl(version?: number): string {
   return `${API_HOST}/api/v2/game/mai2/my-portrait/image?token=${encodeURIComponent(token)}${v}`
 }
 
+/**
+ * Resolve `aqua_net_user.profile_picture` (stored as a filename like `1.jpg`,
+ * a `/uploads/...` path, or an absolute URL / data URI) into a loadable `<img src>`.
+ */
+export function resolvePortraitUrl(profilePicture?: string | null): string | null {
+  const raw = profilePicture?.trim()
+  if (!raw) return null
+  if (/^(https?:|data:|blob:)/i.test(raw)) return raw
+  if (IS_MOCK_DEMO) return null
+  if (raw.startsWith('/')) return `${API_HOST}${raw}`
+  if (raw.startsWith('uploads/')) return `${API_HOST}/${raw}`
+  return `${API_HOST}/uploads/net/portrait/${encodeURIComponent(raw)}`
+}
+
 export async function apiStreamNDJSON<T>(
   path: string,
   body: unknown,

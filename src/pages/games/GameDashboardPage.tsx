@@ -23,7 +23,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
-import { ApiError, apiV2 } from '@/api/client'
+import { ApiError, apiSdx, apiV2 } from '@/api/client'
 import type {
   Chu3UserMusicDetail,
   GenericGamePlaylog,
@@ -32,6 +32,7 @@ import type {
   Mai2MusicStatsSummary,
   Mai2UserMusicDetail,
   OngekiUserMusicDetail,
+  RecentPlaylogPage,
   TrendEntry,
 } from '@/api/types'
 import { GAME_MAP, isGameId, type GameId } from '@/lib/config'
@@ -51,6 +52,7 @@ import {
 } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
+import { PlayerAvatar } from '@/components/Avatar'
 import { GameNameButton } from '@/components/GameNameDialog'
 import {
   Badge,
@@ -60,6 +62,7 @@ import {
   Input,
   PageHeader,
   PageSkeleton,
+  Pagination,
   SectionHeader,
   Select,
   Sheet,
@@ -138,7 +141,8 @@ function getAllowedSections(game: GameId): SectionTab[] {
   return tabs
 }
 
-const PLAYLOG_PAGE = 30
+const SONGS_PAGE_SIZE = 50
+const DEFAULT_PLAYLOG_PAGE_SIZE = 20
 
 interface RatingEntry {
   musicId: number
@@ -245,17 +249,40 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     setTab(derivedTab)
   }
 
-  // Songs filters & drawer
+  // Songs filters, pagination & drawer
   const [songSearch, setSongSearch] = useState('')
   const [diffFilter, setDiffFilter] = useState('all')
   const [sortBy, setSortBy] = useState<'score' | 'plays' | 'id'>('score')
+  const [songPage, setSongPage] = useState(0)
   const [statsMusicId, setStatsMusicId] = useState<number | null>(null)
 
-  // Playlogs filters & detail sheet
+  // Playlogs filters, pagination & detail sheet
   const [playlogSearch, setPlaylogSearch] = useState('')
+  const [debouncedPlaylogSearch, setDebouncedPlaylogSearch] = useState('')
   const [playlogFilter, setPlaylogFilter] = useState<'all' | 'fc' | 'new'>('all')
   const [selectedLog, setSelectedLog] = useState<GenericGamePlaylog | null>(null)
-  const [playlogLimit, setPlaylogLimit] = useState(PLAYLOG_PAGE)
+  const [playlogPage, setPlaylogPage] = useState(0)
+  const [playlogPageSize, setPlaylogPageSize] = useState(DEFAULT_PLAYLOG_PAGE_SIZE)
+  const [useLegacyRecent, setUseLegacyRecent] = useState(false)
+
+  const [prevGame, setPrevGame] = useState(game)
+  if (game !== prevGame) {
+    setPrevGame(game)
+    setSongPage(0)
+    setPlaylogPage(0)
+    setUseLegacyRecent(false)
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = playlogSearch.trim()
+      setDebouncedPlaylogSearch((prev) => {
+        if (prev !== next) setPlaylogPage(0)
+        return next
+      })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [playlogSearch])
 
   const pageRef = useRef<HTMLDivElement>(null)
 
@@ -290,27 +317,85 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     enabled: hasData,
   })
 
-  const recentQuery = useQuery({
-    queryKey: ['game', game, 'recent', username],
+  // Resolve search text to catalog music IDs so server-side playlog pagination
+  // can match song names & artists even when music metadata lives on dataHost.
+  const matchedCatalogIds = useMemo(() => {
+    const q = debouncedPlaylogSearch.toLowerCase()
+    if (!q || !catalog) return [] as number[]
+    const ids: number[] = []
+    for (const [idStr, m] of Object.entries(catalog)) {
+      const id = Number(idStr)
+      if (!Number.isFinite(id) || id <= 0) continue
+      if (
+        idStr.includes(q) ||
+        (m?.name?.toLowerCase().includes(q) ?? false) ||
+        (m?.artist?.toLowerCase().includes(q) ?? false)
+      ) {
+        ids.push(id)
+        if (ids.length >= 2000) break
+      }
+    }
+    return ids
+  }, [debouncedPlaylogSearch, catalog])
+
+  const playlogPageQuery = useQuery({
+    queryKey: [
+      'game',
+      game,
+      'recent-page',
+      username,
+      playlogPage,
+      playlogPageSize,
+      debouncedPlaylogSearch,
+      playlogFilter,
+      debouncedPlaylogSearch ? matchedCatalogIds : null,
+    ],
+    queryFn: async () => {
+      try {
+        return await apiSdx<RecentPlaylogPage>(`/api/sdx/game/${game}/recent`, {
+          method: 'POST',
+          body: {
+            username,
+            page: playlogPage + 1,
+            pageSize: playlogPageSize,
+            q: debouncedPlaylogSearch,
+            filter: playlogFilter === 'all' ? '' : playlogFilter,
+            musicIds: matchedCatalogIds.length > 0 ? matchedCatalogIds : undefined,
+          },
+        })
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+          setUseLegacyRecent(true)
+        }
+        throw err
+      }
+    },
+    enabled: hasData && tab === 'playlogs' && !useLegacyRecent,
+    placeholderData: (prev) => prev,
+    retry: (count, err) => !(err instanceof ApiError && (err.status === 404 || err.status === 405)) && count < 1,
+  })
+
+  const legacyRecentQuery = useQuery({
+    queryKey: ['game', game, 'recent-legacy', username],
     queryFn: () =>
       apiV2<GenericGamePlaylog[]>(`/api/v2/game/${game}/recent`, {
         query: { username },
       }),
-    enabled: hasData,
+    enabled: hasData && tab === 'playlogs' && useLegacyRecent,
   })
 
   // Ask for every song in the catalog; if the catalog could not be loaded (e.g. the
-  // static data host is down), fall back to the songs seen in recent plays so the
+  // static data host is down), fall back to the songs seen in summary recent plays so the
   // Songs tab is not silently empty.
   const musicIds = useMemo(() => {
     const fromCatalog = Object.keys(catalog ?? {}).map(Number).filter(Boolean)
     if (fromCatalog.length > 0) return fromCatalog
     const seen = new Set<number>()
-    for (const log of recentQuery.data ?? summaryQuery.data?.recent ?? []) {
+    for (const log of summaryQuery.data?.recent ?? []) {
       if (log.musicId) seen.add(log.musicId)
     }
     return [...seen]
-  }, [catalog, recentQuery.data, summaryQuery.data?.recent])
+  }, [catalog, summaryQuery.data?.recent])
 
   const musicQuery = useQuery({
     queryKey: ['game', game, 'music', username, musicIds.length],
@@ -322,7 +407,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
           body: musicIds,
         },
       ),
-    enabled: hasData && catalogQuery.isFetched && (musicIds.length > 0 || recentQuery.isFetched),
+    enabled: hasData && catalogQuery.isFetched && (musicIds.length > 0 || summaryQuery.isFetched),
   })
 
   const mai2StatsSummaryQuery = useQuery({
@@ -378,6 +463,13 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       })
   }, [normalizedMusic, songSearch, diffFilter, sortBy, catalog])
 
+  const songTotalPages = Math.max(1, Math.ceil(filteredSongs.length / SONGS_PAGE_SIZE))
+  const safeSongPage = Math.min(songPage, songTotalPages - 1)
+  const pagedSongs = useMemo(() => {
+    const start = safeSongPage * SONGS_PAGE_SIZE
+    return filteredSongs.slice(start, start + SONGS_PAGE_SIZE)
+  }, [filteredSongs, safeSongPage])
+
   const ratingComp = useMemo(
     () => parseRatingComposition(game, summaryQuery.data?.ratingComposition, normalizedMusic),
     [game, summaryQuery.data?.ratingComposition, normalizedMusic],
@@ -402,14 +494,11 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     [summary?.ranks],
   )
 
-  const allPlaylogs = useMemo(
-    () => recentQuery.data ?? summary?.recent ?? [],
-    [recentQuery.data, summary?.recent],
-  )
-
-  const filteredPlaylogs = useMemo(() => {
-    const q = playlogSearch.trim().toLowerCase()
-    return allPlaylogs.filter((log) => {
+  const legacyFilteredPlaylogs = useMemo(() => {
+    if (!useLegacyRecent) return [] as GenericGamePlaylog[]
+    const list = legacyRecentQuery.data ?? []
+    const q = debouncedPlaylogSearch.toLowerCase()
+    return list.filter((log) => {
       if (playlogFilter === 'fc') {
         const isFcOrBetter = Boolean(
           log.isFullCombo ||
@@ -420,7 +509,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         )
         if (!isFcOrBetter) return false
       } else if (playlogFilter === 'new') {
-        if (!log.isNewRecord && !log.isTechNewRecord) return false
+        if (!log.isNewRecord && !log.isTechNewRecord && !log.isAchieveNewRecord && !log.newRecord) return false
       }
       if (!q) return true
       const m = getMusicMeta(catalog, log.musicId)
@@ -431,10 +520,27 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         (log.placeName?.toLowerCase().includes(q) ?? false)
       )
     })
-  }, [allPlaylogs, playlogFilter, playlogSearch, catalog])
+  }, [useLegacyRecent, legacyRecentQuery.data, playlogFilter, debouncedPlaylogSearch, catalog])
+
+  const playlogTotal = useLegacyRecent
+    ? legacyFilteredPlaylogs.length
+    : (playlogPageQuery.data?.total ?? 0)
+  const playlogTotalPages = Math.max(1, Math.ceil(playlogTotal / playlogPageSize))
+  const safePlaylogPage = Math.min(playlogPage, playlogTotalPages - 1)
+  const playlogItems = useMemo(() => {
+    if (useLegacyRecent) {
+      const start = safePlaylogPage * playlogPageSize
+      return legacyFilteredPlaylogs.slice(start, start + playlogPageSize)
+    }
+    return playlogPageQuery.data?.items ?? []
+  }, [useLegacyRecent, legacyFilteredPlaylogs, safePlaylogPage, playlogPageSize, playlogPageQuery.data?.items])
+
+  const playlogsLoading = useLegacyRecent ? legacyRecentQuery.isLoading : playlogPageQuery.isLoading
+  const playlogsFetching = useLegacyRecent ? legacyRecentQuery.isFetching : playlogPageQuery.isFetching
+  const hasActivePlaylogFilters = Boolean(debouncedPlaylogSearch || playlogFilter !== 'all')
 
   usePageEnter(pageRef, [game])
-  useStaggerReveal(pageRef, '[data-animate]', [game, tab, playlogFilter, summaryQuery.isLoading])
+  useStaggerReveal(pageRef, '[data-animate]', [game, tab, summaryQuery.isLoading])
 
   return (
     <div ref={pageRef} className="space-y-5">
@@ -464,7 +570,14 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <ListMusic className="h-3.5 w-3.5" />
             {bi('乐曲成绩', 'Songs')}
           </Tab>
-          <Tab value="playlogs" badge={allPlaylogs.length}>
+          <Tab
+            value="playlogs"
+            badge={
+              playlogPageQuery.data?.total ??
+              (useLegacyRecent ? legacyRecentQuery.data?.length : undefined) ??
+              (summary?.plays || undefined)
+            }
+          >
             <Clock className="h-3.5 w-3.5" />
             {bi('最近游玩', 'Playlogs')}
           </Tab>
@@ -711,13 +824,22 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <div className="flex-1 min-w-[200px]">
               <Input
                 value={songSearch}
-                onChange={(e) => setSongSearch(e.target.value)}
+                onChange={(e) => {
+                  setSongSearch(e.target.value)
+                  setSongPage(0)
+                }}
                 leadingIcon={<Search className="h-3.5 w-3.5" />}
                 placeholder={bi('搜索曲名、曲师或 ID...', 'Search title, artist, or ID...')}
               />
             </div>
             <div className="w-36">
-              <Select value={diffFilter} onChange={(e) => setDiffFilter(e.target.value)}>
+              <Select
+                value={diffFilter}
+                onChange={(e) => {
+                  setDiffFilter(e.target.value)
+                  setSongPage(0)
+                }}
+              >
                 <option value="all">{bi('全部难度', 'All Levels')}</option>
                 {[0, 1, 2, 3, 4].map((lv) => (
                   <option key={lv} value={String(lv)}>
@@ -727,7 +849,13 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               </Select>
             </div>
             <div className="w-36">
-              <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'score' | 'plays' | 'id')}>
+              <Select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value as 'score' | 'plays' | 'id')
+                  setSongPage(0)
+                }}
+              >
                 <option value="score">{bi('按成绩排序', 'Sort: Score')}</option>
                 <option value="plays">{bi('按次数排序', 'Sort: Plays')}</option>
                 <option value="id">{bi('按 ID 排序', 'Sort: ID')}</option>
@@ -757,6 +885,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                     onClick={() => {
                       setSongSearch('')
                       setDiffFilter('all')
+                      setSongPage(0)
                     }}
                   >
                     {bi('清除筛选', 'Clear filters')}
@@ -765,96 +894,107 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               />
             )
           ) : (
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeader>{bi('乐曲', 'Song')}</TableHeader>
-                  <TableHeader>{bi('难度', 'Diff')}</TableHeader>
-                  <TableHeader className="text-right">{t('metric.score')}</TableHeader>
-                  <TableHeader>{bi('标记', 'Flags')}</TableHeader>
-                  <TableHeader className="text-right">{t('metric.plays')}</TableHeader>
-                  {game === 'mai2' ? <TableHeader className="text-right">{bi('全国统计', 'Stats')}</TableHeader> : null}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredSongs.map((row) => {
-                  const m = getMusicMeta(catalog, row.musicId)
-                  const chartLv = m?.notes?.[row.level]?.lv
-                  const comboTag = game === 'mai2' ? mai2ComboLabel(row.comboStatus) : row.isAp ? (game === 'chu3' ? 'AJ' : 'AP') : row.isFc ? 'FC' : null
-                  const syncTag = game === 'mai2' ? mai2SyncLabel(row.syncStatus) : null
-                  const rankStr =
-                    game === 'mai2'
-                      ? mai2ScoreRankLabel(row.scoreRank)
-                      : game === 'chu3'
-                        ? chu3ScoreRankLabel(row.scoreRank)
-                        : null
-                  const natSummary = mai2StatsSummaryQuery.data?.[String(row.musicId)]
+            <>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>{bi('乐曲', 'Song')}</TableHeader>
+                    <TableHeader>{bi('难度', 'Diff')}</TableHeader>
+                    <TableHeader className="text-right">{t('metric.score')}</TableHeader>
+                    <TableHeader>{bi('标记', 'Flags')}</TableHeader>
+                    <TableHeader className="text-right">{t('metric.plays')}</TableHeader>
+                    {game === 'mai2' ? <TableHeader className="text-right">{bi('全国统计', 'Stats')}</TableHeader> : null}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {pagedSongs.map((row) => {
+                    const m = getMusicMeta(catalog, row.musicId)
+                    const chartLv = m?.notes?.[row.level]?.lv
+                    const comboTag = game === 'mai2' ? mai2ComboLabel(row.comboStatus) : row.isAp ? (game === 'chu3' ? 'AJ' : 'AP') : row.isFc ? 'FC' : null
+                    const syncTag = game === 'mai2' ? mai2SyncLabel(row.syncStatus) : null
+                    const rankStr =
+                      game === 'mai2'
+                        ? mai2ScoreRankLabel(row.scoreRank)
+                        : game === 'chu3'
+                          ? chu3ScoreRankLabel(row.scoreRank)
+                          : null
+                    const natSummary = mai2StatsSummaryQuery.data?.[String(row.musicId)]
 
-                  return (
-                    <TableRow key={`${row.musicId}-${row.level}`}>
-                      <TableCell>
-                        <div className="flex items-center gap-2.5 min-w-[200px]">
-                          <MusicJacket musicId={row.musicId} game={game} meta={m} size="xs" />
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-fg truncate">
-                              {m?.name ?? `#${row.musicId}`}
-                            </div>
-                            <div className="text-xs text-fg-subtle truncate">
-                              {m?.artist ?? `ID ${row.musicId}`}
+                    return (
+                      <TableRow key={`${row.musicId}-${row.level}`}>
+                        <TableCell>
+                          <div className="flex items-center gap-2.5 min-w-[200px]">
+                            <MusicJacket musicId={row.musicId} game={game} meta={m} size="xs" />
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium text-fg truncate">
+                                {m?.name ?? `#${row.musicId}`}
+                              </div>
+                              <div className="text-xs text-fg-subtle truncate">
+                                {m?.artist ?? `ID ${row.musicId}`}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <DifficultyBadge game={game} level={row.level} chartLv={chartLv} />
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums font-semibold">
-                        <div>{fmtAccuracy(game, row.score)}</div>
-                        {row.dxScore > 0 ? (
-                          <div className="text-[11px] font-normal text-fg-subtle">
-                            {game === 'mai2' ? 'DX' : 'PT'} {fmtNumber(row.dxScore)}
-                          </div>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          {rankStr ? (
-                            <Badge tone={rankTone(rankStr)} mono>
-                              {rankStr}
-                            </Badge>
-                          ) : null}
-                          {comboTag ? (
-                            <Badge tone={comboTag.startsWith('A') ? 'warning' : 'success'} mono>
-                              {comboTag}
-                            </Badge>
-                          ) : null}
-                          {syncTag ? (
-                            <Badge tone="info" mono>
-                              {syncTag}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums text-fg-muted">
-                        {fmtNumber(row.playCount)}
-                      </TableCell>
-                      {game === 'mai2' ? (
-                        <TableCell className="text-right">
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            onClick={() => setStatsMusicId(row.musicId)}
-                          >
-                            <BarChart3 className="h-3 w-3" />
-                            {natSummary ? fmtNumber(natSummary.plays) : bi('统计', 'Stats')}
-                          </Button>
                         </TableCell>
-                      ) : null}
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                        <TableCell>
+                          <DifficultyBadge game={game} level={row.level} chartLv={chartLv} />
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums font-semibold">
+                          <div>{fmtAccuracy(game, row.score)}</div>
+                          {row.dxScore > 0 ? (
+                            <div className="text-[11px] font-normal text-fg-subtle">
+                              {game === 'mai2' ? 'DX' : 'PT'} {fmtNumber(row.dxScore)}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            {rankStr ? (
+                              <Badge tone={rankTone(rankStr)} mono>
+                                {rankStr}
+                              </Badge>
+                            ) : null}
+                            {comboTag ? (
+                              <Badge tone={comboTag.startsWith('A') ? 'warning' : 'success'} mono>
+                                {comboTag}
+                              </Badge>
+                            ) : null}
+                            {syncTag ? (
+                              <Badge tone="info" mono>
+                                {syncTag}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-fg-muted">
+                          {fmtNumber(row.playCount)}
+                        </TableCell>
+                        {game === 'mai2' ? (
+                          <TableCell className="text-right">
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() => setStatsMusicId(row.musicId)}
+                            >
+                              <BarChart3 className="h-3 w-3" />
+                              {natSummary ? fmtNumber(natSummary.plays) : bi('统计', 'Stats')}
+                            </Button>
+                          </TableCell>
+                        ) : null}
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+              {songTotalPages > 1 ? (
+                <Pagination
+                  page={safeSongPage}
+                  totalPages={songTotalPages}
+                  total={filteredSongs.length}
+                  onPageChange={setSongPage}
+                  showJump
+                />
+              ) : null}
+            </>
           )}
         </TabPanel>
 
@@ -864,10 +1004,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <div className="flex-1 min-w-[200px]">
               <Input
                 value={playlogSearch}
-                onChange={(e) => {
-                  setPlaylogSearch(e.target.value)
-                  setPlaylogLimit(PLAYLOG_PAGE)
-                }}
+                onChange={(e) => setPlaylogSearch(e.target.value)}
                 leadingIcon={<Search className="h-3.5 w-3.5" />}
                 placeholder={bi('搜索曲名、曲师或机厅...', 'Search song, artist, or arcade...')}
               />
@@ -888,7 +1025,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                   type="button"
                   onClick={() => {
                     setPlaylogFilter(f.id)
-                    setPlaylogLimit(PLAYLOG_PAGE)
+                    setPlaylogPage(0)
                   }}
                   aria-pressed={playlogFilter === f.id}
                   className={cn(
@@ -904,13 +1041,32 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             </div>
           </div>
 
-          {recentQuery.isLoading ? (
+          {playlogsLoading ? (
             <div className="space-y-2">
               <Skeleton className="h-16 w-full" />
               <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
             </div>
-          ) : filteredPlaylogs.length === 0 ? (
-            allPlaylogs.length === 0 ? (
+          ) : (!useLegacyRecent && playlogPageQuery.isError) || (useLegacyRecent && legacyRecentQuery.isError) ? (
+            <EmptyState
+              title={bi('读取游玩记录失败', 'Failed to load playlogs')}
+              description={
+                (useLegacyRecent ? legacyRecentQuery.error : playlogPageQuery.error) instanceof Error
+                  ? (useLegacyRecent ? legacyRecentQuery.error : playlogPageQuery.error)?.message
+                  : undefined
+              }
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void (useLegacyRecent ? legacyRecentQuery.refetch() : playlogPageQuery.refetch())}
+                >
+                  {bi('重试', 'Retry')}
+                </Button>
+              }
+            />
+          ) : playlogItems.length === 0 ? (
+            !hasActivePlaylogFilters ? (
               <EmptyState title={bi('还没有游玩记录', 'No plays yet')} />
             ) : (
               <EmptyState
@@ -922,6 +1078,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                     onClick={() => {
                       setPlaylogSearch('')
                       setPlaylogFilter('all')
+                      setPlaylogPage(0)
                     }}
                   >
                     {bi('清除筛选', 'Clear filters')}
@@ -930,90 +1087,96 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               />
             )
           ) : (
-            <div className="space-y-2.5">
-              {filteredPlaylogs.slice(0, playlogLimit).map((log, idx) => {
-                const m = getMusicMeta(catalog, log.musicId)
-                const chartLv = m?.notes?.[log.level]?.lv
-                const delta = (log.afterRating ?? 0) - (log.beforeRating ?? 0)
+            <>
+              <div className={cn('space-y-2.5 transition-opacity', playlogsFetching && !playlogsLoading && 'opacity-60')}>
+                {playlogItems.map((log, idx) => {
+                  const m = getMusicMeta(catalog, log.musicId)
+                  const chartLv = m?.notes?.[log.level]?.lv
+                  const delta = (log.afterRating ?? 0) - (log.beforeRating ?? 0)
 
-                return (
-                  <Card
-                    key={`${log.musicId}-${log.playDate}-${idx}`}
-                    padding="none"
-                    data-animate
-                    className="overflow-hidden transition-colors hover:border-border-strong"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedLog(log)}
-                      className="group flex w-full items-center gap-3 p-3.5 text-left hover:bg-surface-subtle/40 transition-colors cursor-pointer"
+                  return (
+                    <Card
+                      key={`${log.id ?? `${log.musicId}-${log.userPlayDate || log.playDate}`}-${idx}`}
+                      padding="none"
+                      className="overflow-hidden transition-colors hover:border-border-strong"
                     >
-                      <MusicJacket musicId={log.musicId} game={game} meta={m} size="md" />
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLog(log)}
+                        className="group flex w-full items-center gap-3 p-3.5 text-left hover:bg-surface-subtle/40 transition-colors cursor-pointer"
+                      >
+                        <MusicJacket musicId={log.musicId} game={game} meta={m} size="md" />
 
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-medium text-fg truncate max-w-[260px] sm:max-w-none">
-                            {m?.name ?? `#${log.musicId}`}
-                          </span>
-                          <DifficultyBadge game={game} level={log.level} chartLv={chartLv} />
-                          <PlaylogStatusBadges game={game} log={log} />
-                        </div>
-
-                        <PlaylogInlineJudges game={game} log={log} />
-
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle tabular-nums">
-                          <span>{fmtDateTime(log.playDate)}</span>
-                          <span className="font-mono">
-                            Combo {fmtNumber(log.maxCombo)}
-                            {log.totalCombo ? `/${fmtNumber(log.totalCombo)}` : ''}
-                          </span>
-                          {log.placeName ? (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3 w-3 shrink-0 opacity-70" />
-                              {log.placeName}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-medium text-fg truncate max-w-[260px] sm:max-w-none">
+                              {m?.name ?? `#${log.musicId}`}
                             </span>
-                          ) : null}
-                          {log.track != null ? (
-                            <span className="font-mono">T{log.track}</span>
-                          ) : null}
-                        </div>
-                      </div>
+                            <DifficultyBadge game={game} level={log.level} chartLv={chartLv} />
+                            <PlaylogStatusBadges game={game} log={log} />
+                          </div>
 
-                      <div className="text-right shrink-0 tabular-nums space-y-0.5">
-                        <div className="text-sm sm:text-base font-mono font-semibold text-fg">
-                          {fmtAccuracy(game, log.achievement)}
-                        </div>
-                        <div className="flex items-center justify-end gap-1.5 text-xs font-mono">
-                          <span className="text-fg-muted">{fmtRating(game, log.afterRating)}</span>
-                          {delta !== 0 ? (
-                            <span
-                              className={cn(
-                                'font-semibold',
-                                delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
-                              )}
-                            >
-                              {fmtRatingDelta(game, delta)}
+                          <PlaylogInlineJudges game={game} log={log} />
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle tabular-nums">
+                            <span>{fmtDateTime(log.userPlayDate || log.playDate)}</span>
+                            <span className="font-mono">
+                              Combo {fmtNumber(log.maxCombo)}
+                              {log.totalCombo ? `/${fmtNumber(log.totalCombo)}` : ''}
                             </span>
-                          ) : null}
+                            {log.placeName ? (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3 w-3 shrink-0 opacity-70" />
+                                {log.placeName}
+                              </span>
+                            ) : null}
+                            {log.track != null ? (
+                              <span className="font-mono">T{log.track}</span>
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
 
-                      <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-fg" />
-                    </button>
-                  </Card>
-                )
-              })}
-              {filteredPlaylogs.length > playlogLimit ? (
-                <div className="flex flex-col items-center gap-1 pt-2">
-                  <Button variant="outline" size="sm" onClick={() => setPlaylogLimit((n) => n + PLAYLOG_PAGE)}>
-                    {bi('加载更多', 'Load more')}
-                  </Button>
-                  <span className="text-[11px] text-fg-subtle tabular-nums">
-                    {fmtNumber(Math.min(playlogLimit, filteredPlaylogs.length))} / {fmtNumber(filteredPlaylogs.length)}
-                  </span>
-                </div>
-              ) : null}
-            </div>
+                        <div className="text-right shrink-0 tabular-nums space-y-0.5">
+                          <div className="text-sm sm:text-base font-mono font-semibold text-fg">
+                            {fmtAccuracy(game, log.achievement)}
+                          </div>
+                          <div className="flex items-center justify-end gap-1.5 text-xs font-mono">
+                            <span className="text-fg-muted">{fmtRating(game, log.afterRating)}</span>
+                            {delta !== 0 ? (
+                              <span
+                                className={cn(
+                                  'font-semibold',
+                                  delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
+                                )}
+                              >
+                                {fmtRatingDelta(game, delta)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-fg" />
+                      </button>
+                    </Card>
+                  )
+                })}
+              </div>
+
+              <Pagination
+                page={safePlaylogPage}
+                totalPages={playlogTotalPages}
+                total={playlogTotal}
+                pageSize={playlogPageSize}
+                pageSizeOptions={[20, 50, 100]}
+                onPageChange={setPlaylogPage}
+                onPageSizeChange={(next) => {
+                  setPlaylogPageSize(next)
+                  setPlaylogPage(0)
+                }}
+                showJump
+                loading={playlogsFetching}
+              />
+            </>
           )}
         </TabPanel>
 
@@ -1130,7 +1293,30 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                         <TableRow key={entry.rank}>
                           <TableCell className="font-mono tabular-nums text-fg-subtle">#{entry.rank}</TableCell>
                           <TableCell className="font-medium">
-                            {entry.anonymous || !entry.userName ? bi('匿名', 'Anonymous') : entry.userName}
+                            {entry.anonymous || !entry.userName ? (
+                              <span className="text-fg-subtle">{bi('匿名', 'Anonymous')}</span>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <PlayerAvatar
+                                  game="mai2"
+                                  name={entry.userName}
+                                  username={entry.username}
+                                  profilePicture={entry.profilePicture}
+                                  iconId={entry.iconId}
+                                  size="xs"
+                                />
+                                {entry.username ? (
+                                  <Link
+                                    to={`/u/${encodeURIComponent(entry.username)}`}
+                                    className="hover:underline truncate"
+                                  >
+                                    {entry.userName}
+                                  </Link>
+                                ) : (
+                                  <span className="truncate">{entry.userName}</span>
+                                )}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums font-semibold">
                             {fmtAccuracy('mai2', entry.achievement)}

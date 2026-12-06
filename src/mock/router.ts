@@ -1,5 +1,6 @@
 import type { GameId } from '@/lib/config'
 import { isGameId } from '@/lib/config'
+import { avatarSvg } from './art'
 import { getCardSummaryForMock, getMockState, MOCK_TOKEN, saveMockState } from './state'
 
 function paginate<T>(items: T[], page: number, size: number) {
@@ -77,6 +78,7 @@ export async function mockDispatch(
       auId: found.auId,
       username: found.username,
       displayName: found.displayName,
+      profilePicture: found.profilePicture,
       country: found.country,
       region: found.region,
       regTime: found.regTime,
@@ -428,9 +430,9 @@ export async function mockDispatch(
               syncStatuses: { FDX: 8 },
               myRank: 3,
               leaderboard: [
-                { rank: 1, userName: 'Hina', anonymous: false, achievement: 1009940, deluxscoreMax: 2890, comboStatus: 3, syncStatus: 2, scoreRank: 13 },
-                { rank: 2, userName: 'Arisu', anonymous: false, achievement: 1008410, deluxscoreMax: 2790, comboStatus: 2, syncStatus: 1, scoreRank: 13 },
-                { rank: 3, userName: 'Sora', anonymous: false, achievement: 1006821, deluxscoreMax: 2680, comboStatus: 1, syncStatus: 0, scoreRank: 13 },
+                { rank: 1, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), iconId: 102, anonymous: false, achievement: 1009940, deluxscoreMax: 2890, comboStatus: 3, syncStatus: 2, scoreRank: 13 },
+                { rank: 2, username: 'arisu', userName: 'Arisu', profilePicture: avatarSvg(1003, 'AR'), iconId: 103, anonymous: false, achievement: 1008410, deluxscoreMax: 2790, comboStatus: 2, syncStatus: 1, scoreRank: 13 },
+                { rank: 3, username: 'sora', userName: 'Sora', profilePicture: state.me.profilePicture, iconId: 101, anonymous: false, achievement: 1006821, deluxscoreMax: 2680, comboStatus: 1, syncStatus: 0, scoreRank: 13 },
               ],
             },
           ],
@@ -772,6 +774,54 @@ export async function mockDispatch(
   }
 
   // ── 5. SorutoDX Places & Moderation (/api/sdx/*) ───────────────────────────
+  const sdxRecentMatch = pathname.match(/^\/api\/sdx\/game\/([^/]+)\/recent$/)
+  if (sdxRecentMatch) {
+    const rawGame = sdxRecentMatch[1]
+    const game: GameId = isGameId(rawGame) ? rawGame : 'mai2'
+    const pageRaw = Number(payload.page ?? params.get('page') ?? 1)
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.trunc(pageRaw) : 1
+    const sizeRaw = Number(payload.pageSize ?? params.get('pageSize') ?? 20)
+    const pageSize = Number.isFinite(sizeRaw) ? Math.min(200, Math.max(1, Math.trunc(sizeRaw))) : 20
+    const q = String(payload.q ?? params.get('q') ?? '').trim().toLowerCase()
+    const filter = String(payload.filter ?? params.get('filter') ?? '').trim().toLowerCase()
+    const musicIdsRaw = Array.isArray(payload.musicIds)
+      ? payload.musicIds
+      : (params.get('musicIds') || '').split(',').filter(Boolean)
+    const musicIdSet = new Set(musicIdsRaw.map(Number).filter((n) => Number.isFinite(n) && n > 0))
+
+    const all = state.gameRecents[game] ?? []
+    const filtered = all.filter((log) => {
+      if (filter === 'fc') {
+        const isFc = Boolean(
+          log.isFullCombo ||
+            log.isAllPerfect ||
+            log.isAllJustice ||
+            log.isAllBreak ||
+            (log.comboStatus ?? 0) >= 1,
+        )
+        if (!isFc) return false
+      } else if (filter === 'new') {
+        if (!log.isNewRecord && !log.isTechNewRecord && !log.isAchieveNewRecord && !log.newRecord) return false
+      }
+      if (!q && musicIdSet.size === 0) return true
+      const idHit = musicIdSet.size > 0 && musicIdSet.has(log.musicId)
+      const qHit =
+        Boolean(q) &&
+        (String(log.musicId).includes(q) ||
+          (log.placeName?.toLowerCase().includes(q) ?? false) ||
+          (log.playDate?.toLowerCase().includes(q) ?? false) ||
+          (log.userPlayDate?.toLowerCase().includes(q) ?? false) ||
+          (log.romVersion?.toLowerCase().includes(q) ?? false))
+      return idHit || qHit
+    })
+    const start = (page - 1) * pageSize
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+    }
+  }
   if (pathname === '/api/sdx/allnet/regions') return state.regions
   if (pathname === '/api/sdx/arcade/mine') return { arcades: state.arcades }
   if (pathname === '/api/sdx/arcade' && m === 'POST') {

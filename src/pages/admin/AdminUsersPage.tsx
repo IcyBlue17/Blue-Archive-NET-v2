@@ -6,6 +6,7 @@ import { apiSdx } from '@/api/client'
 import type { PaginatedResp, SdxAdminUserSummary } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime } from '@/lib/format'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -102,8 +103,16 @@ export function AdminUsersPage() {
                   <TableCell>
                     <Link
                       to={`/admin/users/${u.auId}`}
-                      className="font-medium text-fg hover:underline inline-flex items-center gap-1"
+                      className="font-medium text-fg hover:underline inline-flex items-center gap-2"
                     >
+                      <PlayerAvatar
+                        name={u.displayName || u.username}
+                        username={u.username}
+                        profilePicture={u.profilePicture}
+                        preferPortrait
+                        enableLookup={false}
+                        size="sm"
+                      />
                       <span>{u.displayName || u.username}</span>
                       <span className="text-xs text-fg-subtle">@{u.username}</span>
                     </Link>
