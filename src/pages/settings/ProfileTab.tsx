@@ -7,6 +7,7 @@ import type { AllNetRegionsResp } from '@/api/types'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { Avatar } from '@/components/Avatar'
+import { PortraitCropDialog } from '@/components/PortraitCropDialog'
 import { CharacterAvatarDialog } from '@/components/settings/CharacterAvatarDialog'
 import {
   Button,
@@ -34,6 +35,7 @@ export function ProfileTab() {
   const [regionId, setRegionId] = useState(user?.region ?? '')
   const [optOut, setOptOut] = useState(Boolean(user?.optOutOfLeaderboard))
   const [charAvatarOpen, setCharAvatarOpen] = useState(false)
+  const [cropFile, setCropFile] = useState<File | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState('')
 
@@ -77,6 +79,7 @@ export function ProfileTab() {
       return apiV2('/api/v2/user/upload-pfp', { formData })
     },
     onSuccess: async () => {
+      setCropFile(null)
       await refetchMe()
       toast.success(bi('头像已更新', 'Avatar updated'))
     },
@@ -99,9 +102,9 @@ export function ProfileTab() {
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
-    uploadPfpMutation.mutate(file)
     e.target.value = ''
+    if (!file) return
+    setCropFile(file)
   }
 
   const handleSubmit = (e: FormEvent) => {
@@ -159,6 +162,15 @@ export function ProfileTab() {
           </Button>
         </div>
       </section>
+
+      <PortraitCropDialog
+        file={cropFile}
+        busy={uploadPfpMutation.isPending}
+        onConfirm={(file) => uploadPfpMutation.mutate(file)}
+        onClose={() => {
+          if (!uploadPfpMutation.isPending) setCropFile(null)
+        }}
+      />
 
       <CharacterAvatarDialog
         open={charAvatarOpen}

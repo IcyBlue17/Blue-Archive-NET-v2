@@ -45,7 +45,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     'game.recent': '最近游玩',
     'game.music': '乐曲成绩',
     'game.ranking': '排行榜',
-    'game.rivals': '劲敌',
+    'game.rivals': 'Rivals',
     'game.social': '团队 / 社团',
     'game.collection': '收藏与进度',
     'game.options': '游戏选项',

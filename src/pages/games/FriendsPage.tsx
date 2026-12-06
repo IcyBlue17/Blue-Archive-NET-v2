@@ -118,7 +118,7 @@ export function FriendsPage({
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['rivals', game] })
       setAddUsername('')
-      toast.success(bi('已添加劲敌', 'Rival added'))
+      toast.success(bi('已添加Rivals', 'Rival added'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
   })
@@ -130,7 +130,7 @@ export function FriendsPage({
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['rivals', game] })
-      toast.success(bi('已移除劲敌', 'Rival removed'))
+      toast.success(bi('已移除Rivals', 'Rival removed'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
   })
@@ -192,7 +192,7 @@ export function FriendsPage({
     <div ref={pageRef} className="space-y-5">
       {!embedded ? (
         <PageHeader
-          title={bi('劲敌与好友', 'Rivals & Friends')}
+          title={bi('Rivals与好友', 'Rivals & Friends')}
           badge={<GameIcon game={game} size={20} />}
           actions={
             <GameSwitcher
@@ -212,12 +212,12 @@ export function FriendsPage({
               value={addUsername}
               onChange={(e) => setAddUsername(e.target.value)}
               leadingIcon={<UserPlus className="h-3.5 w-3.5" />}
-              placeholder={bi('输入对方用户名添加劲敌...', 'Enter username to add rival...')}
+              placeholder={bi('输入对方用户名添加Rivals...', 'Enter username to add rival...')}
             />
           </div>
           <Button type="submit" variant="primary" size="sm" loading={addMut.isPending} disabled={!addUsername.trim()}>
             <UserPlus className="h-3.5 w-3.5" />
-            {bi('添加劲敌', 'Add Rival')}
+            {bi('添加Rivals', 'Add Rival')}
           </Button>
         </form>
       </Card>
@@ -225,7 +225,7 @@ export function FriendsPage({
       {/* CHU3 Rivals */}
       {game === 'chu3' ? (
         (chu3Query.data ?? []).length === 0 ? (
-          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 CHUNITHM 劲敌', 'No CHUNITHM rivals')} />
+          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 CHUNITHM Rivals', 'No CHUNITHM rivals')} />
         ) : (
           <Table>
             <TableHead>
@@ -279,7 +279,7 @@ export function FriendsPage({
                       <Button
                         size="icon"
                         variant="ghost"
-                        title={bi('星标劲敌', 'Toggle favorite')}
+                        title={bi('星标Rivals', 'Toggle favorite')}
                         onClick={() =>
                           chu3FavMut.mutate({ rivalExtId: r.rivalExtId, isFavorite: Boolean(r.isFavorite) })
                         }
@@ -308,7 +308,7 @@ export function FriendsPage({
       {/* MAI2 Rivals */}
       {game === 'mai2' ? (
         (mai2Query.data ?? []).length === 0 ? (
-          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 maimai DX 劲敌', 'No maimai DX rivals')} />
+          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 maimai DX Rivals', 'No maimai DX rivals')} />
         ) : (
           <Table>
             <TableHead>
@@ -385,7 +385,7 @@ export function FriendsPage({
       {/* ONGEKI Rivals */}
       {game === 'ongeki' ? (
         (ongekiQuery.data ?? []).length === 0 ? (
-          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 O.N.G.E.K.I. 劲敌', 'No O.N.G.E.K.I. rivals')} />
+          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 O.N.G.E.K.I. Rivals', 'No O.N.G.E.K.I. rivals')} />
         ) : (
           <Table>
             <TableHead>

@@ -104,7 +104,7 @@ export function UserProfilePage() {
         return
       }
       const id = summaryQuery.data?.rivalExtId
-      if (id == null) throw new Error(bi('找不到劲敌 ID', 'Missing rival id'))
+      if (id == null) throw new Error(bi('找不到Rivals ID', 'Missing rival id'))
       await apiV2(`/api/v2/game/${currentGame}/rival/remove`, {
         query: currentGame === 'mai2' ? { rivalId: id } : { rivalExtId: id },
       })
@@ -112,7 +112,7 @@ export function UserProfilePage() {
     onSuccess: (_r, add) => {
       void qc.invalidateQueries({ queryKey: ['profile', 'game-summary', username, currentGame] })
       void qc.invalidateQueries({ queryKey: ['rivals', currentGame] })
-      toast.success(add ? bi('已添加劲敌', 'Rival added') : bi('已移除劲敌', 'Rival removed'))
+      toast.success(add ? bi('已添加Rivals', 'Rival added') : bi('已移除Rivals', 'Rival removed'))
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : bi('操作失败', 'Failed')),
   })
@@ -213,7 +213,7 @@ export function UserProfilePage() {
                   onClick={() => rivalMutation.mutate(!gameSummary.rival)}
                 >
                   {gameSummary.rival ? <UserMinus className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
-                  {gameSummary.rival ? bi('移除劲敌', 'Remove rival') : bi('加为劲敌', 'Add rival')}
+                  {gameSummary.rival ? bi('移除Rivals', 'Remove rival') : bi('加为Rivals', 'Add rival')}
                 </Button>
               ) : null}
               <Button variant="outline" size="sm" onClick={() => setReportOpen(true)}>

@@ -1129,9 +1129,9 @@ export function CollectiblesPage({
                               <span>·</span>
                               <span>Stock {owned.digitalStock ?? 0}</span>
                               {isChoKaika ? (
-                                <Badge tone="warning">{bi('超开花', 'ChoKaika')}</Badge>
+                                <Badge tone="warning">{bi('超Kaika', 'ChoKaika')}</Badge>
                               ) : isKaika ? (
-                                <Badge tone="info">{bi('开花', 'Kaika')}</Badge>
+                                <Badge tone="info">{bi('Kaika', 'Kaika')}</Badge>
                               ) : null}
                             </div>
                           ) : (
