@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Building2,
+  Copy,
   Cpu,
   ExternalLink,
+  KeyRound,
+  Link2,
   Pencil,
   Plus,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react'
-import { apiSdx, ApiError } from '@/api/client'
+import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type {
   AllNetRegionsResp,
   ArcadeWritePayload,
@@ -22,6 +26,7 @@ import type {
 } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtRelative } from '@/lib/format'
+import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import {
   Badge,
   Button,
@@ -69,21 +74,23 @@ const DEFAULT_MACHINE_FORM: MachineWritePayload = {
 export function MyArcadesPage() {
   const { bi, locale, t } = useI18n()
   const qc = useQueryClient()
+  const pageRef = useRef<HTMLDivElement>(null)
+  const cardsRef = useRef<HTMLDivElement>(null)
 
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [detailTab, setDetailTab] = useState('machines')
 
-  // Arcade modal
+  // Edit assigned arcade modal (edit only — creation/deletion is admin-only)
   const [arcadeDialogOpen, setArcadeDialogOpen] = useState(false)
   const [editingArcade, setEditingArcade] = useState<SdxArcade | null>(null)
   const [arcadeForm, setArcadeForm] = useState<ArcadeWritePayload>(DEFAULT_ARCADE_FORM)
-  const [deleteArcadeTarget, setDeleteArcadeTarget] = useState<SdxArcade | null>(null)
 
-  // Machine modal
+  // Machine / Keychip bind modal
   const [machineDialogOpen, setMachineDialogOpen] = useState(false)
   const [editingMachine, setEditingMachine] = useState<SdxMachine | null>(null)
   const [machineForm, setMachineForm] = useState<MachineWritePayload>(DEFAULT_MACHINE_FORM)
   const [deleteMachineTarget, setDeleteMachineTarget] = useState<SdxMachine | null>(null)
+  const [deleteKeychipTarget, setDeleteKeychipTarget] = useState<string | null>(null)
 
   // Member modal
   const [memberDialogOpen, setMemberDialogOpen] = useState(false)
@@ -105,12 +112,20 @@ export function MyArcadesPage() {
     },
   })
 
+  const keychipsQuery = useQuery({
+    queryKey: ['settings', 'keychips'],
+    queryFn: () => apiV2<{ keychips?: string[] }>('/api/v2/user/keychip'),
+  })
+
   const arcades = useMemo(() => arcadesQuery.data ?? [], [arcadesQuery.data])
   const activeArcade = useMemo(
     () => arcades.find((a) => a.id === selectedId) ?? arcades[0] ?? null,
     [arcades, selectedId],
   )
   const activeId = activeArcade?.id ?? null
+
+  usePageEnter(pageRef, [arcadesQuery.isLoading])
+  useStaggerReveal(cardsRef, '[data-animate]', [arcades.length])
 
   const machinesQuery = useQuery({
     queryKey: ['arcades', activeId, 'machines'],
@@ -133,34 +148,47 @@ export function MyArcadesPage() {
   })
 
   const saveArcadeMutation = useMutation({
-    mutationFn: () =>
-      editingArcade
-        ? apiSdx<SdxArcade>(`/api/sdx/arcade/${editingArcade.id}`, {
-            method: 'PUT',
-            body: arcadeForm,
-          })
-        : apiSdx<SdxArcade>('/api/sdx/arcade', {
-            method: 'POST',
-            body: arcadeForm,
-          }),
+    mutationFn: () => {
+      if (!editingArcade) throw new Error('No arcade selected')
+      return apiSdx<SdxArcade>(`/api/sdx/arcade/${editingArcade.id}`, {
+        method: 'PUT',
+        body: arcadeForm,
+      })
+    },
     onSuccess: (saved) => {
       void qc.invalidateQueries({ queryKey: ['arcades'] })
       setSelectedId(saved.id)
       setArcadeDialogOpen(false)
-      toast.success(editingArcade ? bi('机厅已更新', 'Arcade updated') : bi('机厅已创建', 'Arcade created'))
+      toast.success(bi('机厅已更新', 'Arcade updated'))
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('保存失败', 'Save failed'))
     },
   })
 
-  const deleteArcadeMutation = useMutation({
-    mutationFn: (id: number) => apiSdx(`/api/sdx/arcade/${id}`, { method: 'DELETE' }),
+  const allocateKeychipMutation = useMutation({
+    mutationFn: () => apiV2<{ keychipId: string }>('/api/v2/user/keychip/allocate'),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
+      toast.success(`${bi('已分配 Keychip', 'Keychip allocated')}: ${res.keychipId}`)
+      if (activeId) {
+        setEditingMachine(null)
+        setMachineForm({ ...DEFAULT_MACHINE_FORM, serial: res.keychipId })
+        setMachineDialogOpen(true)
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : bi('分配失败', 'Allocate failed'))
+    },
+  })
+
+  const deleteKeychipMutation = useMutation({
+    mutationFn: (keychipId: string) =>
+      apiV2('/api/v2/user/keychip/delete', { query: { keychipId } }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['arcades'] })
-      setDeleteArcadeTarget(null)
-      setSelectedId(null)
-      toast.success(bi('机厅已删除', 'Arcade deleted'))
+      setDeleteKeychipTarget(null)
+      void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
+      toast.success(bi('Keychip 已删除', 'Keychip deleted'))
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('删除失败', 'Delete failed'))
@@ -184,7 +212,7 @@ export function MyArcadesPage() {
       void qc.invalidateQueries({ queryKey: ['arcades', activeId, 'machines'] })
       void qc.invalidateQueries({ queryKey: ['arcades', 'mine'] })
       setMachineDialogOpen(false)
-      toast.success(editingMachine ? bi('机台已更新', 'Machine updated') : bi('机台已添加', 'Machine added'))
+      toast.success(editingMachine ? bi('机台已更新', 'Machine updated') : bi('机台已绑定', 'Keychip bound'))
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('保存失败', 'Save failed'))
@@ -213,7 +241,7 @@ export function MyArcadesPage() {
       void qc.invalidateQueries({ queryKey: ['arcades', activeId, 'machines'] })
       void qc.invalidateQueries({ queryKey: ['arcades', 'mine'] })
       setDeleteMachineTarget(null)
-      toast.success(bi('机台已删除', 'Machine deleted'))
+      toast.success(bi('机台已解绑', 'Machine removed'))
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('删除失败', 'Delete failed'))
@@ -252,12 +280,6 @@ export function MyArcadesPage() {
 
   if (arcadesQuery.isLoading) return <PageSkeleton />
 
-  const openCreateArcade = () => {
-    setEditingArcade(null)
-    setArcadeForm(DEFAULT_ARCADE_FORM)
-    setArcadeDialogOpen(true)
-  }
-
   const openEditArcade = (a: SdxArcade) => {
     setEditingArcade(a)
     setArcadeForm({
@@ -271,9 +293,9 @@ export function MyArcadesPage() {
     setArcadeDialogOpen(true)
   }
 
-  const openCreateMachine = () => {
+  const openBindMachine = (prefillSerial = '') => {
     setEditingMachine(null)
-    setMachineForm(DEFAULT_MACHINE_FORM)
+    setMachineForm({ ...DEFAULT_MACHINE_FORM, serial: prefillSerial })
     setMachineDialogOpen(true)
   }
 
@@ -290,46 +312,55 @@ export function MyArcadesPage() {
     setMachineDialogOpen(true)
   }
 
+  const copySerial = (serial: string) => {
+    void navigator.clipboard?.writeText(serial)
+    toast.success(t('common.copied'))
+  }
+
   const countryOptions = (regionsQuery.data?.countries ?? [{ code: 'JPN', name: 'Japan' }]).map(
     (c) => ({ value: c.code, label: `${c.code} · ${c.name}` }),
   )
   const regionList = regionsQuery.data?.regions?.[arcadeForm.country ?? 'JPN'] ?? []
   const machines = machinesQuery.data ?? activeArcade?.machines ?? []
   const members = membersQuery.data ?? activeArcade?.members ?? []
+  const keychips = keychipsQuery.data?.keychips ?? []
+
+  const machineBySerial = new Map<string, SdxMachine>()
+  for (const m of machines) {
+    machineBySerial.set(m.serial, m)
+  }
+  const unboundKeychips = keychips.filter((kc) => !machineBySerial.has(kc))
+
+  const canManageArcade =
+    activeArcade?.role === 'owner' ||
+    activeArcade?.role === 'manager' ||
+    Boolean(activeArcade?.isAdminAccess)
 
   return (
-    <div className="space-y-6">
+    <div ref={pageRef} className="space-y-6">
       <PageHeader
         title={t('nav.arcades')}
         badge={<Badge mono>{arcades.length}</Badge>}
-        actions={
-          <Button variant="primary" size="sm" onClick={openCreateArcade}>
-            <Plus className="h-3.5 w-3.5" />
-            {bi('新建机厅', 'New Arcade')}
-          </Button>
-        }
       />
 
       {arcades.length === 0 ? (
         <EmptyState
           icon={<Building2 className="h-6 w-6" />}
-          title={bi('暂无机厅', 'No arcades yet')}
-          action={
-            <Button variant="primary" size="sm" onClick={openCreateArcade}>
-              <Plus className="h-3.5 w-3.5" />
-              {bi('新建机厅', 'New Arcade')}
-            </Button>
-          }
+          title={bi('暂无已分配机厅', 'No assigned arcades')}
+          description={bi('机厅由管理员创建并分配', 'Arcades are created and assigned by admins')}
         />
       ) : (
         <div className="space-y-6">
-          {/* Arcade selector strip */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Assigned Arcade selector strip */}
+          <div ref={cardsRef} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {arcades.map((arcade) => {
               const selected = arcade.id === activeId
+              const unitCount = arcade.machineCount ?? arcade.machines?.length ?? 0
+              const onlineCount = (arcade.machines ?? []).filter((m) => m.online).length
               return (
                 <button
                   key={arcade.id}
+                  data-animate
                   type="button"
                   onClick={() => setSelectedId(arcade.id)}
                   className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer ${
@@ -349,8 +380,11 @@ export function MyArcadesPage() {
                       {arcade.country}
                       {arcade.regionName0 ? ` · ${arcade.regionName0}` : ''}
                     </span>
-                    <span className="tabular-nums shrink-0">
-                      {arcade.machineCount ?? arcade.machines?.length ?? 0} {bi('台', 'units')}
+                    <span className="inline-flex items-center gap-1.5 tabular-nums shrink-0">
+                      {onlineCount > 0 ? (
+                        <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                      ) : null}
+                      {unitCount} {bi('台', 'units')}
                     </span>
                   </div>
                 </button>
@@ -358,7 +392,7 @@ export function MyArcadesPage() {
             })}
           </div>
 
-          {/* Active Arcade Detail */}
+          {/* Active Assigned Arcade Detail */}
           {activeArcade ? (
             <div className="space-y-4 pt-2 border-t border-border">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -366,7 +400,7 @@ export function MyArcadesPage() {
                   <h2 className="text-base font-semibold tracking-tight text-fg truncate">
                     {activeArcade.name}
                   </h2>
-                  <Badge mono>{activeArcade.placeId}</Badge>
+                  <Badge mono>#{activeArcade.placeId}</Badge>
                   {activeArcade.role ? <Badge tone="info">{activeArcade.role}</Badge> : null}
                   <span className="text-xs text-fg-subtle">{activeArcade.timezone}</span>
                 </div>
@@ -377,18 +411,12 @@ export function MyArcadesPage() {
                       {bi('公开页', 'Public')}
                     </Button>
                   </Link>
-                  <Button variant="outline" size="xs" onClick={() => openEditArcade(activeArcade)}>
-                    <Pencil className="h-3.5 w-3.5" />
-                    {t('common.edit')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-danger hover:text-danger"
-                    onClick={() => setDeleteArcadeTarget(activeArcade)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  {canManageArcade ? (
+                    <Button variant="outline" size="xs" onClick={() => openEditArcade(activeArcade)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      {t('common.edit')}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
 
@@ -398,6 +426,10 @@ export function MyArcadesPage() {
                     <Cpu className="h-3.5 w-3.5" />
                     {bi('机台', 'Machines')}
                   </Tab>
+                  <Tab value="keychips" badge={keychips.length}>
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Keychips
+                  </Tab>
                   <Tab value="members" badge={members.length}>
                     <Users className="h-3.5 w-3.5" />
                     {bi('成员', 'Members')}
@@ -406,23 +438,48 @@ export function MyArcadesPage() {
 
                 <TabPanel value="machines" className="space-y-3">
                   <SectionHeader
-                    title={bi('机台列表', 'Machines')}
+                    title={bi('已绑定机台', 'Bound Machines')}
                     action={
-                      <Button variant="primary" size="xs" onClick={openCreateMachine}>
-                        <Plus className="h-3.5 w-3.5" />
-                        {bi('添加机台', 'Add Machine')}
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          loading={allocateKeychipMutation.isPending}
+                          onClick={() => allocateKeychipMutation.mutate()}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          {bi('新建 Keychip', 'New Keychip')}
+                        </Button>
+                        <Button variant="primary" size="xs" onClick={() => openBindMachine()}>
+                          <Plus className="h-3.5 w-3.5" />
+                          {bi('绑定 Keychip', 'Bind Keychip')}
+                        </Button>
+                      </div>
                     }
                   />
 
                   {machines.length === 0 ? (
-                    <EmptyState title={bi('暂无机台', 'No machines')} />
+                    <EmptyState
+                      icon={<Cpu className="h-5 w-5" />}
+                      title={bi('暂无绑定机台', 'No bound machines')}
+                      action={
+                        <Button
+                          variant="primary"
+                          size="xs"
+                          loading={allocateKeychipMutation.isPending}
+                          onClick={() => allocateKeychipMutation.mutate()}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          {bi('新建 Keychip', 'New Keychip')}
+                        </Button>
+                      }
+                    />
                   ) : (
                     <Table>
                       <TableHead>
                         <TableRow>
                           <TableHeader>{t('common.status')}</TableHeader>
-                          <TableHeader>Serial</TableHeader>
+                          <TableHeader>Keychip</TableHeader>
                           <TableHeader>{bi('游戏 / 主板', 'Game / Board')}</TableHeader>
                           <TableHeader>OTA</TableHeader>
                           <TableHeader>{bi('启用', 'Enabled')}</TableHeader>
@@ -443,11 +500,23 @@ export function MyArcadesPage() {
                                 {m.online ? t('common.online') : t('common.offline')}
                               </span>
                             </TableCell>
-                            <TableCell className="font-mono text-xs tabular-nums">
-                              {m.serial}
+                            <TableCell>
+                              <div className="inline-flex items-center gap-1.5">
+                                <span className="font-mono text-xs tabular-nums">{m.serial}</span>
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() => copySerial(m.serial)}
+                                  title={t('common.copy')}
+                                >
+                                  <Copy className="h-3 w-3 text-fg-subtle" />
+                                </Button>
+                              </div>
                             </TableCell>
                             <TableCell className="text-xs">
-                              <span className="font-mono font-medium">{m.lastGame || m.gameId || '—'}</span>
+                              <span className="font-mono font-medium">
+                                {m.lastGame || m.gameId || '—'}
+                              </span>
                               {m.board ? (
                                 <span className="ml-1.5 text-fg-subtle">{m.board}</span>
                               ) : null}
@@ -497,14 +566,120 @@ export function MyArcadesPage() {
                   )}
                 </TabPanel>
 
+                <TabPanel value="keychips" className="space-y-3">
+                  <SectionHeader
+                    title={bi('我的 Keychip', 'My Keychips')}
+                    action={
+                      <Button
+                        variant="primary"
+                        size="xs"
+                        loading={allocateKeychipMutation.isPending}
+                        onClick={() => allocateKeychipMutation.mutate()}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {bi('新建 Keychip', 'New Keychip')}
+                      </Button>
+                    }
+                  />
+
+                  {keychips.length === 0 ? (
+                    <EmptyState
+                      icon={<KeyRound className="h-5 w-5" />}
+                      title={bi('暂无 Keychip', 'No keychips')}
+                      action={
+                        <Button
+                          variant="primary"
+                          size="xs"
+                          loading={allocateKeychipMutation.isPending}
+                          onClick={() => allocateKeychipMutation.mutate()}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          {bi('新建 Keychip', 'New Keychip')}
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <Table>
+                      <TableHead>
+                        <TableRow>
+                          <TableHeader>Keychip ID</TableHeader>
+                          <TableHeader>{bi('绑定状态', 'Binding')}</TableHeader>
+                          <TableHeader className="text-right">{t('common.actions')}</TableHeader>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {keychips.map((kc) => {
+                          const bound = machineBySerial.get(kc)
+                          return (
+                            <TableRow key={kc}>
+                              <TableCell className="font-mono text-xs tabular-nums">{kc}</TableCell>
+                              <TableCell>
+                                {bound ? (
+                                  <span className="inline-flex items-center gap-1.5 text-xs">
+                                    <span
+                                      className={`h-2 w-2 rounded-full ${
+                                        bound.online ? 'bg-success' : 'bg-fg-subtle/40'
+                                      }`}
+                                    />
+                                    <span className="font-medium text-fg">
+                                      {bound.gameId || '—'}
+                                    </span>
+                                    <span className="text-fg-subtle">
+                                      · {bound.online ? t('common.online') : t('common.offline')}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <Badge tone="neutral">{bi('未绑定', 'Unbound')}</Badge>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="inline-flex items-center gap-1">
+                                  {!bound ? (
+                                    <Button
+                                      variant="outline"
+                                      size="xs"
+                                      onClick={() => openBindMachine(kc)}
+                                    >
+                                      <Link2 className="h-3.5 w-3.5" />
+                                      {bi('绑定', 'Bind')}
+                                    </Button>
+                                  ) : null}
+                                  <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={() => copySerial(kc)}
+                                    title={t('common.copy')}
+                                  >
+                                    <Copy className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="text-danger hover:text-danger"
+                                    onClick={() => setDeleteKeychipTarget(kc)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                  )}
+                </TabPanel>
+
                 <TabPanel value="members" className="space-y-3">
                   <SectionHeader
                     title={bi('机厅成员', 'Members')}
                     action={
-                      <Button variant="primary" size="xs" onClick={() => setMemberDialogOpen(true)}>
-                        <UserPlus className="h-3.5 w-3.5" />
-                        {bi('添加成员', 'Add Member')}
-                      </Button>
+                      canManageArcade ? (
+                        <Button variant="primary" size="xs" onClick={() => setMemberDialogOpen(true)}>
+                          <UserPlus className="h-3.5 w-3.5" />
+                          {bi('添加成员', 'Add Member')}
+                        </Button>
+                      ) : undefined
                     }
                   />
 
@@ -538,7 +713,7 @@ export function MyArcadesPage() {
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                              {mem.role !== 'owner' ? (
+                              {canManageArcade && mem.role !== 'owner' ? (
                                 <Button
                                   variant="ghost"
                                   size="xs"
@@ -562,11 +737,11 @@ export function MyArcadesPage() {
         </div>
       )}
 
-      {/* Create / Edit Arcade Dialog */}
+      {/* Edit Assigned Arcade Dialog */}
       <Dialog
         open={arcadeDialogOpen}
         onClose={() => setArcadeDialogOpen(false)}
-        title={editingArcade ? bi('编辑机厅', 'Edit Arcade') : bi('新建机厅', 'New Arcade')}
+        title={bi('编辑机厅', 'Edit Arcade')}
         size="md"
         footer={
           <>
@@ -663,11 +838,11 @@ export function MyArcadesPage() {
         </div>
       </Dialog>
 
-      {/* Create / Edit Machine Dialog */}
+      {/* Bind / Edit Machine Dialog */}
       <Dialog
         open={machineDialogOpen}
         onClose={() => setMachineDialogOpen(false)}
-        title={editingMachine ? bi('编辑机台', 'Edit Machine') : bi('添加机台', 'Add Machine')}
+        title={editingMachine ? bi('编辑机台', 'Edit Machine') : bi('绑定 Keychip 到机厅', 'Bind Keychip')}
         size="md"
         footer={
           <>
@@ -696,6 +871,25 @@ export function MyArcadesPage() {
               placeholder="A63E-01A88888888"
             />
           </Field>
+          {!editingMachine && unboundKeychips.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-fg-subtle">{bi('未绑定：', 'Unbound:')}</span>
+              {unboundKeychips.map((kc) => (
+                <button
+                  key={kc}
+                  type="button"
+                  onClick={() => setMachineForm((f) => ({ ...f, serial: kc }))}
+                  className={`rounded border px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
+                    machineForm.serial === kc
+                      ? 'border-fg bg-surface-subtle text-fg'
+                      : 'border-border bg-surface text-fg-muted hover:border-border-strong'
+                  }`}
+                >
+                  {kc}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Game ID" htmlFor="mach-game">
               <Select
@@ -792,22 +986,6 @@ export function MyArcadesPage() {
         </div>
       </Dialog>
 
-      {/* Confirm Delete Arcade */}
-      <ConfirmDialog
-        open={Boolean(deleteArcadeTarget)}
-        onClose={() => setDeleteArcadeTarget(null)}
-        onConfirm={() => {
-          if (deleteArcadeTarget) deleteArcadeMutation.mutate(deleteArcadeTarget.id)
-        }}
-        title={bi('删除机厅', 'Delete Arcade')}
-        confirmLabel={t('common.delete')}
-        cancelLabel={t('common.cancel')}
-        danger
-        loading={deleteArcadeMutation.isPending}
-      >
-        <p className="text-xs text-fg-muted">{deleteArcadeTarget?.name}</p>
-      </ConfirmDialog>
-
       {/* Confirm Delete Machine */}
       <ConfirmDialog
         open={Boolean(deleteMachineTarget)}
@@ -815,13 +993,29 @@ export function MyArcadesPage() {
         onConfirm={() => {
           if (deleteMachineTarget) deleteMachineMutation.mutate(deleteMachineTarget.id)
         }}
-        title={bi('删除机台', 'Delete Machine')}
+        title={bi('解绑机台', 'Remove Machine')}
         confirmLabel={t('common.delete')}
         cancelLabel={t('common.cancel')}
         danger
         loading={deleteMachineMutation.isPending}
       >
         <p className="text-xs font-mono text-fg-muted">{deleteMachineTarget?.serial}</p>
+      </ConfirmDialog>
+
+      {/* Confirm Delete Keychip */}
+      <ConfirmDialog
+        open={Boolean(deleteKeychipTarget)}
+        onClose={() => setDeleteKeychipTarget(null)}
+        onConfirm={() => {
+          if (deleteKeychipTarget) deleteKeychipMutation.mutate(deleteKeychipTarget)
+        }}
+        title={bi('删除 Keychip', 'Delete Keychip')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        danger
+        loading={deleteKeychipMutation.isPending}
+      >
+        <p className="text-xs font-mono text-fg-muted">{deleteKeychipTarget}</p>
       </ConfirmDialog>
 
       {/* Confirm Remove Member */}

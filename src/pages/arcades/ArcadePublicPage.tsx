@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Cpu, Globe, MapPin, Radio } from 'lucide-react'
@@ -5,6 +6,7 @@ import { apiSdx } from '@/api/client'
 import type { SdxArcadePublic } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtRelative } from '@/lib/format'
+import { usePageEnter } from '@/lib/motion'
 import {
   Badge,
   Button,
@@ -25,12 +27,15 @@ import {
 export function ArcadePublicPage() {
   const { id } = useParams<{ id: string }>()
   const { bi, locale, t } = useI18n()
+  const pageRef = useRef<HTMLDivElement>(null)
 
   const query = useQuery({
     queryKey: ['arcades', 'public', id],
     queryFn: () => apiSdx<SdxArcadePublic>(`/api/sdx/arcade/${id}/public`, { noAuth: true }),
     enabled: Boolean(id),
   })
+
+  usePageEnter(pageRef, [query.isLoading, id])
 
   if (query.isLoading) return <PageSkeleton />
 
@@ -42,7 +47,7 @@ export function ArcadePublicPage() {
   const offlineCount = Math.max(0, arcade.machineCount - arcade.onlineCount)
 
   return (
-    <div className="space-y-6">
+    <div ref={pageRef} className="space-y-6">
       <PageHeader
         title={arcade.name}
         badge={

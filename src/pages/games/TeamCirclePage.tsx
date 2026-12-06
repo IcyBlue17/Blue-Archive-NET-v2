@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Crown, Flame, Inbox, LogOut, Plus, Save, Trash2, Trophy, UserPlus, Users, X } from 'lucide-react'
@@ -15,6 +15,8 @@ import type {
 import type { GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
+import { usePageEnter } from '@/lib/motion'
+import { GameIcon } from '@/components/GameIcon'
 import { avatarSvg } from '@/mock/art'
 import {
   Badge,
@@ -264,12 +266,16 @@ export function TeamCirclePage() {
     : (mai2ReqQuery.data?.incoming.length ?? 0)
 
   const isLoading = isChu3 ? chu3DetailQuery.isLoading : mai2DetailQuery.isLoading
+  const pageRef = useRef<HTMLDivElement>(null)
+  usePageEnter(pageRef, [game, isLoading])
+
   if (isLoading) return <PageSkeleton />
 
   return (
-    <div className="space-y-5">
+    <div ref={pageRef} className="space-y-5">
       <PageHeader
         title={isChu3 ? bi('CHUNITHM 团队', 'CHUNITHM Team') : bi('maimai DX 社团', 'maimai DX Circle')}
+        badge={<GameIcon game={game} size={20} />}
         actions={
           <GameSwitcher
             value={game}

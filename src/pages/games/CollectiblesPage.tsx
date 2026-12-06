@@ -6,6 +6,8 @@ import { apiV2, getPortraitUrl } from '@/api/client'
 import type { GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { fmtNumber } from '@/lib/format'
+import { usePageEnter } from '@/lib/motion'
+import { GameIcon } from '@/components/GameIcon'
 import { avatarSvg } from '@/mock/art'
 import {
   Badge,
@@ -284,12 +286,16 @@ export function CollectiblesPage() {
   const cards = box?.cards ?? []
   const decks = box?.decks ?? []
 
+  const pageRef = useRef<HTMLDivElement>(null)
+  usePageEnter(pageRef, [game, boxQuery.isLoading])
+
   if (boxQuery.isLoading) return <PageSkeleton />
 
   return (
-    <div className="space-y-5">
+    <div ref={pageRef} className="space-y-5">
       <PageHeader
         title={bi('收藏品与装扮', 'Collectibles & Loadout')}
+        badge={<GameIcon game={game} size={20} />}
         actions={
           <GameSwitcher
             value={game}

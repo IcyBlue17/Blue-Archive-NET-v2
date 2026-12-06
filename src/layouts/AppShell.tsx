@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import gsap from 'gsap'
 import {
   Activity,
   ArrowLeftRight,
@@ -33,14 +34,15 @@ import { GAMES, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
 import { useTheme } from '@/lib/theme'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/lib/auth'
+import { useStaggerReveal } from '@/lib/motion'
 import { resetMockState } from '@/mock/state'
+import { GameIcon } from '@/components/GameIcon'
 import { toast } from '@/components/ui'
 
 interface NavItem {
   to: string
   label: string
   icon?: ReactNode
-  dotColor?: string
   end?: boolean
 }
 
@@ -59,14 +61,9 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
         )
       }
     >
-      {item.dotColor ? (
-        <span
-          className="h-2 w-2 rounded-full shrink-0"
-          style={{ backgroundColor: item.dotColor }}
-        />
-      ) : (
-        <span className="text-fg-subtle shrink-0">{item.icon}</span>
-      )}
+      <span className="flex items-center justify-center text-fg-subtle shrink-0">
+        {item.icon}
+      </span>
       <span className="truncate">{item.label}</span>
     </NavLink>
   )
@@ -74,7 +71,7 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
 
 function SidebarSection({ title, items, onNavigate }: { title?: string; items: NavItem[]; onNavigate?: () => void }) {
   return (
-    <div className="space-y-0.5">
+    <div data-nav-section className="space-y-0.5">
       {title ? (
         <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">
           {title}
@@ -89,11 +86,34 @@ function SidebarSection({ title, items, onNavigate }: { title?: string; items: N
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const sidebarRef = useRef<HTMLElement>(null)
+  const drawerRef = useRef<HTMLElement>(null)
   const { theme, cycleTheme } = useTheme()
   const { locale, toggleLocale, t } = useI18n()
   const { user, isAuthenticated, isAdmin, logout } = useAuth()
   const qc = useQueryClient()
   const navigate = useNavigate()
+
+  useStaggerReveal(sidebarRef, '[data-nav-section]', [])
+
+  useLayoutEffect(() => {
+    if (!mobileOpen) return
+    const el = drawerRef.current
+    if (!el) return
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return
+    }
+    const ctx = gsap.context(() => {
+      gsap.from(el, {
+        x: -24,
+        opacity: 0,
+        duration: 0.24,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      })
+    }, drawerRef)
+    return () => ctx.revert()
+  }, [mobileOpen])
 
   const mainNav: NavItem[] = [
     { to: '/', label: t('nav.overview'), icon: <LayoutDashboard className="h-3.5 w-3.5" />, end: true },
@@ -103,7 +123,7 @@ export function AppShell() {
   const gameNav: NavItem[] = GAMES.map((g) => ({
     to: `/games/${g.id}`,
     label: g.name,
-    dotColor: g.accent,
+    icon: <GameIcon game={g.id} size={18} />,
   }))
 
   const accountNav: NavItem[] = [
@@ -179,7 +199,10 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-bg text-fg flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-surface z-30">
+      <aside
+        ref={sidebarRef}
+        className="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-surface z-30"
+      >
         {sidebarContent()}
       </aside>
 
@@ -191,7 +214,10 @@ export function AppShell() {
             if (e.target === e.currentTarget) setMobileOpen(false)
           }}
         >
-          <aside className="w-64 max-w-[80vw] bg-surface border-r border-border h-full">
+          <aside
+            ref={drawerRef}
+            className="w-64 max-w-[80vw] bg-surface border-r border-border h-full"
+          >
             {sidebarContent(() => setMobileOpen(false))}
           </aside>
         </div>

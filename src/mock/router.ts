@@ -1257,6 +1257,38 @@ export async function mockDispatch(
       saveMockState()
       return arcade
     }
+    if (sub === '/machines' && m === 'POST') {
+      return mockDispatch('POST', `/api/sdx/arcade/${arcade.id}/machines`, body)
+    }
+    if (sub === '/member' && m === 'POST') {
+      const targetAuId = Number(payload.auId ?? 0)
+      const unameInput = String(payload.username || '').trim()
+      const user =
+        state.adminUsers.find(
+          (u) => (targetAuId > 0 && u.auId === targetAuId) || (unameInput && u.username === unameInput),
+        ) ?? null
+      const auId = user?.auId ?? (targetAuId > 0 ? targetAuId : ++state.nextId)
+      const username = user?.username ?? (unameInput || `user${auId}`)
+      const displayName = user?.displayName ?? username
+      const role = String(payload.role || 'owner')
+      const list = arcade.members ?? []
+      const existing = list.find((x) => x.auId === auId)
+      const member = { arcadeId: arcade.id, auId, username, displayName, role }
+      arcade.members = existing
+        ? list.map((x) => (x.auId === auId ? member : x))
+        : [...list, member]
+      addAudit('arcade.member.set', 'arcade_member', `${arcade.id}:${auId}`, String(payload.reason || role))
+      saveMockState()
+      return member
+    }
+    const adminMemMatch = sub.match(/^\/member\/(\d+)$/)
+    if (adminMemMatch && m === 'DELETE') {
+      const auId = Number(adminMemMatch[1])
+      arcade.members = (arcade.members ?? []).filter((x) => x.auId !== auId)
+      addAudit('arcade.member.remove', 'arcade_member', `${arcade.id}:${auId}`, '')
+      saveMockState()
+      return { removed: true, arcadeId: arcade.id, auId }
+    }
   }
 
   // Moderation Admin

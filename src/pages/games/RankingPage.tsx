@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Crown, Search, Trophy } from 'lucide-react'
@@ -7,6 +7,8 @@ import type { GenericRankingPlayer } from '@/api/types'
 import { GAME_MAP, isGameId, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
+import { usePageEnter } from '@/lib/motion'
+import { GameIcon } from '@/components/GameIcon'
 import {
   Badge,
   EmptyState,
@@ -39,6 +41,7 @@ export function RankingPage() {
 
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
+  const pageRef = useRef<HTMLDivElement>(null)
 
   const rankingQuery = useQuery({
     queryKey: ['game', game, 'ranking', page],
@@ -70,14 +73,19 @@ export function RankingPage() {
   const meta = GAME_MAP[game]
   const hasMore = (rankingQuery.data?.length ?? 0) >= 50
 
+  usePageEnter(pageRef, [game])
+
   return (
-    <div className="space-y-5">
+    <div ref={pageRef} className="space-y-5">
       <PageHeader
         title={bi('全服排行榜', 'Server Leaderboard')}
         badge={
-          <Badge tone="neutral" mono>
-            {meta.name}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <GameIcon game={game} size={20} />
+            <Badge tone="neutral" mono>
+              {meta.name}
+            </Badge>
+          </div>
         }
         actions={<GameSwitcher value={game} onChange={handleGameChange} />}
       />

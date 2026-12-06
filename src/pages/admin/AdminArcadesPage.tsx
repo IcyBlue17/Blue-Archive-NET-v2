@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -11,6 +11,8 @@ import {
   Search,
   Settings2,
   Trash2,
+  UserPlus,
+  Users,
 } from 'lucide-react'
 import { apiSdx } from '@/api/client'
 import type {
@@ -18,17 +20,21 @@ import type {
   MachineWritePayload,
   PaginatedResp,
   SdxAdminArcadeItem,
+  SdxAdminUserSummary,
   SdxArcade,
   SdxArcadeConflictsResp,
+  SdxArcadeMember,
   SdxMachine,
   SdxPlacePoliciesResp,
 } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime } from '@/lib/format'
+import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   Field,
@@ -36,6 +42,7 @@ import {
   PageHeader,
   Pagination,
   SectionHeader,
+  Select,
   Switch,
   Tab,
   TabList,
@@ -65,6 +72,8 @@ const EMPTY_ARCADE: ArcadeWritePayload = {
 export function AdminArcadesPage() {
   const { bi, t } = useI18n()
   const qc = useQueryClient()
+  const pageRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState<'arcades' | 'policies' | 'conflicts'>('arcades')
 
   // Arcades list
@@ -81,6 +90,14 @@ export function AdminArcadesPage() {
   const [newMachine, setNewMachine] = useState<MachineWritePayload>({ serial: '', gameId: 'SDEZ', board: 'ALLS UX' })
   const [addingMachine, setAddingMachine] = useState(false)
   const [deleteMachine, setDeleteMachine] = useState<SdxMachine | null>(null)
+
+  // Members / Assign Users modal
+  const [membersArcadeId, setMembersArcadeId] = useState<number | null>(null)
+  const [assignAuId, setAssignAuId] = useState('')
+  const [assignRole, setAssignRole] = useState<'owner' | 'manager' | 'viewer'>('owner')
+  const [assigningMember, setAssigningMember] = useState(false)
+  const [removeMemberTarget, setRemoveMemberTarget] = useState<SdxArcadeMember | null>(null)
+  const [removingMember, setRemovingMember] = useState(false)
 
   // Policies state
   const [policyForm, setPolicyForm] = useState({
@@ -104,10 +121,24 @@ export function AdminArcadesPage() {
     enabled: tab === 'arcades',
   })
 
+  usePageEnter(pageRef)
+  useStaggerReveal(listRef, '[data-animate]', [tab, arcadesQuery.data?.items.length, page])
+
+  const activeDetailId = machinesArcadeId ?? membersArcadeId
   const arcadeDetailQuery = useQuery({
-    queryKey: ['admin', 'arcade', machinesArcadeId],
-    queryFn: () => apiSdx<SdxArcade>(`/api/sdx/admin/arcade/${machinesArcadeId}`),
-    enabled: machinesArcadeId !== null,
+    queryKey: ['admin', 'arcade', activeDetailId],
+    queryFn: () => apiSdx<SdxArcade>(`/api/sdx/admin/arcade/${activeDetailId}`),
+    enabled: activeDetailId !== null,
+  })
+
+  const adminUsersQuery = useQuery({
+    queryKey: ['admin', 'users', 'assign-picker'],
+    queryFn: () =>
+      apiSdx<PaginatedResp<SdxAdminUserSummary>>('/api/sdx/admin/users', {
+        query: { page: 0, size: 50 },
+      }),
+    enabled: membersArcadeId !== null,
+    staleTime: 60_000,
   })
 
   const policiesQuery = useQuery({
@@ -154,6 +185,7 @@ export function AdminArcadesPage() {
       }
       setEditModal(null)
       void qc.invalidateQueries({ queryKey: ['admin', 'arcades'] })
+      void qc.invalidateQueries({ queryKey: ['arcades'] })
     } catch (err) {
       toast.error(errMsg(err))
     } finally {
@@ -176,10 +208,60 @@ export function AdminArcadesPage() {
       setNewMachine({ serial: '', gameId: 'SDEZ', board: 'ALLS UX' })
       void qc.invalidateQueries({ queryKey: ['admin', 'arcade', machinesArcadeId] })
       void qc.invalidateQueries({ queryKey: ['admin', 'arcades'] })
+      void qc.invalidateQueries({ queryKey: ['arcades'] })
     } catch (err) {
       toast.error(errMsg(err))
     } finally {
       setAddingMachine(false)
+    }
+  }
+
+  const handleAssignMember = async () => {
+    if (membersArcadeId === null) return
+    const parsedAuId = Number(assignAuId.trim())
+    if (!Number.isFinite(parsedAuId) || parsedAuId <= 0) {
+      toast.error(bi('请选择或输入有效的用户 ID', 'Select a user or enter a valid auId'))
+      return
+    }
+    const pickedUser = adminUsersQuery.data?.items.find((u) => u.auId === parsedAuId)
+    setAssigningMember(true)
+    try {
+      await apiSdx(`/api/sdx/admin/arcade/${membersArcadeId}/member`, {
+        method: 'POST',
+        body: {
+          auId: parsedAuId,
+          username: pickedUser?.username,
+          role: assignRole,
+        },
+      })
+      toast.success(bi('已分配用户', 'User assigned'))
+      setAssignAuId('')
+      void qc.invalidateQueries({ queryKey: ['admin', 'arcade', membersArcadeId] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'arcades'] })
+      void qc.invalidateQueries({ queryKey: ['arcades'] })
+    } catch (err) {
+      toast.error(errMsg(err))
+    } finally {
+      setAssigningMember(false)
+    }
+  }
+
+  const handleRemoveMember = async () => {
+    if (membersArcadeId === null || !removeMemberTarget) return
+    setRemovingMember(true)
+    try {
+      await apiSdx(`/api/sdx/admin/arcade/${membersArcadeId}/member/${removeMemberTarget.auId}`, {
+        method: 'DELETE',
+      })
+      toast.success(bi('成员已移除', 'Member removed'))
+      setRemoveMemberTarget(null)
+      void qc.invalidateQueries({ queryKey: ['admin', 'arcade', membersArcadeId] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'arcades'] })
+      void qc.invalidateQueries({ queryKey: ['arcades'] })
+    } catch (err) {
+      toast.error(errMsg(err))
+    } finally {
+      setRemovingMember(false)
     }
   }
 
@@ -210,7 +292,7 @@ export function AdminArcadesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={pageRef} className="space-y-4">
       <PageHeader
         title={t('admin.arcades')}
         actions={
@@ -279,11 +361,11 @@ export function AdminArcadesPage() {
           </div>
 
           {arcadesQuery.isLoading ? (
-            <TableSkeleton rows={6} cols={6} />
+            <TableSkeleton rows={6} cols={7} />
           ) : !arcadesQuery.data || arcadesQuery.data.items.length === 0 ? (
             <EmptyState title={t('common.empty')} />
           ) : (
-            <>
+            <div ref={listRef} className="space-y-4">
               <Table>
                 <TableHead>
                   <TableRow>
@@ -291,13 +373,14 @@ export function AdminArcadesPage() {
                     <TableHeader>{bi('名称', 'Name')}</TableHeader>
                     <TableHeader>{bi('地区 / 时区', 'Region / TZ')}</TableHeader>
                     <TableHeader>IP</TableHeader>
+                    <TableHeader className="text-right">{bi('成员', 'Members')}</TableHeader>
                     <TableHeader className="text-right">{bi('机台', 'Machines')}</TableHeader>
                     <TableHeader className="text-right">{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {arcadesQuery.data.items.map((a) => (
-                    <TableRow key={a.id}>
+                    <TableRow key={a.id} data-animate>
                       <TableCell className="font-mono text-xs">{a.placeId}</TableCell>
                       <TableCell>
                         <div className="font-medium text-fg">{a.name}</div>
@@ -311,6 +394,9 @@ export function AdminArcadesPage() {
                       </TableCell>
                       <TableCell className="font-mono text-xs text-fg-muted">{a.ip || '—'}</TableCell>
                       <TableCell className="text-right font-mono text-xs tabular-nums">
+                        {a.memberCount ?? a.members?.length ?? 0}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">
                         {a.machineCount ?? a.machines?.length ?? 0}
                       </TableCell>
                       <TableCell className="text-right">
@@ -318,8 +404,22 @@ export function AdminArcadesPage() {
                           <Button
                             size="xs"
                             variant="ghost"
+                            title={bi('分配用户', 'Assign Users')}
+                            onClick={() => {
+                              setMachinesArcadeId(null)
+                              setMembersArcadeId(a.id)
+                            }}
+                          >
+                            <Users className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="ghost"
                             title={bi('机台管理', 'Machines')}
-                            onClick={() => setMachinesArcadeId(a.id)}
+                            onClick={() => {
+                              setMembersArcadeId(null)
+                              setMachinesArcadeId(a.id)
+                            }}
                           >
                             <Cpu className="h-3.5 w-3.5" />
                           </Button>
@@ -365,7 +465,7 @@ export function AdminArcadesPage() {
                 total={arcadesQuery.data.total}
                 onPageChange={setPage}
               />
-            </>
+            </div>
           )}
         </TabPanel>
 
@@ -691,6 +791,127 @@ export function AdminArcadesPage() {
         </div>
       </Dialog>
 
+      {/* Members / Assign Users Dialog */}
+      <Dialog
+        open={membersArcadeId !== null}
+        onClose={() => setMembersArcadeId(null)}
+        title={
+          arcadeDetailQuery.data
+            ? `${arcadeDetailQuery.data.name} · ${bi('分配用户', 'Assign Users')}`
+            : bi('分配用户', 'Assign Users')
+        }
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label={bi('选择用户', 'User')} className="flex-1 min-w-[180px]">
+              {adminUsersQuery.data && adminUsersQuery.data.items.length > 0 ? (
+                <Select
+                  value={assignAuId}
+                  onChange={(e) => setAssignAuId(e.target.value)}
+                  options={[
+                    { value: '', label: bi('选择用户...', 'Select user...') },
+                    ...adminUsersQuery.data.items.map((u) => ({
+                      value: String(u.auId),
+                      label: `${u.displayName || u.username} (@${u.username} · #${u.auId})`,
+                    })),
+                  ]}
+                />
+              ) : (
+                <Input
+                  type="number"
+                  value={assignAuId}
+                  onChange={(e) => setAssignAuId(e.target.value)}
+                  placeholder="auId (e.g. 1001)"
+                />
+              )}
+            </Field>
+            <Field label={bi('角色', 'Role')} className="w-32">
+              <Select
+                value={assignRole}
+                onChange={(e) => setAssignRole(e.target.value as 'owner' | 'manager' | 'viewer')}
+                options={[
+                  { value: 'owner', label: 'owner' },
+                  { value: 'manager', label: 'manager' },
+                  { value: 'viewer', label: 'viewer' },
+                ]}
+              />
+            </Field>
+            <Button
+              size="md"
+              variant="primary"
+              loading={assigningMember}
+              disabled={!assignAuId.trim()}
+              onClick={() => void handleAssignMember()}
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              {bi('分配', 'Assign')}
+            </Button>
+          </div>
+
+          {arcadeDetailQuery.isLoading ? (
+            <TableSkeleton rows={3} cols={4} />
+          ) : !arcadeDetailQuery.data?.members || arcadeDetailQuery.data.members.length === 0 ? (
+            <EmptyState title={bi('暂无已分配用户', 'No assigned users')} />
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeader>{t('auth.username')}</TableHeader>
+                  <TableHeader>ID</TableHeader>
+                  <TableHeader>{bi('角色', 'Role')}</TableHeader>
+                  <TableHeader className="text-right">{t('common.actions')}</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {arcadeDetailQuery.data.members.map((mem) => (
+                  <TableRow key={mem.auId}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-fg">
+                          {mem.displayName || mem.username}
+                        </span>
+                        <span className="font-mono text-xs text-fg-subtle">@{mem.username}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-fg-subtle">#{mem.auId}</TableCell>
+                    <TableCell>
+                      <Badge tone={mem.role === 'owner' ? 'accent' : 'neutral'}>{mem.role}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        title={t('common.remove')}
+                        onClick={() => setRemoveMemberTarget(mem)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-danger" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      </Dialog>
+
+      {/* Confirm Remove Member */}
+      <ConfirmDialog
+        open={removeMemberTarget !== null}
+        onClose={() => setRemoveMemberTarget(null)}
+        onConfirm={() => void handleRemoveMember()}
+        title={bi('移除机厅成员', 'Remove Arcade Member')}
+        confirmLabel={t('common.remove')}
+        cancelLabel={t('common.cancel')}
+        danger
+        loading={removingMember}
+      >
+        <p className="text-xs text-fg-muted">
+          @{removeMemberTarget?.username} (#{removeMemberTarget?.auId})
+        </p>
+      </ConfirmDialog>
+
       {/* Delete Arcade */}
       <DangerConfirm
         open={deleteArcade !== null}
@@ -709,6 +930,7 @@ export function AdminArcadesPage() {
           })
           toast.success(bi('机厅已删除', 'Arcade deleted'))
           void qc.invalidateQueries({ queryKey: ['admin', 'arcades'] })
+          void qc.invalidateQueries({ queryKey: ['arcades'] })
         }}
       />
 
@@ -732,6 +954,7 @@ export function AdminArcadesPage() {
             void qc.invalidateQueries({ queryKey: ['admin', 'arcade', machinesArcadeId] })
           }
           void qc.invalidateQueries({ queryKey: ['admin', 'arcades'] })
+          void qc.invalidateQueries({ queryKey: ['arcades'] })
         }}
       />
     </div>

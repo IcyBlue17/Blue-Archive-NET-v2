@@ -169,6 +169,8 @@ export interface GenericGamePlaylog {
   level: number
   playDate: string
   achievement: number
+  score?: number
+  scoreRank?: number
   maxCombo: number
   totalCombo?: number
   afterRating: number
@@ -176,7 +178,80 @@ export interface GenericGamePlaylog {
   isFullCombo?: boolean
   isAllPerfect?: boolean
   isAllJustice?: boolean
+  isNewRecord?: boolean
+  track?: number
+  placeName?: string
+  romVersion?: string
+  fastCount?: number
+  lateCount?: number
   worldsEndTag?: string
+  // CHUNITHM (chu3)
+  judgeHeaven?: number
+  judgeCritical?: number
+  judgeJustice?: number
+  judgeAttack?: number
+  judgeGuilty?: number
+  rateTap?: number
+  rateHold?: number
+  rateSlide?: number
+  rateAir?: number
+  rateFlick?: number
+  fullChainKind?: number
+  skillId?: number
+  skillLevel?: number
+  skillName?: string
+  // maimai DX (mai2)
+  tapCriticalPerfect?: number
+  tapPerfect?: number
+  tapGreat?: number
+  tapGood?: number
+  tapMiss?: number
+  holdCriticalPerfect?: number
+  holdPerfect?: number
+  holdGreat?: number
+  holdGood?: number
+  holdMiss?: number
+  slideCriticalPerfect?: number
+  slidePerfect?: number
+  slideGreat?: number
+  slideGood?: number
+  slideMiss?: number
+  touchCriticalPerfect?: number
+  touchPerfect?: number
+  touchGreat?: number
+  touchGood?: number
+  touchMiss?: number
+  breakCriticalPerfect?: number
+  breakPerfect?: number
+  breakGreat?: number
+  breakGood?: number
+  breakMiss?: number
+  deluxscore?: number
+  maxDeluxscore?: number
+  comboStatus?: number
+  syncStatus?: number
+  // O.N.G.E.K.I. (ongeki)
+  judgeCriticalBreak?: number
+  judgeBreak?: number
+  judgeHit?: number
+  judgeMiss?: number
+  bellCount?: number
+  totalBellCount?: number
+  damageCount?: number
+  overDamage?: number
+  techScore?: number
+  techScoreRank?: number
+  battleScore?: number
+  battleScoreRank?: number
+  platinumScore?: number
+  maxPlatinumScore?: number
+  isFullBell?: boolean
+  isAllBreak?: boolean
+  isTechNewRecord?: boolean
+  // WACCA (wacca)
+  judgeMarvelous?: number
+  judgeGreat?: number
+  judgeGood?: number
   [k: string]: unknown
 }
 

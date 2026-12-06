@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -7,14 +7,14 @@ import {
   BarChart3,
   BookOpen,
   Camera,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
   Clock,
   Disc3,
   Flame,
   Heart,
   Layers,
   ListMusic,
+  MapPin,
   Search,
   Swords,
   Trophy,
@@ -44,6 +44,8 @@ import {
   fmtRelative,
   levelLabel,
 } from '@/lib/format'
+import { usePageEnter, useStaggerReveal } from '@/lib/motion'
+import { GameIcon } from '@/components/GameIcon'
 import {
   Badge,
   Button,
@@ -83,6 +85,12 @@ import {
   rankTone,
   useMusicCatalog,
 } from './shared'
+import {
+  PlaylogDetailSheet,
+  PlaylogInlineJudges,
+  PlaylogStatusBadges,
+  fmtRatingDelta,
+} from './PlaylogDetailSheet'
 
 type SectionTab = 'overview' | 'songs' | 'playlogs'
 
@@ -176,7 +184,13 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const [diffFilter, setDiffFilter] = useState('all')
   const [sortBy, setSortBy] = useState<'score' | 'plays' | 'id'>('score')
   const [statsMusicId, setStatsMusicId] = useState<number | null>(null)
-  const [expandedLogIdx, setExpandedLogIdx] = useState<number | null>(0)
+
+  // Playlogs filters & detail sheet
+  const [playlogSearch, setPlaylogSearch] = useState('')
+  const [playlogFilter, setPlaylogFilter] = useState<'all' | 'fc' | 'new'>('all')
+  const [selectedLog, setSelectedLog] = useState<GenericGamePlaylog | null>(null)
+
+  const pageRef = useRef<HTMLDivElement>(null)
 
   const catalogQuery = useMusicCatalog(game)
   const catalog = catalogQuery.data
@@ -317,18 +331,55 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     [summary?.ranks],
   )
 
+  const allPlaylogs = useMemo(
+    () => recentQuery.data ?? summary?.recent ?? [],
+    [recentQuery.data, summary?.recent],
+  )
+
+  const filteredPlaylogs = useMemo(() => {
+    const q = playlogSearch.trim().toLowerCase()
+    return allPlaylogs.filter((log) => {
+      if (playlogFilter === 'fc') {
+        const isFcOrBetter = Boolean(
+          log.isFullCombo ||
+            log.isAllPerfect ||
+            log.isAllJustice ||
+            log.isAllBreak ||
+            (log.comboStatus ?? 0) >= 1,
+        )
+        if (!isFcOrBetter) return false
+      } else if (playlogFilter === 'new') {
+        if (!log.isNewRecord && !log.isTechNewRecord) return false
+      }
+      if (!q) return true
+      const m = getMusicMeta(catalog, log.musicId)
+      return (
+        String(log.musicId).includes(q) ||
+        (m?.name?.toLowerCase().includes(q) ?? false) ||
+        (m?.artist?.toLowerCase().includes(q) ?? false) ||
+        (log.placeName?.toLowerCase().includes(q) ?? false)
+      )
+    })
+  }, [allPlaylogs, playlogFilter, playlogSearch, catalog])
+
+  usePageEnter(pageRef, [game, summaryQuery.isLoading])
+  useStaggerReveal(pageRef, '[data-animate]', [game, tab, playlogFilter, summaryQuery.isLoading])
+
   if (summaryQuery.isLoading) {
     return <PageSkeleton />
   }
 
   return (
-    <div className="space-y-5">
+    <div ref={pageRef} className="space-y-5">
       <PageHeader
         title={meta.name}
         badge={
-          <Badge tone="neutral" mono>
-            {meta.code}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <GameIcon game={game} size={22} />
+            <Badge tone="neutral" mono>
+              {meta.code}
+            </Badge>
+          </div>
         }
         actions={<GameSwitcher value={game} onChange={handleGameChange} />}
       />
@@ -628,75 +679,120 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
 
         {/* ── PLAYLOGS TAB ── */}
         <TabPanel value="playlogs" className="space-y-3">
-          {(recentQuery.data ?? summary?.recent ?? []).length === 0 ? (
-            <EmptyState title={bi('暂无最近游玩记录', 'No recent playlogs')} />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex-1 min-w-[200px]">
+              <Input
+                value={playlogSearch}
+                onChange={(e) => setPlaylogSearch(e.target.value)}
+                leadingIcon={<Search className="h-3.5 w-3.5" />}
+                placeholder={bi('搜索曲名、曲师或机厅...', 'Search song, artist, or arcade...')}
+              />
+            </div>
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1">
+              {(
+                [
+                  { id: 'all', label: bi('全部', 'All') },
+                  {
+                    id: 'fc',
+                    label: game === 'chu3' ? 'FC / AJ' : game === 'ongeki' ? 'FC / AB' : 'FC / AP',
+                  },
+                  { id: 'new', label: bi('新纪录', 'New Record') },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setPlaylogFilter(f.id)}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                    playlogFilter === f.id
+                      ? 'bg-surface text-fg shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                      : 'text-fg-muted hover:text-fg',
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredPlaylogs.length === 0 ? (
+            <EmptyState title={bi('暂无匹配的游玩记录', 'No matching playlogs')} />
           ) : (
-            (recentQuery.data ?? summary?.recent ?? []).map((log, idx) => {
-              const m = getMusicMeta(catalog, log.musicId)
-              const chartLv = m?.notes?.[log.level]?.lv
-              const delta = (log.afterRating ?? 0) - (log.beforeRating ?? 0)
-              const isOpen = expandedLogIdx === idx
-              const rec = log as Record<string, unknown>
+            <div className="space-y-2.5">
+              {filteredPlaylogs.map((log, idx) => {
+                const m = getMusicMeta(catalog, log.musicId)
+                const chartLv = m?.notes?.[log.level]?.lv
+                const delta = (log.afterRating ?? 0) - (log.beforeRating ?? 0)
 
-              return (
-                <Card key={`${log.musicId}-${log.playDate}-${idx}`} padding="none" className="overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedLogIdx(isOpen ? null : idx)}
-                    className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-surface-subtle/50 transition-colors cursor-pointer"
+                return (
+                  <Card
+                    key={`${log.musicId}-${log.playDate}-${idx}`}
+                    padding="none"
+                    data-animate
+                    className="overflow-hidden transition-colors hover:border-border-strong"
                   >
-                    <MusicJacket musicId={log.musicId} game={game} meta={m} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-fg truncate">
-                          {m?.name ?? `#${log.musicId}`}
-                        </span>
-                        <DifficultyBadge game={game} level={log.level} chartLv={chartLv} />
-                        {log.isAllPerfect ? <Badge tone="warning" mono>AP</Badge> : null}
-                        {log.isAllJustice ? <Badge tone="warning" mono>AJ</Badge> : null}
-                        {log.isFullCombo && !log.isAllPerfect && !log.isAllJustice ? (
-                          <Badge tone="success" mono>FC</Badge>
-                        ) : null}
-                        {rec.isAllBreak ? <Badge tone="warning" mono>AB</Badge> : null}
-                        {rec.isFullBell ? <Badge tone="info" mono>FB</Badge> : null}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-fg-subtle tabular-nums">
-                        <span>{fmtDateTime(log.playDate)}</span>
-                        <span>
-                          Combo {fmtNumber(log.maxCombo)}
-                          {log.totalCombo ? ` / ${fmtNumber(log.totalCombo)}` : ''}
-                        </span>
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLog(log)}
+                      className="group flex w-full items-center gap-3 p-3.5 text-left hover:bg-surface-subtle/40 transition-colors cursor-pointer"
+                    >
+                      <MusicJacket musicId={log.musicId} game={game} meta={m} size="md" />
 
-                    <div className="text-right shrink-0 tabular-nums">
-                      <div className="text-sm font-mono font-semibold text-fg">
-                        {fmtAccuracy(game, log.achievement)}
-                      </div>
-                      <div className="mt-0.5 flex items-center justify-end gap-1.5 text-xs font-mono">
-                        <span className="text-fg-muted">{fmtRating(game, log.afterRating)}</span>
-                        {delta !== 0 ? (
-                          <span className={cn(delta > 0 ? 'text-success' : 'text-danger')}>
-                            {delta > 0 ? '+' : ''}
-                            {game === 'chu3' || game === 'ongeki' ? (delta / 100).toFixed(2) : delta}
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-medium text-fg truncate max-w-[260px] sm:max-w-none">
+                            {m?.name ?? `#${log.musicId}`}
                           </span>
-                        ) : null}
+                          <DifficultyBadge game={game} level={log.level} chartLv={chartLv} />
+                          <PlaylogStatusBadges game={game} log={log} />
+                        </div>
+
+                        <PlaylogInlineJudges game={game} log={log} />
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle tabular-nums">
+                          <span>{fmtDateTime(log.playDate)}</span>
+                          <span className="font-mono">
+                            Combo {fmtNumber(log.maxCombo)}
+                            {log.totalCombo ? `/${fmtNumber(log.totalCombo)}` : ''}
+                          </span>
+                          {log.placeName ? (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3 shrink-0 opacity-70" />
+                              {log.placeName}
+                            </span>
+                          ) : null}
+                          {log.track != null ? (
+                            <span className="font-mono">T{log.track}</span>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
 
-                    <span className="text-fg-subtle shrink-0">
-                      {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                    </span>
-                  </button>
+                      <div className="text-right shrink-0 tabular-nums space-y-0.5">
+                        <div className="text-sm sm:text-base font-mono font-semibold text-fg">
+                          {fmtAccuracy(game, log.achievement)}
+                        </div>
+                        <div className="flex items-center justify-end gap-1.5 text-xs font-mono">
+                          <span className="text-fg-muted">{fmtRating(game, log.afterRating)}</span>
+                          {delta !== 0 ? (
+                            <span
+                              className={cn(
+                                'font-semibold',
+                                delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
+                              )}
+                            >
+                              {fmtRatingDelta(game, delta)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
 
-                  {isOpen ? (
-                    <div className="border-t border-border bg-surface-subtle/40 px-4 py-3">
-                      <PlaylogJudgeBreakdown game={game} rec={rec} />
-                    </div>
-                  ) : null}
-                </Card>
-              )
-            })
+                      <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-fg" />
+                    </button>
+                  </Card>
+                )
+              })}
+            </div>
           )}
         </TabPanel>
       </Tabs>
@@ -785,99 +881,15 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
           <EmptyState title={bi('暂无全国统计数据', 'No nationwide stats available')} />
         )}
       </Sheet>
+
+      {/* Playlog Detail Slide-Over Sheet */}
+      <PlaylogDetailSheet
+        open={selectedLog != null}
+        onClose={() => setSelectedLog(null)}
+        game={game}
+        log={selectedLog}
+        musicMeta={selectedLog ? getMusicMeta(catalog, selectedLog.musicId) : undefined}
+      />
     </div>
   )
-}
-
-function PlaylogJudgeBreakdown({ game, rec }: { game: GameId; rec: Record<string, unknown> }) {
-  const { bi } = useI18n()
-
-  if (game === 'chu3') {
-    const judges = [
-      { label: 'J-CRITICAL', val: rec.judgeHeaven ?? rec.judgeCritical, cls: 'text-amber-500' },
-      { label: 'CRITICAL', val: rec.judgeCritical, cls: 'text-yellow-500' },
-      { label: 'JUSTICE', val: rec.judgeJustice, cls: 'text-sky-500' },
-      { label: 'ATTACK', val: rec.judgeAttack, cls: 'text-emerald-500' },
-      { label: 'MISS', val: rec.judgeGuilty, cls: 'text-rose-500' },
-    ].filter((j) => j.val != null)
-
-    if (judges.length === 0) {
-      return <div className="text-xs text-fg-subtle">{bi('无详细判定数据', 'No detailed judge data')}</div>
-    }
-    return (
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-        {judges.map((j) => (
-          <div key={j.label} className="rounded border border-border bg-surface px-2.5 py-1.5">
-            <div className={cn('text-[10px] font-semibold tracking-wider', j.cls)}>{j.label}</div>
-            <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-fg">
-              {fmtNumber(Number(j.val))}
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  if (game === 'mai2') {
-    const hasTap = rec.tapCriticalPerfect != null || rec.tapPerfect != null
-    const dx = rec.deluxscore != null ? `${fmtNumber(Number(rec.deluxscore))} / ${fmtNumber(Number(rec.maxDeluxscore ?? 0))}` : null
-    if (!hasTap && !dx) {
-      return <div className="text-xs text-fg-subtle">{bi('无详细判定数据', 'No detailed judge data')}</div>
-    }
-    return (
-      <div className="space-y-2.5">
-        {dx ? (
-          <div className="text-xs text-fg-muted font-mono tabular-nums">
-            DX Score: <span className="font-semibold text-fg">{dx}</span>
-          </div>
-        ) : null}
-        {hasTap ? (
-          <div className="grid grid-cols-5 gap-2">
-            {[
-              { label: 'CRITICAL', val: rec.tapCriticalPerfect, cls: 'text-amber-500' },
-              { label: 'PERFECT', val: rec.tapPerfect, cls: 'text-yellow-500' },
-              { label: 'GREAT', val: rec.tapGreat, cls: 'text-pink-500' },
-              { label: 'GOOD', val: rec.tapGood, cls: 'text-emerald-500' },
-              { label: 'MISS', val: rec.tapMiss, cls: 'text-rose-500' },
-            ].map((j) => (
-              <div key={j.label} className="rounded border border-border bg-surface px-2.5 py-1.5">
-                <div className={cn('text-[10px] font-semibold tracking-wider', j.cls)}>{j.label}</div>
-                <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-fg">
-                  {fmtNumber(Number(j.val ?? 0))}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    )
-  }
-
-  if (game === 'ongeki') {
-    const items = [
-      { label: 'TECH SCORE', val: rec.techScore },
-      { label: 'BATTLE SCORE', val: rec.battleScore },
-      { label: 'C-BREAK', val: rec.judgeCriticalBreak },
-      { label: 'BREAK', val: rec.judgeBreak },
-      { label: 'HIT', val: rec.judgeHit },
-      { label: 'MISS', val: rec.judgeMiss },
-    ].filter((x) => x.val != null)
-    if (items.length === 0) {
-      return <div className="text-xs text-fg-subtle">{bi('无详细判定数据', 'No detailed judge data')}</div>
-    }
-    return (
-      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
-        {items.map((j) => (
-          <div key={j.label} className="rounded border border-border bg-surface px-2.5 py-1.5">
-            <div className="text-[10px] font-semibold tracking-wider text-fg-subtle">{j.label}</div>
-            <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-fg">
-              {fmtNumber(Number(j.val))}
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  return <div className="text-xs text-fg-subtle">{bi('无详细判定数据', 'No detailed judge data')}</div>
 }

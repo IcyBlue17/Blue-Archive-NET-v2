@@ -26,5 +26,7 @@ dist-ssr
 # Static public assets are managed outside git
 public/**
 !public/
+!public/icons/
+!public/icons/**
 .vercel
 .env*

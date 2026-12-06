@@ -9,6 +9,7 @@ import { fmtNumber, fmtRating, levelLabel } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { coverSvg } from '@/mock/art'
 import { Badge, type BadgeTone } from '@/components/ui'
+import { GameIcon } from '@/components/GameIcon'
 
 export function getErrMessage(err: unknown, fallback = 'Request failed'): string {
   if (err instanceof Error && err.message) return err.message
@@ -173,7 +174,7 @@ export function GameSwitcher({
                 : 'text-fg-muted hover:text-fg',
             )}
           >
-            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: g.accent }} />
+            <GameIcon game={g.id} size={16} />
             <span>{g.name}</span>
           </button>
         )

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Star, Trash2, UserPlus, Users } from 'lucide-react'
@@ -12,6 +12,8 @@ import type {
 import type { GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
+import { usePageEnter } from '@/lib/motion'
+import { GameIcon } from '@/components/GameIcon'
 import { avatarSvg } from '@/mock/art'
 import {
   Badge,
@@ -163,12 +165,16 @@ export function FriendsPage() {
     (game === 'mai2' && mai2Query.isLoading) ||
     (game === 'ongeki' && ongekiQuery.isLoading)
 
+  const pageRef = useRef<HTMLDivElement>(null)
+  usePageEnter(pageRef, [game, isLoading])
+
   if (isLoading) return <PageSkeleton />
 
   return (
-    <div className="space-y-5">
+    <div ref={pageRef} className="space-y-5">
       <PageHeader
         title={bi('劲敌与好友', 'Rivals & Friends')}
+        badge={<GameIcon game={game} size={20} />}
         actions={
           <GameSwitcher
             value={game}
