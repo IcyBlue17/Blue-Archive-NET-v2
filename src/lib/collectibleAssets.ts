@@ -1138,7 +1138,7 @@ export function buildOn9CatalogOptions(
 
 export function chu3CharacterFaceUrl(
   characterId?: number | null,
-  variant: '00' | '02' = '02',
+  variant: '00' | '02' = '00',
 ): string | null {
   const id = Number(characterId ?? 0)
   if (!Number.isFinite(id) || id <= 0) return null
@@ -1167,8 +1167,8 @@ export function gameAvatarUrls(
 
   if (game === 'chu3') {
     if (Number.isFinite(characterId) && characterId > 0) {
-      push(chu3CharacterFaceUrl(characterId, '02'))
       push(chu3CharacterFaceUrl(characterId, '00'))
+      push(chu3CharacterFaceUrl(characterId, '02'))
     }
     if (Number.isFinite(iconId) && iconId > 0) {
       push(mai2CollectibleImageUrl('iconId', iconId, null))
@@ -1180,8 +1180,8 @@ export function gameAvatarUrls(
       push(on9CollectibleImageUrl('cardId', cardId, null))
     }
     if (Number.isFinite(characterId) && characterId > 0) {
-      push(chu3CharacterFaceUrl(characterId, '02'))
       push(chu3CharacterFaceUrl(characterId, '00'))
+      push(chu3CharacterFaceUrl(characterId, '02'))
     }
     return out
   }
@@ -1196,8 +1196,8 @@ export function gameAvatarUrls(
     push(mai2CollectibleImageUrl('iconId', iconId, null))
   }
   if (Number.isFinite(characterId) && characterId > 0) {
-    push(chu3CharacterFaceUrl(characterId, '02'))
     push(chu3CharacterFaceUrl(characterId, '00'))
+    push(chu3CharacterFaceUrl(characterId, '02'))
   }
   if (Number.isFinite(cardId) && cardId > 0) {
     push(on9CollectibleImageUrl('cardId', cardId, null))

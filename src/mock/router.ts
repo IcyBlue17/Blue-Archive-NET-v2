@@ -98,7 +98,24 @@ export async function mockDispatch(
     saveMockState()
     return { ok: true }
   }
-  if (pathname === '/api/v2/user/upload-pfp') return { ok: true }
+  if (pathname === '/api/v2/user/upload-pfp') {
+    if (typeof FormData !== 'undefined' && body instanceof FormData) {
+      const file = body.get('file')
+      if (file instanceof File) {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+          reader.onerror = () => resolve('')
+          reader.readAsDataURL(file)
+        })
+        if (dataUrl) {
+          state.me.profilePicture = dataUrl
+          saveMockState()
+        }
+      }
+    }
+    return { ok: true }
+  }
   if (pathname === '/api/v2/user/change-region') {
     state.me.region = params.get('regionId') || state.me.region
     saveMockState()
