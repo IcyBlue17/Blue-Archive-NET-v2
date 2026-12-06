@@ -1,6 +1,6 @@
 import { apiStatic, getPortraitUrl } from '@/api/client'
-import { IS_MOCK_DEMO, siteConfig } from '@/lib/config'
-import { avatarSvg, bannerSvg, trophyFrameSvg } from '@/mock/art'
+import { ASSETS, DATA_HOST, IS_MOCK_DEMO, type GameId } from '@/lib/config'
+import { avatarSvg, bannerSvg, coverSvg, trophyFrameSvg } from '@/mock/art'
 import { JA_BY_EN } from '@/lib/i18n.ja'
 
 export interface CollectibleOption {
@@ -33,7 +33,7 @@ function assetUrl(baseRaw: string | undefined, rel: string): string {
   const base = cleanBase(baseRaw)
   const cleanRel = rel.replace(/^\/+/, '')
   const path = base ? `${base}/${cleanRel}` : `/${cleanRel}`
-  const imgHost = cleanBase(siteConfig.assets?.imageHost)
+  const imgHost = cleanBase(ASSETS.imageHost)
   if (imgHost && !/^https?:\/\//i.test(path)) {
     return `${imgHost}${path}`
   }
@@ -46,6 +46,72 @@ async function fetchJsonOr<T>(url: string, fallback: T): Promise<T> {
   } catch {
     return fallback
   }
+}
+
+// ── Music jackets ───────────────────────────────────────────────────────────
+
+/**
+ * Candidate jacket URLs for a song, best first (the <img> walks the list on error).
+ * Same paths as the old frontend: `d/{game}/music/00XXXX.png` under the game's asset
+ * base (chu3 / mai2) or the data host (ongeki / wacca); mai2 also tries the
+ * `musicJacket/UI_Jacket_XXXXXX.webp` asset pack.
+ */
+export function musicJacketUrls(game: GameId, musicId: number, title?: string): string[] {
+  if (IS_MOCK_DEMO) return [coverSvg(musicId, title ?? `#${musicId}`, game.toUpperCase())]
+  const id = Math.max(0, Math.floor(musicId))
+  const sub = String(id).padStart(6, '0').substring(2)
+  const rel = `d/${game}/music/00${sub}.png`
+  const fromData = DATA_HOST ? `${DATA_HOST}/${rel}` : `/${rel}`
+  const base = game === 'chu3' ? ASSETS.chu3Base : game === 'mai2' ? ASSETS.mai2Base : ''
+  const urls: string[] = []
+  // A configured asset pack wins; otherwise the data host (aquadx.net by default) serves
+  // `/d/{game}/music/*.png` for every game.
+  if (base || ASSETS.imageHost) urls.push(assetUrl(base, rel))
+  urls.push(fromData)
+  if (game === 'mai2') {
+    const jid = id % 10000
+    if (jid > 0) urls.push(assetUrl(ASSETS.mai2Base, `musicJacket/UI_Jacket_${String(jid).padStart(6, '0')}.webp`))
+  }
+  return [...new Set(urls)]
+}
+
+// ── all-items.json fallback ─────────────────────────────────────────────────
+
+type AllItemsMap = Record<string, Record<string, { name?: unknown; [k: string]: unknown }>>
+const allItemsCache = new Map<GameId, Promise<AllItemsMap>>()
+
+/** `/d/{game}/00/all-items.json` from the data host, fetched once per game. */
+function loadAllItems(game: GameId): Promise<AllItemsMap> {
+  let p = allItemsCache.get(game)
+  if (!p) {
+    p = fetchJsonOr<AllItemsMap>(`/d/${game}/00/all-items.json`, {})
+    allItemsCache.set(game, p)
+  }
+  return p
+}
+
+function rowsFromAllItems<T extends { id: number; name: string }>(items: AllItemsMap, key: string): T[] {
+  return Object.entries(items[key] ?? {})
+    .map(([id, v]) => {
+      const style = Number(v?.style)
+      return {
+        ...v,
+        id: Number(id),
+        name: String(v?.name ?? `#${id}`),
+        ...(Number.isFinite(style) && v?.rareType === undefined ? { rareType: style } : {}),
+      } as unknown as T
+    })
+    .filter((r) => Number.isFinite(r.id))
+}
+
+/** Replace empty asset-pack lists with the matching all-items.json section. */
+async function fillFromAllItems<T extends { id: number; name: string }>(
+  game: GameId,
+  lists: Array<[T[], string]>,
+): Promise<T[][]> {
+  if (lists.every(([rows]) => rows.length > 0)) return lists.map(([rows]) => rows)
+  const items = await loadAllItems(game)
+  return lists.map(([rows, key]) => (rows.length > 0 ? rows : rowsFromAllItems<T>(items, key)))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -272,8 +338,8 @@ const MOCK_CHU3_CATALOG: Chu3CollectibleCatalog = (() => {
 
 export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatalog> {
   if (IS_MOCK_DEMO) return MOCK_CHU3_CATALOG
-  const base = siteConfig.assets?.chu3Base
-  const [nameplate, frame, character, trophy, mapicon, sysvoice, avatar_icon, mate, stageRaw] = await Promise.all([
+  const base = ASSETS.chu3Base
+  const [nameplate0, frame0, character0, trophy0, mapicon0, sysvoice0, avatar_icon, mate, stageRaw0] = await Promise.all([
     fetchJsonOr<Chu3CatalogItemMeta[]>(assetUrl(base, 'nameplate.json'), []),
     fetchJsonOr<Chu3CatalogItemMeta[]>(assetUrl(base, 'frame.json'), []),
     fetchJsonOr<Chu3CatalogItemMeta[]>(assetUrl(base, 'character.json'), []),
@@ -284,6 +350,19 @@ export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatal
     fetchJsonOr<Chu3CatalogItemMeta[]>(assetUrl(base, 'mate.json'), []),
     fetchJsonOr<Array<Chu3CatalogItemMeta & { stageId?: number }>>(assetUrl(base, 'stage.json'), []),
   ])
+  // No asset pack (or a partial one): take names from the data host's all-items.json.
+  const [nameplate, frame, character, trophy, mapicon, sysvoice, stageRaw] = await fillFromAllItems<
+    Chu3CatalogItemMeta & { stageId?: number }
+  >('chu3', [
+    [nameplate0, 'namePlate'],
+    [frame0, 'frame'],
+    [character0, 'chara'],
+    [trophy0, 'trophy'],
+    [mapicon0, 'mapIcon'],
+    [sysvoice0, 'systemVoice'],
+    [stageRaw0, 'stage'],
+  ])
+  const [avatarRows] = await fillFromAllItems<Chu3CatalogItemMeta>('chu3', [[avatar_icon, 'avatarAccessory']])
   const stage = stageRaw
     .map((s) => ({ ...s, id: Number(s.stageId ?? s.id ?? 0) }))
     .filter((s) => Number.isFinite(s.id) && s.id > 0)
@@ -295,7 +374,7 @@ export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatal
     trophy,
     mapicon,
     sysvoice,
-    avatar_icon,
+    avatar_icon: avatarRows,
     mate,
     stage,
     byKey: {
@@ -305,7 +384,7 @@ export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatal
       trophy: toMap(trophy),
       mapIcon: toMap(mapicon),
       systemVoice: toMap(sysvoice),
-      avatarAccessory: toMap(avatar_icon),
+      avatarAccessory: toMap(avatarRows),
       mate: toMap(mate),
       stage: toMap(stage),
     },
@@ -329,7 +408,7 @@ export function resolveChu3ItemName(
 export function chu3TrophyFrameUrl(rareType?: number): string {
   const n = Math.min(Math.max(Math.floor(rareType ?? 0), 0), 14)
   if (IS_MOCK_DEMO) return trophyFrameSvg(n)
-  return assetUrl(siteConfig.assets?.chu3Base, `trophyFrame/${n}.png`)
+  return assetUrl(ASSETS.chu3Base, `trophyFrame/${n}.png`)
 }
 
 export function chu3CollectibleHasImage(field: string): boolean {
@@ -359,7 +438,7 @@ export function chu3CollectibleImageUrl(
     return avatarSvg(itemId + field.length * 11, label.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '') || String(itemId))
   }
 
-  const base = siteConfig.assets?.chu3Base
+  const base = ASSETS.chu3Base
   const pad8 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(8, '0')
   const pad6 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(6, '0')
 
@@ -592,14 +671,22 @@ const MOCK_MAI2_CATALOG: Mai2CollectibleCatalog = (() => {
 
 export async function loadMai2CollectibleCatalog(): Promise<Mai2CollectibleCatalog> {
   if (IS_MOCK_DEMO) return MOCK_MAI2_CATALOG
-  const base = siteConfig.assets?.mai2Base
-  const [plate, title, icon, frame, chara, partner] = await Promise.all([
+  const base = ASSETS.mai2Base
+  const [plate0, title0, icon0, frame0, chara0, partner0] = await Promise.all([
     fetchJsonOr<Mai2CatalogItemMeta[]>(assetUrl(base, 'plate.json'), []),
     fetchJsonOr<Mai2CatalogItemMeta[]>(assetUrl(base, 'title.json'), []),
     fetchJsonOr<Mai2CatalogItemMeta[]>(assetUrl(base, 'icon.json'), []),
     fetchJsonOr<Mai2CatalogItemMeta[]>(assetUrl(base, 'frame.json'), []),
     fetchJsonOr<Mai2CatalogItemMeta[]>(assetUrl(base, 'chara.json'), []),
     fetchJsonOr<Mai2CatalogItemMeta[]>(assetUrl(base, 'partner.json'), []),
+  ])
+  const [plate, title, icon, frame, chara, partner] = await fillFromAllItems<Mai2CatalogItemMeta>('mai2', [
+    [plate0, 'plate'],
+    [title0, 'title'],
+    [icon0, 'icon'],
+    [frame0, 'frame'],
+    [chara0, 'chara'],
+    [partner0, 'partner'],
   ])
   const toMap = (rows: Mai2CatalogItemMeta[]) => Object.fromEntries(rows.map((r) => [String(r.id), r]))
   return {
@@ -651,7 +738,7 @@ export function mai2CollectibleImageUrl(
     }
     return avatarSvg(itemId + field.length * 13, label.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '') || String(itemId))
   }
-  const base = siteConfig.assets?.mai2Base
+  const base = ASSETS.mai2Base
   const pad6 = String(Math.max(0, Math.floor(itemId))).padStart(6, '0')
   switch (field) {
     case 'plateId':
@@ -889,7 +976,7 @@ const MOCK_ON9_CATALOG: On9CollectibleCatalog = (() => {
 
 export async function loadOn9CollectibleCatalog(): Promise<On9CollectibleCatalog> {
   if (IS_MOCK_DEMO) return MOCK_ON9_CATALOG
-  const base = siteConfig.assets?.on9Base
+  const base = ASSETS.on9Base
   const [card, nameplate, trophy, chara, costume, attachment, allRaw] = await Promise.all([
     fetchJsonOr<On9CardCatalogMeta[]>(assetUrl(base, 'card.json'), []),
     fetchJsonOr<On9CatalogItemMeta[]>(assetUrl(base, 'nameplate.json'), []),
@@ -954,7 +1041,7 @@ export function on9CollectibleImageUrl(
     if (field === 'nameplateId') return bannerSvg(itemId + 41, label, `#${itemId}`)
     return avatarSvg(itemId + 17, label.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '') || String(itemId))
   }
-  const base = siteConfig.assets?.on9Base
+  const base = ASSETS.on9Base
   const pad6 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(6, '0')
   if (field === 'cardId') return assetUrl(base, `card/UI_Card_${pad6(itemId)}.webp`)
   if (field === 'nameplateId') return assetUrl(base, `nameplate/UI_UserPlate_${pad6(itemId)}.webp`)

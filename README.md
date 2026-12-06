@@ -38,6 +38,9 @@ VITE_MOCK_DEMO=1 bun run dev
 | `api.dataHost` | 静态游戏数据（`/d/{game}/00/all-music.json` 等）所在的主机。SorutoDX 不提供这些文件，默认用 AquaDX 的公开数据 |
 | `api.devProxyTarget` | `bun run dev` 时 `/api` 代理到哪里 |
 | `connection.primary` / `connection.accel` | 接入配置页里给玩家看的游戏服务器地址；留空时用当前站点的域名 |
+| `api.dataHost` | 公开游戏数据：`/d/{game}/00/all-music.json`、`all-items.json` 和歌曲封面 `/d/{game}/music/*.png`，默认 `https://aquadx.net` |
+| `assets.chu3Base` / `mai2Base` / `on9Base` | 收藏品素材包（名牌、头像、角色、框、舞台……）的地址，和旧版 `VITE_*_ASSET_BASE` 同义；可以是 `/chu3-assets` 这样的同域路径，也可以是完整 URL。**不填就没有收藏品图片**（只显示名字），封面不受影响 |
+| `assets.imageHost` | 素材走单独的图片域名时填这里，相对路径会拼到它后面 |
 | `assets.imageAuth` 与 `assets.imageCookie*` | 图片服务器需要登录时，前端会把令牌写进这个 Cookie |
 | `auth.turnstileSiteKey` | Cloudflare Turnstile 站点密钥；填写后登录、注册、找回密码会显示人机验证 |
 | `community.*` | Discord / Telegram / QQ / GitHub 链接，显示在未登录首页 |
@@ -53,6 +56,8 @@ VITE_MOCK_DEMO=1 bun run dev
 | `VITE_DATA_HOST` | `api.dataHost` |
 | `VITE_DEV_PROXY_TARGET` | `api.devProxyTarget` |
 | `VITE_TURNSTILE_SITE_KEY` | `auth.turnstileSiteKey` |
+| `VITE_IMAGE_HOST` | `assets.imageHost` |
+| `VITE_CHU3_ASSET_BASE` / `VITE_MAI2_ASSET_BASE` / `VITE_ON9_ASSET_BASE` | `assets.chu3Base` / `mai2Base` / `on9Base` |
 | `VITE_MOCK_DEMO` | 设为 `1` 进入演示模式 |
 
 ## 部署

@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- shared hooks and helpers live next to the small components that use them */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Music } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { apiStatic } from '@/api/client'
 import type { MusicMeta, TrendEntry } from '@/api/types'
@@ -7,7 +8,7 @@ import { GAMES, GAME_MAP, type GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
 import { fmtNumber, fmtRating, levelLabel } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
-import { coverSvg } from '@/mock/art'
+import { musicJacketUrls } from '@/lib/collectibleAssets'
 import { Badge, type BadgeTone } from '@/components/ui'
 import { GameIcon } from '@/components/GameIcon'
 
@@ -53,10 +54,17 @@ export function MusicJacket({
   size?: 'xs' | 'sm' | 'md' | 'lg'
   className?: string
 }) {
-  const src = useMemo(() => {
-    if (meta?.cover) return meta.cover
-    return coverSvg(musicId, meta?.name ?? `#${musicId}`, GAME_MAP[game]?.shortName.toUpperCase() ?? game.toUpperCase())
-  }, [meta?.cover, meta?.name, musicId, game])
+  const cover = meta?.cover
+  const title = meta?.name
+  const urls = useMemo(
+    () => (cover ? [cover] : musicJacketUrls(game, musicId, title)),
+    [cover, title, musicId, game],
+  )
+  // Walk the candidate list on load errors; key the index by the list so it resets per song.
+  const listKey = urls.join('|')
+  const [failed, setFailed] = useState<{ key: string; n: number }>({ key: listKey, n: 0 })
+  const idx = failed.key === listKey ? failed.n : 0
+  const src = urls[idx]
 
   const dims =
     size === 'xs'
@@ -67,11 +75,28 @@ export function MusicJacket({
           ? 'h-16 w-16'
           : 'h-12 w-12'
 
+  if (!src) {
+    return (
+      <span
+        title={meta?.name ?? `#${musicId}`}
+        className={cn(
+          dims,
+          'flex items-center justify-center rounded-md border border-border bg-surface-subtle text-fg-subtle shrink-0',
+          className,
+        )}
+      >
+        <Music className="h-1/2 w-1/2" />
+      </span>
+    )
+  }
+
   return (
     <img
+      key={src}
       src={src}
       alt={meta?.name ?? `#${musicId}`}
       loading="lazy"
+      onError={() => setFailed({ key: listKey, n: idx + 1 })}
       className={cn(dims, 'rounded-md border border-border object-cover shrink-0 bg-surface-subtle', className)}
     />
   )

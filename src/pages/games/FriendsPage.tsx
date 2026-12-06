@@ -14,7 +14,8 @@ import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
-import { avatarSvg } from '@/mock/art'
+import { Avatar } from '@/components/Avatar'
+import { chu3CollectibleImageUrl, mai2CollectibleImageUrl, on9CollectibleImageUrl } from '@/lib/collectibleAssets'
 import {
   Badge,
   Button,
@@ -231,10 +232,11 @@ export function FriendsPage({
                 <TableRow key={r.rivalExtId}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={avatarSvg(r.rivalExtId, r.userName.slice(0, 2))}
-                        alt={r.userName}
-                        className="h-7 w-7 rounded-md border border-border shrink-0"
+                      <Avatar
+                        square
+                        size="sm"
+                        src={chu3CollectibleImageUrl('characterId', r.characterId, null)}
+                        name={r.userName}
                       />
                       <div>
                         <div className="text-sm font-medium text-fg">{r.userName}</div>
@@ -301,10 +303,11 @@ export function FriendsPage({
                 <TableRow key={r.rivalId}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={avatarSvg(r.rivalId, r.userName.slice(0, 2))}
-                        alt={r.userName}
-                        className="h-7 w-7 rounded-md border border-border shrink-0"
+                      <Avatar
+                        square
+                        size="sm"
+                        src={mai2CollectibleImageUrl('iconId', r.iconId, null)}
+                        name={r.userName}
                       />
                       <div>
                         <div className="text-sm font-medium text-fg">{r.userName}</div>
@@ -369,10 +372,11 @@ export function FriendsPage({
                 <TableRow key={r.rivalExtId}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={avatarSvg(r.rivalExtId, r.userName.slice(0, 2))}
-                        alt={r.userName}
-                        className="h-7 w-7 rounded-md border border-border shrink-0"
+                      <Avatar
+                        square
+                        size="sm"
+                        src={on9CollectibleImageUrl('cardId', r.cardId, null)}
+                        name={r.userName}
                       />
                       <div>
                         <div className="text-sm font-medium text-fg">{r.userName}</div>

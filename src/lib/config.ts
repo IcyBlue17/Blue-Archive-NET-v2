@@ -82,6 +82,18 @@ export const DATA_HOST: string = (
   API_HOST
 ).replace(/\/$/, '')
 
+/**
+ * Where game art lives (jackets, nameplates, icons, characters …).
+ * Same keys as the old frontend: the `VITE_*` env vars win over `site.config.json`.
+ * Empty means "same origin as the frontend" (`/chara/...`, `/d/chu3/music/...`).
+ */
+export const ASSETS = {
+  imageHost: (import.meta.env.VITE_IMAGE_HOST?.trim() || siteConfig.assets?.imageHost?.trim() || '').replace(/\/$/, ''),
+  chu3Base: import.meta.env.VITE_CHU3_ASSET_BASE?.trim() || siteConfig.assets?.chu3Base?.trim() || '',
+  mai2Base: import.meta.env.VITE_MAI2_ASSET_BASE?.trim() || siteConfig.assets?.mai2Base?.trim() || '',
+  on9Base: import.meta.env.VITE_ON9_ASSET_BASE?.trim() || siteConfig.assets?.on9Base?.trim() || '',
+}
+
 /** Cloudflare Turnstile site key from `auth.turnstileSiteKey`; empty means captcha is off. */
 export const TURNSTILE_SITE_KEY: string =
   import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || siteConfig.auth?.turnstileSiteKey?.trim() || ''
