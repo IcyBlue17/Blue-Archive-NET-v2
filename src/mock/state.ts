@@ -176,9 +176,9 @@ function hoursAgoIso(hours: number): string {
 }
 
 function buildMusicCatalog(): Record<GameId, Record<string, MusicMeta>> {
-  const make = (game: GameId, entries: Array<[number, string, string, string, number, number[]]>) =>
+  const make = (game: GameId, entries: Array<[number, string, string, string, number, number[], string]>) =>
     Object.fromEntries(
-      entries.map(([id, name, artist, genre, bpm, lvs]) => [
+      entries.map(([id, name, artist, genre, bpm, lvs, ver]) => [
         String(id),
         {
           id,
@@ -186,6 +186,7 @@ function buildMusicCatalog(): Record<GameId, Record<string, MusicMeta>> {
           artist,
           genre,
           bpm,
+          ver,
           cover: coverSvg(id, name, game.toUpperCase()),
           notes: lvs.map((lv) => ({ lv })),
         },
@@ -194,41 +195,41 @@ function buildMusicCatalog(): Record<GameId, Record<string, MusicMeta>> {
 
   return {
     mai2: make('mai2', [
-      [11521, 'Pandora Paradoxxx', '削除', 'maimai', 150, [6, 9, 13.4, 14.9, 15.0]],
-      [11432, 'Regulus', 'xi', 'maimai', 194, [6, 9, 12.8, 14.6]],
-      [11388, 'Latent Kingdom', 'laur', 'maimai', 210, [6, 9, 13.0, 14.7]],
-      [11204, 'QZKago Requiem', 't+pazolite', 'maimai', 257, [6, 9, 13.2, 14.8, 14.9]],
-      [11109, 'Oshama Scramble!', 't+pazolite', 'maimai', 190, [5, 8, 12.1, 13.8]],
-      [11044, 'Grievous Lady', 'Team Grimoire vs Laur', 'VARIETY', 210, [6, 9, 12.9, 14.4]],
-      [10912, 'Freedom Dive', 'xi', 'VARIETY', 222, [6, 9, 12.6, 14.2]],
-      [10820, 'Luminaria', 'Lime', 'maimai', 180, [5, 8, 11.8, 13.6]],
+      [11521, 'Pandora Paradoxxx', '削除', 'maimai', 150, [6, 9, 13.4, 14.9, 15.0], ''],
+      [11432, 'Regulus', 'xi', 'maimai', 194, [6, 9, 12.8, 14.6], ''],
+      [11388, 'Latent Kingdom', 'laur', 'maimai', 210, [6, 9, 13.0, 14.7], ''],
+      [11204, 'QZKago Requiem', 't+pazolite', 'maimai', 257, [6, 9, 13.2, 14.8, 14.9], ''],
+      [11109, 'Oshama Scramble!', 't+pazolite', 'maimai', 190, [5, 8, 12.1, 13.8], ''],
+      [11044, 'Grievous Lady', 'Team Grimoire vs Laur', 'VARIETY', 210, [6, 9, 12.9, 14.4], ''],
+      [10912, 'Freedom Dive', 'xi', 'VARIETY', 222, [6, 9, 12.6, 14.2], ''],
+      [10820, 'Luminaria', 'Lime', 'maimai', 180, [5, 8, 11.8, 13.6], ''],
     ]),
     chu3: make('chu3', [
-      [2041, 'Titania', 'xi', 'ORIGINAL', 218, [5, 8, 12.5, 14.8]],
-      [2088, 'BlythE', 'M2U', 'ORIGINAL', 180, [4, 7, 11.9, 14.1]],
-      [2115, 'Elemental Creation', 'dj TAKA meets DJ YOSHITAKA', 'VARIETY', 212, [5, 8, 12.8, 14.6]],
-      [2142, 'World Vanquisher', 'void (Mournfinale)', 'ORIGINAL', 170, [5, 8, 12.6, 14.7]],
-      [2190, 'TiamaT:F minor', 'Team Grimoire', 'ORIGINAL', 202, [5, 8, 13.0, 14.9]],
-      [2205, 'End Time', 'Cres', 'VARIETY', 180, [4, 7, 12.2, 14.2]],
-      [2230, 'Climax', 'USAO', 'ORIGINAL', 185, [5, 8, 12.7, 14.7]],
-      [2254, 'Giselle', 'Widowmaker', 'ORIGINAL', 198, [5, 8, 12.9, 14.9]],
+      [2041, 'Titania', 'xi', 'ORIGINAL', 218, [5, 8, 12.5, 14.8], 'v2 2.50.00'],
+      [2088, 'BlythE', 'M2U', 'ORIGINAL', 180, [4, 7, 11.9, 14.1], 'v2 2.45.00'],
+      [2115, 'Elemental Creation', 'dj TAKA meets DJ YOSHITAKA', 'VARIETY', 212, [5, 8, 12.8, 14.6], 'v2 2.30.00'],
+      [2142, 'World Vanquisher', 'void (Mournfinale)', 'ORIGINAL', 170, [5, 8, 12.6, 14.7], 'v2 2.25.00'],
+      [2190, 'TiamaT:F minor', 'Team Grimoire', 'ORIGINAL', 202, [5, 8, 13.0, 14.9], 'v1 1.55.00'],
+      [2205, 'End Time', 'Cres', 'VARIETY', 180, [4, 7, 12.2, 14.2], 'v1 1.00.00'],
+      [2230, 'Climax', 'USAO', 'ORIGINAL', 185, [5, 8, 12.7, 14.7], 'v2 2.10.00'],
+      [2254, 'Giselle', 'Widowmaker', 'ORIGINAL', 198, [5, 8, 12.9, 14.9], 'v2 2.00.00'],
     ]),
     ongeki: make('ongeki', [
-      [3011, 'STARTLINER', 'オンゲキシューターズ', 'ONGEKI', 184, [4, 7, 11.5, 13.4]],
-      [3045, 'Viyella\'s Tears', 'Laur', 'ONGEKI', 206, [5, 8, 12.8, 14.7]],
-      [3078, 'Opfer', 'かめりあ', 'ONGEKI', 204, [5, 8, 13.0, 14.8]],
-      [3102, 'Titania', 'xi', 'VARIETY', 218, [5, 8, 12.6, 14.6]],
-      [3140, 'Aiolos', '削除', 'ONGEKI', 176, [4, 7, 12.1, 14.0]],
-      [3165, 'Recollect Lines', '削除', 'ONGEKI', 190, [5, 8, 13.4, 15.0]],
-      [3190, 'Apollo', 'TJ.hangneil', 'ONGEKI', 210, [5, 8, 13.1, 14.9]],
+      [3011, 'STARTLINER', 'オンゲキシューターズ', 'ONGEKI', 184, [4, 7, 11.5, 13.4], '1000'],
+      [3045, 'Viyella\'s Tears', 'Laur', 'ONGEKI', 206, [5, 8, 12.8, 14.7], '1030'],
+      [3078, 'Opfer', 'かめりあ', 'ONGEKI', 204, [5, 8, 13.0, 14.8], '1035'],
+      [3102, 'Titania', 'xi', 'VARIETY', 218, [5, 8, 12.6, 14.6], '1045'],
+      [3140, 'Aiolos', '削除', 'ONGEKI', 176, [4, 7, 12.1, 14.0], '1050'],
+      [3165, 'Recollect Lines', '削除', 'ONGEKI', 190, [5, 8, 13.4, 15.0], '1060'],
+      [3190, 'Apollo', 'TJ.hangneil', 'ONGEKI', 210, [5, 8, 13.1, 14.9], '1020'],
     ]),
     wacca: make('wacca', [
-      [4012, 'Knight Rider', 'USAO', 'HARDCORE', 175, [4, 8, 12, 13]],
-      [4028, 'Mazy Metroplex', 'aran', 'ORIGINAL', 170, [4, 8, 12, 13]],
-      [4055, 'invisible', 't+pazolite', 'HARDCORE', 195, [5, 9, 13, 14]],
-      [4090, 'Quon', 'Feryquitous', 'ORIGINAL', 194, [4, 8, 12, 13]],
-      [4110, 'Möbius', 'USAOs & Camellia', 'HARDCORE', 200, [5, 9, 13, 14]],
-      [4135, 'OUROBOROS -twin stroke of the end-', 'Cranky vs MASAKI', 'VARIETY', 188, [5, 9, 13, 14]],
+      [4012, 'Knight Rider', 'USAO', 'HARDCORE', 175, [4, 8, 12, 13], ''],
+      [4028, 'Mazy Metroplex', 'aran', 'ORIGINAL', 170, [4, 8, 12, 13], ''],
+      [4055, 'invisible', 't+pazolite', 'HARDCORE', 195, [5, 9, 13, 14], ''],
+      [4090, 'Quon', 'Feryquitous', 'ORIGINAL', 194, [4, 8, 12, 13], ''],
+      [4110, 'Möbius', 'USAOs & Camellia', 'HARDCORE', 200, [5, 9, 13, 14], ''],
+      [4135, 'OUROBOROS -twin stroke of the end-', 'Cranky vs MASAKI', 'VARIETY', 188, [5, 9, 13, 14], ''],
     ]),
   }
 }

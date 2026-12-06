@@ -14,6 +14,7 @@ import type { GenericGamePlaylog, MusicMeta } from '@/api/types'
 import type { GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
 import { fmtAccuracy, fmtDateTime, fmtNumber, fmtRating } from '@/lib/format'
+import { gameGeneration } from '@/lib/gameVersions'
 import { useI18n } from '@/lib/i18n'
 import { Badge, Sheet } from '@/components/ui'
 import {
@@ -1070,9 +1071,9 @@ export function PlaylogDetailSheet({
               {log.romVersion ? <Cpu className="h-3 w-3" /> : <Hash className="h-3 w-3" />}
               <span>{bi('版本 / 曲目', 'VER / TRK')}</span>
             </div>
-            <div className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-fg truncate">
-              {log.romVersion ? `v${log.romVersion}` : '—'}
-              {log.track != null ? <span className="ml-2">T{log.track}</span> : null}
+            <div className="mt-0.5 truncate text-[11px] font-medium text-fg" title={log.romVersion || undefined}>
+              {log.romVersion ? (gameGeneration(game, log.romVersion) ?? `v${log.romVersion}`) : '—'}
+              {log.track != null ? <span className="ml-2 font-mono tabular-nums">T{log.track}</span> : null}
             </div>
           </div>
         </div>

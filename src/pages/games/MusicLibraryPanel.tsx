@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn'
 import { fmtAccuracy, fmtNumber, levelLabel } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useDetailUnfold, useStaggerReveal } from '@/lib/motion'
+import { gameGeneration, generationRank } from '@/lib/gameVersions'
 import { chusanRating, getMult, ongekiRating } from '@/lib/scoring'
 import { Badge, Button, Card, EmptyState, Input, Pagination, Select, Skeleton } from '@/components/ui'
 import { toast } from '@/components/ui'
@@ -70,9 +71,20 @@ function genreOf(meta: MusicMeta): string {
   return ''
 }
 
-function versionOf(meta: MusicMeta): string {
+function versionRaw(meta: MusicMeta): string {
   const extra = meta as { addVersion?: unknown; versionKey?: unknown; ver?: unknown }
-  return textOf(extra.addVersion) || textOf(extra.versionKey) || textOf(extra.ver)
+  for (const value of [extra.addVersion, extra.versionKey, extra.ver]) {
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+    const text = textOf(value)
+    if (text) return text
+  }
+  return ''
+}
+
+function versionLabel(game: GameId, meta: MusicMeta): string {
+  const raw = versionRaw(meta)
+  if (!raw) return ''
+  return gameGeneration(game, raw) ?? raw
 }
 
 function worldsEndTag(meta: MusicMeta): string {
@@ -244,7 +256,7 @@ export function MusicLibraryPanel({
       const resolved = meta ?? { id: musicId, name: `#${musicId}` }
       const best = bestBySong.get(musicId) ?? new Map<number, ChartBest>()
       const genreName = genreOf(resolved)
-      const versionName = versionOf(resolved)
+      const versionName = versionLabel(game, resolved)
       const playCount = [...best.values()].reduce((sum, chart) => sum + chart.playCount, 0)
       out.push({
         musicId,
@@ -254,7 +266,7 @@ export function MusicLibraryPanel({
         playCount,
         genre: genreName,
         version: versionName,
-        search: `${musicId} ${resolved.name} ${resolved.artist ?? ''} ${genreName} ${versionName}`.toLowerCase(),
+        search: `${musicId} ${resolved.name} ${resolved.artist ?? ''} ${genreName} ${versionName} ${versionRaw(resolved)}`.toLowerCase(),
       })
     }
 
@@ -276,8 +288,8 @@ export function MusicLibraryPanel({
   const versions = useMemo(() => {
     const set = new Set<string>()
     for (const song of songs) if (song.version) set.add(song.version)
-    return [...set].sort((a, b) => a.localeCompare(b))
-  }, [songs])
+    return [...set].sort((a, b) => generationRank(game, a) - generationRank(game, b) || a.localeCompare(b))
+  }, [game, songs])
 
   const diffOptions = useMemo(() => {
     const set = new Set<number>([0, 1, 2, 3, 4])
