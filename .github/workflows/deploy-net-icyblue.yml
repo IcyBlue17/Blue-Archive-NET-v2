@@ -52,6 +52,21 @@ jobs:
           bun install --frozen-lockfile
           bun run build
           test -f dist/index.html
+          python3 - <<'PY2'
+          import json
+          from pathlib import Path
+          cfg = {
+            "$schema": "https://openapi.vercel.sh/vercel.json",
+            "rewrites": [
+              {
+                "source": "/((?!api/|uploads/|d/|.*\\..*).*)",
+                "destination": "/",
+              }
+            ],
+          }
+          Path("dist/vercel.json").write_text(json.dumps(cfg, indent=2) + "\n")
+          print("wrote dist/vercel.json", Path("dist/vercel.json").stat().st_size)
+          PY2
           test -f dist/vercel.json
 
       - name: Publish dist to IcyBlue17/banet-net-dist
