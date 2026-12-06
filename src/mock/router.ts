@@ -315,6 +315,45 @@ export async function mockDispatch(
       return { ok: true, field, value: rawValue }
     }
     if (action === 'user-option') return state.gameOptions[game]
+    if (game === 'chu3' && action === 'claim/overview') {
+      return {
+        userName: state.gameSummary.chu3.name,
+        playerRating: state.gameSummary.chu3.rating,
+        highestRating: state.gameSummary.chu3.ratingHighest,
+        level: 0,
+        lastVersion: '2.30.00',
+        music: state.chu3Music.map((m) => ({
+          musicId: m.musicId,
+          level: m.level,
+          score: m.scoreMax,
+          rank: m.scoreRank,
+          isFullCombo: m.isFullCombo,
+          isAllJustice: m.isAllJustice,
+          chartRating: null,
+        })),
+        rating: { playerRating: state.gameSummary.chu3.rating, best30Average: 16.82, new20Average: 16.41, recomputed: true },
+        maxScore: 1010000,
+        levels: [0, 1, 2, 3, 4, 10],
+      }
+    }
+    if (game === 'chu3' && (action === 'claim/preview' || action === 'claim/save')) {
+      const req = (body ?? {}) as { musicId?: number; level?: number; score?: number; isFullCombo?: boolean; isAllJustice?: boolean }
+      const cur = state.chu3Music.find((m) => m.musicId === req.musicId && m.level === req.level)
+      const after = { musicId: req.musicId ?? 0, level: req.level ?? 3, score: req.score ?? 0, rank: 13, isFullCombo: Boolean(req.isFullCombo), isAllJustice: Boolean(req.isAllJustice), chartRating: null }
+      return {
+        created: !cur,
+        dryRun: action === 'claim/preview',
+        musicId: after.musicId,
+        level: after.level,
+        before: cur ? { musicId: cur.musicId, level: cur.level, score: cur.scoreMax, rank: cur.scoreRank, isFullCombo: cur.isFullCombo, isAllJustice: cur.isAllJustice, chartRating: null } : null,
+        after,
+        ratingBefore: state.gameSummary.chu3.rating,
+        ratingAfter: state.gameSummary.chu3.rating,
+        ratingRecomputed: true,
+        playlogId: null,
+      }
+    }
+    if (game === 'chu3' && action === 'claim/log') return []
     if (action === 'user-option-set') {
       const field = params.get('field') || ''
       const value = Number(params.get('value') ?? 0)

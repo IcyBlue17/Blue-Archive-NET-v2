@@ -17,6 +17,7 @@ import {
   ListMusic,
   MapPin,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Swords,
   Trophy,
@@ -107,6 +108,7 @@ const Chu3FavoritesPage = lazyNamed(() => import('./Chu3FavoritesPage'), 'Chu3Fa
 const Mai2RankPage = lazyNamed(() => import('./Mai2RankPage'), 'Mai2RankPage')
 const MaiPhotoPage = lazyNamed(() => import('./MaiPhotoPage'), 'MaiPhotoPage')
 const On9StoryPage = lazyNamed(() => import('./On9StoryPage'), 'On9StoryPage')
+const Chu3ClaimPage = lazyNamed(() => import('./Chu3ClaimPage'), 'Chu3ClaimPage')
 const UserOptionsPage = lazyNamed(() => import('./UserOptionsPage'), 'UserOptionsPage')
 
 type SectionTab =
@@ -121,13 +123,14 @@ type SectionTab =
   | 'photos'
   | 'story'
   | 'ingame'
+  | 'claim'
   | 'ranking'
 
 function getAllowedSections(game: GameId): SectionTab[] {
   const tabs: SectionTab[] = ['overview', 'songs', 'playlogs']
   if (game === 'chu3' || game === 'mai2' || game === 'ongeki') tabs.push('collection', 'rivals')
   if (game === 'chu3' || game === 'mai2') tabs.push('social')
-  if (game === 'chu3') tabs.push('favorites')
+  if (game === 'chu3') tabs.push('favorites', 'claim')
   if (game === 'mai2') tabs.push('rank', 'photos')
   if (game === 'ongeki') tabs.push('story')
   if (game === 'chu3' || game === 'mai2' || game === 'ongeki') tabs.push('ingame')
@@ -227,6 +230,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       if (v === 'photos' || v === 'pictures') return 'photos'
       if (v === 'story') return 'story'
       if (v === 'ingame' || v === 'user-option') return 'ingame'
+      if (v === 'claim') return 'claim'
       if (v === 'ranking') return 'ranking'
       return null
     }
@@ -486,6 +490,12 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <Tab value="favorites">
               <Heart className="h-3.5 w-3.5" />
               {bi('收藏夹', 'Favorites')}
+            </Tab>
+          ) : null}
+          {game === 'chu3' ? (
+            <Tab value="claim">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {bi('理赔', 'Claim')}
             </Tab>
           ) : null}
           {game === 'mai2' ? (
@@ -1040,6 +1050,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
 
         <TabPanel value="story">
           {game === 'ongeki' ? <On9StoryPage embedded /> : null}
+        </TabPanel>
+
+        <TabPanel value="claim">
+          {game === 'chu3' ? <Chu3ClaimPage /> : null}
         </TabPanel>
 
         <TabPanel value="ingame">
