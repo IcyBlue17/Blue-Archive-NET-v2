@@ -739,3 +739,11 @@ type SdxAppeal = {
 | `DELETE` | `/api/sdx/admin/moderation/sanctions/{id}` | JSON: `{ reason }` (+ `X-SDX-Reason`) | `unknown` |
 | `GET` | `/api/sdx/admin/moderation/appeals` | Query: `status?`, `auId?`, `page?`, `size?` | `PaginatedResp<SdxAppeal>` |
 | `POST` | `/api/sdx/admin/moderation/appeals/{id}/decide` | JSON: `{ action: 'approve' \| 'reject', reason?: string }` (+ `X-SDX-Reason`) | `unknown` |
+
+## 7. Player profile page: data still missing on the backend
+
+The profile (`/u/:username`) builds the rating trend, heatmap, streaks, timeline, most played songs / arcades, best-score wall and per-level completion from existing AquaDX endpoints (`trend`, `recent`, `user-summary`, `user-detail`, `user-music-from-list`). What has nowhere to live yet is marked `BACKEND-TODO(profile)` in `src/pages/profile/customization.ts` and is kept in the browser's localStorage for now:
+
+- `GET /api/sdx/profile/customization?username=` / `POST /api/sdx/profile/customization`: banner, theme colour, intro, favourite songs and character, pinned scores, per-section visibility (`public` / `self` / `hidden`).
+- `POST /api/sdx/profile/banner`: banner image upload (today inlined as a data URL, max 1.5 MB).
+- Server-side enforcement of section visibility on `user-summary`, `trend`, `recent` and `user-music-from-list`; hiding a section in the UI is cosmetic until then.
