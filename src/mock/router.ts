@@ -278,6 +278,119 @@ export async function mockDispatch(
   if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
   if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
 
+  // ── delete a claimed chart (/api/sdx/game/{mai2|chu3}/claim/delete) ────────
+  const claimDelete = pathname.match(/^\/api\/sdx\/game\/(mai2|chu3)\/claim\/delete$/)
+  if (claimDelete && m === 'POST') {
+    const game = claimDelete[1] as 'mai2' | 'chu3'
+    const req = (body ?? {}) as { musicId?: number; level?: number; deletePlaylogs?: boolean }
+    const musicId = Number(req.musicId ?? 0)
+    const level = Number(req.level ?? 0)
+    const drop = game === 'chu3' ? 20 : 35
+    const ratingBefore = state.gameSummary[game].rating
+    const ratingAfter = Math.max(0, ratingBefore - drop)
+    if (game === 'mai2') {
+      if (!state.mai2ClaimLog) state.mai2ClaimLog = []
+      const idx = state.mai2Music.findIndex((row) => row.musicId === musicId && row.level === level)
+      if (idx < 0) throw new Error('No score on this chart')
+      const cur = state.mai2Music[idx]
+      state.mai2Music.splice(idx, 1)
+      let deletedPlaylogs = 0
+      if (req.deletePlaylogs) {
+        const beforeLen = state.gameRecents.mai2.length
+        state.gameRecents.mai2 = state.gameRecents.mai2.filter((row) => !(row.musicId === musicId && row.level === level))
+        deletedPlaylogs = beforeLen - state.gameRecents.mai2.length
+      }
+      state.gameSummary.mai2.rating = ratingAfter
+      state.mai2ClaimLog.unshift({
+        id: ++state.nextId,
+        createdAt: new Date().toISOString(),
+        musicId,
+        level,
+        beforeAchievement: cur.achievement,
+        afterAchievement: 0,
+        beforeScoreRank: cur.scoreRank,
+        afterScoreRank: 0,
+        beforeComboStatus: cur.comboStatus,
+        afterComboStatus: 0,
+        beforeSyncStatus: cur.syncStatus,
+        afterSyncStatus: 0,
+        beforeDeluxscore: cur.deluxscoreMax,
+        afterDeluxscore: 0,
+        ratingBefore,
+        ratingAfter,
+        wasNew: false,
+        playlogId: 0,
+      })
+      saveMockState()
+      return {
+        deleted: true,
+        musicId,
+        level,
+        before: {
+          musicId,
+          level,
+          achievement: cur.achievement,
+          scoreRank: cur.scoreRank,
+          comboStatus: cur.comboStatus,
+          syncStatus: cur.syncStatus,
+          deluxscoreMax: cur.deluxscoreMax,
+          playCount: cur.playCount,
+          chartRating: null,
+        },
+        deletedPlaylogs,
+        ratingBefore,
+        ratingAfter,
+        ratingRecomputed: true,
+      }
+    }
+    if (!state.chu3ClaimLog) state.chu3ClaimLog = []
+    const idx = state.chu3Music.findIndex((row) => row.musicId === musicId && row.level === level)
+    if (idx < 0) throw new Error('No score on this chart')
+    const cur = state.chu3Music[idx]
+    state.chu3Music.splice(idx, 1)
+    let deletedPlaylogs = 0
+    if (req.deletePlaylogs) {
+      const beforeLen = state.gameRecents.chu3.length
+      state.gameRecents.chu3 = state.gameRecents.chu3.filter((row) => !(row.musicId === musicId && row.level === level))
+      deletedPlaylogs = beforeLen - state.gameRecents.chu3.length
+    }
+    state.gameSummary.chu3.rating = ratingAfter
+    state.chu3ClaimLog.unshift({
+      id: ++state.nextId,
+      createdAt: new Date().toISOString(),
+      musicId,
+      level,
+      beforeScore: cur.scoreMax,
+      afterScore: 0,
+      beforeFullCombo: Boolean(cur.isFullCombo),
+      afterFullCombo: false,
+      beforeAllJustice: Boolean(cur.isAllJustice),
+      afterAllJustice: false,
+      ratingBefore,
+      ratingAfter,
+      wasNew: false,
+    })
+    saveMockState()
+    return {
+      deleted: true,
+      musicId,
+      level,
+      before: {
+        musicId,
+        level,
+        score: cur.scoreMax,
+        rank: cur.scoreRank,
+        isFullCombo: Boolean(cur.isFullCombo),
+        isAllJustice: Boolean(cur.isAllJustice),
+        chartRating: null,
+      },
+      deletedPlaylogs,
+      ratingBefore,
+      ratingAfter,
+      ratingRecomputed: true,
+    }
+  }
+
   // ── maimai DX score claim (/api/sdx/game/mai2/claim/*) ─────────────────────
   const mai2Claim = pathname.match(/^\/api\/sdx\/game\/mai2\/claim\/(overview|preview|save|log)$/)
   if (mai2Claim) {
@@ -519,7 +632,11 @@ export async function mockDispatch(
         playlogId: null,
       }
     }
-    if (game === 'chu3' && action === 'claim/log') return []
+    if (game === 'chu3' && action === 'claim/log') {
+      if (!state.chu3ClaimLog) state.chu3ClaimLog = []
+      const limit = Number(params.get('limit') ?? 50) || 50
+      return state.chu3ClaimLog.slice(0, limit)
+    }
     if (action === 'user-option-set') {
       const field = params.get('field') || ''
       const value = Number(params.get('value') ?? 0)
