@@ -818,12 +818,13 @@ export function CollectiblesPage({
     if (!embedded) navigate(`/games/${next}/collection`)
   }
 
-  const fieldOrder: readonly string[] =
+  const fieldOrder: readonly string[] = (
     game === 'chu3'
       ? CHU3_APPEARANCE_FIELD_ORDER
       : game === 'mai2'
         ? MAI2_MODAL_FIELDS
         : ON9_APPEARANCE_FIELD_ORDER
+  ).filter((field) => !(game === 'chu3' && field === 'frameId'))
 
   const chu3FavCharSet = useMemo(() => new Set(chu3FavQuery.data?.character ?? []), [chu3FavQuery.data?.character])
 
@@ -1971,18 +1972,19 @@ function LoadoutGrid({
             data-area={tileArea(game, field)}
             style={{ ['--loadout-area' as string]: tileArea(game, field) }}
             className={cn(
-              'relative flex min-w-0 flex-col gap-2',
+              'relative flex min-w-0 flex-col gap-2 overflow-hidden',
               kind === 'bar' && 'gap-1.5 py-2',
+              kind === 'square' && 'gap-1.5',
               kind === 'hero' && game === 'chu3' && 'lg:h-full',
               isEdited && 'border-accent bg-accent/5',
             )}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="shrink-0 text-[11px] font-medium text-fg-muted">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-fg-muted">
                 {getCollectibleFieldLabel(field, locale)}
               </span>
               {kind === 'hero' || kind === 'wide' ? (
-                <span className="min-w-0 flex-1 truncate text-[11px] text-fg">{name}</span>
+                <span className="min-w-0 max-w-[40%] truncate text-[11px] text-fg">{name}</span>
               ) : null}
               <div className="flex shrink-0 items-center gap-1">
                 {charLv != null ? (
@@ -1991,12 +1993,17 @@ function LoadoutGrid({
                   </Badge>
                 ) : null}
                 {isEdited ? <Badge tone="accent">{bi('已修改', 'Modified')}</Badge> : null}
-                <span className="font-mono text-[10px] text-fg-subtle">#{currentId}</span>
-                <Button size="xs" variant="outline" onClick={() => onPick(field)}>
+                {kind !== 'square' ? (
+                  <span className="font-mono text-[10px] text-fg-subtle">#{currentId}</span>
+                ) : null}
+                <Button size="xs" variant="outline" className="h-6 px-1.5" onClick={() => onPick(field)}>
                   {bi('更改', 'Change')}
                 </Button>
               </div>
             </div>
+            {kind === 'square' ? (
+              <span className="truncate font-mono text-[10px] leading-none text-fg-subtle">#{currentId}</span>
+            ) : null}
 
             {isTrophy ? (
               <button
