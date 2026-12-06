@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiV2, resolvePortraitUrl } from '@/api/client'
 import type { AquaNetUser } from '@/api/types'
@@ -124,9 +124,29 @@ export interface PlayerAvatarProps {
   className?: string
 }
 
+type DetailAvatarGame = 'chu3' | 'mai2' | 'ongeki'
+
+function toDetailAvatarGame(game?: GameId | string | null): DetailAvatarGame | null {
+  const g = (game ?? '').toLowerCase()
+  if (g === 'chu3' || g === 'chusan' || g === 'chunithm') return 'chu3'
+  if (g === 'mai2' || g === 'maimai2' || g === 'maimai') return 'mai2'
+  if (g === 'ongeki' || g === 'on9') return 'ongeki'
+  return null
+}
+
+function isUnboundCardUsername(username: string): boolean {
+  return /^user\d+$/i.test(username)
+}
+
+interface GameDetailAvatarFields {
+  iconId?: number | null
+  characterId?: number | null
+  cardId?: number | null
+}
+
 /**
  * Resolves a player's avatar from their uploaded AquaNet portrait (`profile_picture`),
- * game collectible icon/character/card, lazy `/api/v2/user/user-info` lookup, or monogram.
+ * game collectible icon/character/card, lazy `/api/v2/user/user-info` + `/api/v2/game/{game}/user-detail` lookup, or monogram.
  */
 export function PlayerAvatar({
   name,
@@ -143,16 +163,42 @@ export function PlayerAvatar({
   className,
 }: PlayerAvatarProps) {
   const cleanUsername = username?.trim() || ''
+  const detailGame = toDetailAvatarGame(game)
   const hasDirectPortrait = Boolean(profilePicture?.trim())
-  const gameUrls = useMemo(
+  const directGameUrls = useMemo(
     () => gameAvatarUrls(game, { iconId, characterId, cardId }),
     [game, iconId, characterId, cardId],
   )
-  const shouldLookup =
+  const needsLookup =
     enableLookup &&
     Boolean(cleanUsername) &&
     !hasDirectPortrait &&
-    gameUrls.length === 0
+    directGameUrls.length === 0
+
+  const hostRef = useRef<HTMLSpanElement>(null)
+  const [inView, setInView] = useState(
+    () => typeof window === 'undefined' || typeof IntersectionObserver === 'undefined',
+  )
+
+  useEffect(() => {
+    if (!needsLookup || inView) return
+    const el = hostRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '200px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [needsLookup, inView])
+
+  const canQuery = needsLookup && inView
+  const unboundCard = isUnboundCardUsername(cleanUsername)
 
   const infoQuery = useQuery({
     queryKey: ['profile', 'info', cleanUsername],
@@ -160,10 +206,37 @@ export function PlayerAvatar({
       apiV2<AquaNetUser>('/api/v2/user/user-info', {
         query: { username: cleanUsername },
       }),
-    enabled: shouldLookup,
+    enabled: canQuery && !unboundCard,
     staleTime: 10 * 60_000,
     retry: false,
   })
+
+  const lookedUpPortrait = infoQuery.data?.profilePicture?.trim() || ''
+  const shouldLookupDetail =
+    canQuery &&
+    detailGame != null &&
+    (unboundCard || (!infoQuery.isPending && !lookedUpPortrait))
+
+  const detailQuery = useQuery({
+    queryKey: ['game', detailGame, 'detail', cleanUsername],
+    queryFn: () =>
+      apiV2<GameDetailAvatarFields>(`/api/v2/game/${detailGame}/user-detail`, {
+        query: { username: cleanUsername },
+      }),
+    enabled: shouldLookupDetail,
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+
+  const resolvedGameUrls = useMemo(() => {
+    if (directGameUrls.length > 0) return directGameUrls
+    if (!detailQuery.data) return []
+    return gameAvatarUrls(game, {
+      iconId: detailQuery.data.iconId,
+      characterId: detailQuery.data.characterId,
+      cardId: detailQuery.data.cardId,
+    })
+  }, [directGameUrls, detailQuery.data, game])
 
   const portraitUrl = useMemo(
     () => resolvePortraitUrl(profilePicture ?? infoQuery.data?.profilePicture),
@@ -173,20 +246,22 @@ export function PlayerAvatar({
   const srcs = useMemo(() => {
     const out: string[] = []
     if (preferPortrait && portraitUrl) out.push(portraitUrl)
-    for (const u of gameUrls) {
+    for (const u of resolvedGameUrls) {
       if (!out.includes(u)) out.push(u)
     }
     if (!preferPortrait && portraitUrl && !out.includes(portraitUrl)) out.push(portraitUrl)
     return out
-  }, [preferPortrait, portraitUrl, gameUrls])
+  }, [preferPortrait, portraitUrl, resolvedGameUrls])
 
   return (
-    <Avatar
-      srcs={srcs}
-      name={name || cleanUsername}
-      size={size}
-      rounded={rounded}
-      className={className}
-    />
+    <span ref={hostRef} className="inline-flex shrink-0">
+      <Avatar
+        srcs={srcs}
+        name={name || cleanUsername}
+        size={size}
+        rounded={rounded}
+        className={className}
+      />
+    </span>
   )
 }

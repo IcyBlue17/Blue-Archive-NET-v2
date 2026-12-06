@@ -105,17 +105,6 @@ export function RankingPage({
   const meta = GAME_MAP[game]
   // SorutoDX / AquaDX return 100 players per page.
   const hasMore = (rankingQuery.data?.length ?? 0) >= RANKING_PAGE_SIZE
-  const hasServerAvatars = useMemo(
-    () =>
-      (rankingQuery.data ?? []).some(
-        (p) =>
-          Boolean(p.profilePicture) ||
-          (p.iconId ?? 0) > 0 ||
-          (p.characterId ?? 0) > 0 ||
-          (p.cardId ?? 0) > 0,
-      ),
-    [rankingQuery.data],
-  )
 
   const jumpToMe = () => {
     if (!myRank) return
@@ -230,7 +219,6 @@ export function RankingPage({
                           iconId={p.iconId}
                           characterId={p.characterId}
                           cardId={p.cardId}
-                          enableLookup={!hasServerAvatars}
                           size="sm"
                         />
                         <span className="flex flex-col min-w-0">
