@@ -163,6 +163,17 @@ function fmtSingleRating(game: GameId, v: number | undefined): string {
   return game === 'mai2' ? String(v) : v.toFixed(2)
 }
 
+/** Average of the per-chart ratings in one composition block. mai2 charts are integers, so the mean keeps one decimal; chu3 / ongeki match the 2-decimal chart rating. */
+function fmtCompositionAverage(game: GameId, items: CompositionEntry[]): string {
+  const ratings = items.flatMap((item) =>
+    item.rating != null && Number.isFinite(item.rating) ? [item.rating] : [],
+  )
+  if (ratings.length === 0) return 'Avg. —'
+  const avg = ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length
+  const value = game === 'mai2' ? avg.toFixed(1) : avg.toFixed(2)
+  return `Avg. ${value}`
+}
+
 export function GameDashboardPage({ defaultSection }: { defaultSection?: SectionTab }) {
   const params = useParams<{ game?: string; section?: string }>()
   const location = useLocation()
@@ -658,7 +669,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                   <Card key={group.key} className="space-y-3">
                     <SectionHeader
                       title={`${bi('Rating 构成', 'Rating Composition')} · ${group.label}`}
-                      meta={`${group.items.length}`}
+                      meta={fmtCompositionAverage(game, group.items)}
                     />
                     {group.items.length === 0 ? (
                       <div className="text-xs text-fg-subtle">{t('common.empty')}</div>
