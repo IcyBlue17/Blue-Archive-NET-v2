@@ -82,6 +82,15 @@
         "umamiWebsiteId": { "type": "string", "default": "" }
       }
     },
+    "sentry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Browser error reporting. The DSN is a public client id and is safe to commit. Leave dsn empty to disable.",
+      "properties": {
+        "dsn": { "type": "string", "default": "" },
+        "tracesSampleRate": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 }
+      }
+    },
     "matching": {
       "type": "object",
       "additionalProperties": false,

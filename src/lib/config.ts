@@ -51,6 +51,10 @@ export interface SiteConfig {
     umamiScriptUrl?: string
     umamiWebsiteId?: string
   }
+  sentry?: {
+    dsn?: string
+    tracesSampleRate?: number
+  }
   matching?: {
     chu3?: Array<{ id: string; ui: string; guide: string; matching: string; reflector: string }>
   }

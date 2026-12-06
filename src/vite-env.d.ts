@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   readonly VITE_CHU3_ASSET_BASE?: string
   readonly VITE_MAI2_ASSET_BASE?: string
   readonly VITE_ON9_ASSET_BASE?: string
+  readonly VITE_SENTRY_DSN?: string
+  readonly VITE_SENTRY_TRACES_SAMPLE_RATE?: string
 }
 
 interface ImportMeta {

@@ -45,6 +45,8 @@ VITE_MOCK_DEMO=1 bun run dev
 | `auth.turnstileSiteKey` | Cloudflare Turnstile 站点密钥；填写后登录、注册、找回密码会显示人机验证 |
 | `community.*` | Discord / Telegram / QQ / GitHub 链接，显示在未登录首页 |
 | `analytics.umamiScriptUrl` / `umamiWebsiteId` | 可选的 Umami 统计 |
+| `sentry.dsn` | Sentry 项目的 DSN。这是打进前端的公开标识，不是密钥。留空则不上报 |
+| `sentry.tracesSampleRate` | 性能追踪采样，`0` 到 `1`。默认 `1`（全部记录） |
 | `matching.chu3` | CHUNITHM 全国对战匹配服务器预设，在「设置 → 游戏设置」里可一键选择 |
 | `features.sorutoSdx` | 后端是 SorutoDX 时为 `true`，启用 `/api/sdx` 的管理与审核功能 |
 
@@ -65,9 +67,13 @@ VITE_MOCK_DEMO=1 bun run dev
 | `VITE_TURNSTILE_SITE_KEY` | `auth.turnstileSiteKey` |
 | `VITE_DISCORD_INVITE` / `VITE_TELEGRAM_INVITE` / `VITE_QQ_INVITE` / `VITE_GITHUB_REPOSITORY` | `community.*` |
 | `VITE_UMAMI_SCRIPT_URL` / `VITE_UMAMI_WEBSITE_ID` | `analytics.*` |
+| `VITE_SENTRY_DSN` | `sentry.dsn`。设成空字符串可以关掉上报 |
+| `VITE_SENTRY_TRACES_SAMPLE_RATE` | `sentry.tracesSampleRate`，`0` 到 `1` |
 | `VITE_MOCK_DEMO` | 设为 `1` 进入演示模式 |
 
-`/d/{game}/...` 静态数据（all-music.json、all-items.json、歌曲封面）按旧版前端的顺序找：CHUNITHM / maimai 先找各自的 `*_ASSET_BASE`（相对路径时拼在 `VITE_IMAGE_HOST` 后面），再找 `VITE_DATA_HOST`，最后找 `https://aquadx.net`。旧版的 `VITE_SENTRY_*` 不再支持。
+构建时如果同时设置了 `SENTRY_AUTH_TOKEN`、`SENTRY_ORG`、`SENTRY_PROJECT`，Vite 会把 source map 上传到 Sentry，然后从产物里删掉。这三个只在构建机上用，不要写进前端。`SENTRY_ORG` 和 `SENTRY_PROJECT` 是 Sentry 后台的组织 slug 和项目 slug。Auth Token 在 Sentry 的 Settings → Auth Tokens 里创建，需要 project 和 release 的写权限。
+
+`/d/{game}/...` 静态数据（all-music.json、all-items.json、歌曲封面）按旧版前端的顺序找：CHUNITHM / maimai 先找各自的 `*_ASSET_BASE`（相对路径时拼在 `VITE_IMAGE_HOST` 后面），再找 `VITE_DATA_HOST`，最后找 `https://aquadx.net`。
 
 ## 部署
 

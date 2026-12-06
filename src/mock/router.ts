@@ -278,6 +278,242 @@ export async function mockDispatch(
   if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
   if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
 
+  // ── delete a claimed chart (/api/sdx/game/{mai2|chu3}/claim/delete) ────────
+  const claimDelete = pathname.match(/^\/api\/sdx\/game\/(mai2|chu3)\/claim\/delete$/)
+  if (claimDelete && m === 'POST') {
+    const game = claimDelete[1] as 'mai2' | 'chu3'
+    const req = (body ?? {}) as { musicId?: number; level?: number; deletePlaylogs?: boolean }
+    const musicId = Number(req.musicId ?? 0)
+    const level = Number(req.level ?? 0)
+    const drop = game === 'chu3' ? 20 : 35
+    const ratingBefore = state.gameSummary[game].rating
+    const ratingAfter = Math.max(0, ratingBefore - drop)
+    if (game === 'mai2') {
+      if (!state.mai2ClaimLog) state.mai2ClaimLog = []
+      const idx = state.mai2Music.findIndex((row) => row.musicId === musicId && row.level === level)
+      if (idx < 0) throw new Error('No score on this chart')
+      const cur = state.mai2Music[idx]
+      state.mai2Music.splice(idx, 1)
+      let deletedPlaylogs = 0
+      if (req.deletePlaylogs) {
+        const beforeLen = state.gameRecents.mai2.length
+        state.gameRecents.mai2 = state.gameRecents.mai2.filter((row) => !(row.musicId === musicId && row.level === level))
+        deletedPlaylogs = beforeLen - state.gameRecents.mai2.length
+      }
+      state.gameSummary.mai2.rating = ratingAfter
+      state.mai2ClaimLog.unshift({
+        id: ++state.nextId,
+        createdAt: new Date().toISOString(),
+        musicId,
+        level,
+        beforeAchievement: cur.achievement,
+        afterAchievement: 0,
+        beforeScoreRank: cur.scoreRank,
+        afterScoreRank: 0,
+        beforeComboStatus: cur.comboStatus,
+        afterComboStatus: 0,
+        beforeSyncStatus: cur.syncStatus,
+        afterSyncStatus: 0,
+        beforeDeluxscore: cur.deluxscoreMax,
+        afterDeluxscore: 0,
+        ratingBefore,
+        ratingAfter,
+        wasNew: false,
+        playlogId: 0,
+      })
+      saveMockState()
+      return {
+        deleted: true,
+        musicId,
+        level,
+        before: {
+          musicId,
+          level,
+          achievement: cur.achievement,
+          scoreRank: cur.scoreRank,
+          comboStatus: cur.comboStatus,
+          syncStatus: cur.syncStatus,
+          deluxscoreMax: cur.deluxscoreMax,
+          playCount: cur.playCount,
+          chartRating: null,
+        },
+        deletedPlaylogs,
+        ratingBefore,
+        ratingAfter,
+        ratingRecomputed: true,
+      }
+    }
+    if (!state.chu3ClaimLog) state.chu3ClaimLog = []
+    const idx = state.chu3Music.findIndex((row) => row.musicId === musicId && row.level === level)
+    if (idx < 0) throw new Error('No score on this chart')
+    const cur = state.chu3Music[idx]
+    state.chu3Music.splice(idx, 1)
+    let deletedPlaylogs = 0
+    if (req.deletePlaylogs) {
+      const beforeLen = state.gameRecents.chu3.length
+      state.gameRecents.chu3 = state.gameRecents.chu3.filter((row) => !(row.musicId === musicId && row.level === level))
+      deletedPlaylogs = beforeLen - state.gameRecents.chu3.length
+    }
+    state.gameSummary.chu3.rating = ratingAfter
+    state.chu3ClaimLog.unshift({
+      id: ++state.nextId,
+      createdAt: new Date().toISOString(),
+      musicId,
+      level,
+      beforeScore: cur.scoreMax,
+      afterScore: 0,
+      beforeFullCombo: Boolean(cur.isFullCombo),
+      afterFullCombo: false,
+      beforeAllJustice: Boolean(cur.isAllJustice),
+      afterAllJustice: false,
+      ratingBefore,
+      ratingAfter,
+      wasNew: false,
+    })
+    saveMockState()
+    return {
+      deleted: true,
+      musicId,
+      level,
+      before: {
+        musicId,
+        level,
+        score: cur.scoreMax,
+        rank: cur.scoreRank,
+        isFullCombo: Boolean(cur.isFullCombo),
+        isAllJustice: Boolean(cur.isAllJustice),
+        chartRating: null,
+      },
+      deletedPlaylogs,
+      ratingBefore,
+      ratingAfter,
+      ratingRecomputed: true,
+    }
+  }
+
+  // ── maimai DX score claim (/api/sdx/game/mai2/claim/*) ─────────────────────
+  const mai2Claim = pathname.match(/^\/api\/sdx\/game\/mai2\/claim\/(overview|preview|save|log)$/)
+  if (mai2Claim) {
+    const action = mai2Claim[1]
+    const state = getMockState()
+    if (!state.mai2ClaimLog) state.mai2ClaimLog = []
+    const rankOf = (achievement: number) => {
+      const pct = achievement / 10000
+      const cuts = [50, 60, 70, 75, 80, 90, 94, 97, 98, 99, 99.5, 100, 100.5]
+      let rank = 0
+      for (const cut of cuts) {
+        if (pct + 1e-9 >= cut) rank += 1
+        else break
+      }
+      return Math.min(rank, 13)
+    }
+    const scoreOut = (musicId: number, level: number, achievement: number, comboStatus: number, syncStatus: number, deluxscoreMax: number, playCount: number) => ({
+      musicId,
+      level,
+      achievement,
+      scoreRank: rankOf(achievement),
+      comboStatus,
+      syncStatus,
+      deluxscoreMax,
+      playCount,
+      chartRating: null as number | null,
+    })
+    if (action === 'overview') {
+      const rating = state.gameSummary.mai2.rating
+      const best35Total = Math.round(rating * 0.71)
+      return {
+        userName: state.gameSummary.mai2.name,
+        playerRating: rating,
+        highestRating: state.gameSummary.mai2.ratingHighest,
+        lastVersion: state.gameSummary.mai2.lastVersion || '1.45.00',
+        music: state.mai2Music.map((m) => scoreOut(m.musicId, m.level, m.achievement, m.comboStatus, m.syncStatus, m.deluxscoreMax, m.playCount)),
+        rating: {
+          playerRating: rating,
+          best35Total,
+          best15Total: rating - best35Total,
+          recomputed: true,
+        },
+        maxAchievement: 1010000,
+        levels: [0, 1, 2, 3, 4],
+      }
+    }
+    if (action === 'log') {
+      const limit = Number(params.get('limit') ?? 50) || 50
+      return state.mai2ClaimLog.slice(0, limit)
+    }
+    const req = (body ?? {}) as {
+      musicId?: number
+      level?: number
+      achievement?: number
+      comboStatus?: number
+      syncStatus?: number
+      deluxscoreMax?: number
+      playCount?: number
+    }
+    const musicId = Number(req.musicId ?? 0)
+    const level = Number(req.level ?? 3)
+    const achievement = Number(req.achievement ?? 0)
+    const comboStatus = Number(req.comboStatus ?? 0)
+    const syncStatus = Number(req.syncStatus ?? 0)
+    const cur = state.mai2Music.find((m) => m.musicId === musicId && m.level === level) ?? null
+    const deluxscoreMax = req.deluxscoreMax != null ? Number(req.deluxscoreMax) : (cur?.deluxscoreMax ?? 0)
+    const playCount = cur ? cur.playCount + Math.max(1, Number(req.playCount ?? 1)) : Math.max(1, Number(req.playCount ?? 1))
+    const before = cur ? scoreOut(cur.musicId, cur.level, cur.achievement, cur.comboStatus, cur.syncStatus, cur.deluxscoreMax, cur.playCount) : null
+    const after = scoreOut(musicId, level, achievement, comboStatus, syncStatus, deluxscoreMax, playCount)
+    const ratingBefore = state.gameSummary.mai2.rating
+    const ratingAfter = ratingBefore + Math.max(0, Math.round((achievement - (cur?.achievement ?? 0)) / 50000))
+    const dryRun = action === 'preview'
+    let playlogId = 0
+    if (!dryRun) {
+      if (cur) {
+        cur.achievement = achievement
+        cur.scoreRank = after.scoreRank
+        cur.comboStatus = comboStatus
+        cur.syncStatus = syncStatus
+        cur.deluxscoreMax = deluxscoreMax
+        cur.playCount = playCount
+      } else {
+        state.mai2Music.push({ musicId, level, playCount, achievement, deluxscoreMax, scoreRank: after.scoreRank, comboStatus, syncStatus })
+      }
+      state.gameSummary.mai2.rating = ratingAfter
+      if (ratingAfter > state.gameSummary.mai2.ratingHighest) state.gameSummary.mai2.ratingHighest = ratingAfter
+      playlogId = ++state.nextId
+      state.mai2ClaimLog.unshift({
+        id: ++state.nextId,
+        createdAt: new Date().toISOString(),
+        musicId,
+        level,
+        beforeAchievement: before?.achievement ?? 0,
+        afterAchievement: achievement,
+        beforeScoreRank: before?.scoreRank ?? 0,
+        afterScoreRank: after.scoreRank,
+        beforeComboStatus: before?.comboStatus ?? 0,
+        afterComboStatus: comboStatus,
+        beforeSyncStatus: before?.syncStatus ?? 0,
+        afterSyncStatus: syncStatus,
+        beforeDeluxscore: before?.deluxscoreMax ?? 0,
+        afterDeluxscore: deluxscoreMax,
+        ratingBefore,
+        ratingAfter,
+        wasNew: !before,
+        playlogId,
+      })
+      saveMockState()
+    }
+    return {
+      created: !before,
+      dryRun,
+      musicId,
+      level,
+      before,
+      after,
+      ratingBefore,
+      ratingAfter,
+      ratingRecomputed: true,
+      playlogId: dryRun ? null : playlogId,
+    }
+  }
+
   // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────
   const gameMatch = pathname.match(/^\/api\/v2\/game\/([^/]+)\/(.+)$/)
   if (gameMatch) {
@@ -396,7 +632,11 @@ export async function mockDispatch(
         playlogId: null,
       }
     }
-    if (game === 'chu3' && action === 'claim/log') return []
+    if (game === 'chu3' && action === 'claim/log') {
+      if (!state.chu3ClaimLog) state.chu3ClaimLog = []
+      const limit = Number(params.get('limit') ?? 50) || 50
+      return state.chu3ClaimLog.slice(0, limit)
+    }
     if (action === 'user-option-set') {
       const field = params.get('field') || ''
       const value = Number(params.get('value') ?? 0)
@@ -1374,6 +1614,73 @@ export async function mockDispatch(
       addAudit('user.delete', 'user', String(auId), String(payload.reason || ''))
       saveMockState()
       return { ok: true }
+    }
+    const targetRole = detail?.role ?? summary?.role
+    const actor = state.adminRoles.find((r) => r.auId === (state.me.auId ?? 0))
+    const ownerLocked = targetRole === 'owner' && actor?.role !== 'owner'
+    if ((sub === '/password' || sub === '/verify-email' || sub === '/email-confirm' || ((sub === '' || sub === '/') && (m === 'PATCH' || m === 'PUT'))) && ownerLocked) {
+      throw new Error('只有 Owner 可以修改 Owner 账号')
+    }
+    if (sub === '/password' && (m === 'POST' || m === 'PUT')) {
+      const password = String(payload.password ?? payload.newPassword ?? '')
+      if (password.length < 8 || password.length > 128) throw new Error('密码需要 8 到 128 个字符')
+      const revoke = payload.revokeSessions !== false && payload.revokeSessions !== 'false'
+      const web = state.adminSessions.filter((s) => s.auId === auId)
+      if (revoke) {
+        state.adminSessions = state.adminSessions.filter((s) => s.auId !== auId)
+        if (detail) detail.onlineSessions = []
+      }
+      addAudit('user.password', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return {
+        auId,
+        username: summary?.username ?? detail?.user.username ?? '',
+        passwordUpdated: true,
+        revokedWebSessions: revoke ? web.length : 0,
+      }
+    }
+    if ((sub === '/verify-email' || sub === '/email-confirm') && m === 'POST') {
+      const verified = payload.verified === undefined ? true : payload.verified === true || payload.verified === 'true' || payload.verified === 1
+      if (summary) summary.emailConfirmed = verified
+      if (detail) detail.user.emailConfirmed = verified
+      addAudit(verified ? 'user.verify_email' : 'user.unverify_email', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return {
+        auId,
+        username: summary?.username ?? detail?.user.username ?? '',
+        email: summary?.email ?? detail?.user.email ?? '',
+        emailConfirmed: verified,
+      }
+    }
+    if ((sub === '' || sub === '/') && (m === 'PATCH' || m === 'PUT')) {
+      const taken = (field: 'username' | 'email', value: string) =>
+        state.adminUsers.some((u) => u.auId !== auId && u[field].toLowerCase() === value.toLowerCase())
+      const username = payload.username != null ? String(payload.username).trim() : undefined
+      const email = payload.email != null ? String(payload.email).trim() : undefined
+      const displayName = payload.displayName != null ? String(payload.displayName).trim() : undefined
+      if (username !== undefined && (username === '' || taken('username', username))) {
+        throw new Error(username === '' ? '请填写用户名' : '用户名已被占用')
+      }
+      if (email !== undefined && (email === '' || taken('email', email))) {
+        throw new Error(email === '' ? '请填写邮箱' : '邮箱已被占用')
+      }
+      if (summary) {
+        if (username !== undefined) summary.username = username
+        if (email !== undefined) summary.email = email
+        if (displayName !== undefined) summary.displayName = displayName
+        if (typeof payload.emailConfirmed === 'boolean') summary.emailConfirmed = payload.emailConfirmed
+      }
+      if (detail) {
+        if (username !== undefined) detail.user.username = username
+        if (email !== undefined) detail.user.email = email
+        if (displayName !== undefined) detail.user.displayName = displayName
+        if (typeof payload.emailConfirmed === 'boolean') detail.user.emailConfirmed = payload.emailConfirmed
+        if (typeof payload.canModifyKeychips === 'boolean') detail.user.canModifyKeychips = payload.canModifyKeychips
+        if (typeof payload.optOutOfLeaderboard === 'boolean') detail.user.optOutLeaderboard = payload.optOutOfLeaderboard
+      }
+      addAudit('user.update', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return detail ?? { ok: true }
     }
     if (sub === '/ban') {
       if (summary) {

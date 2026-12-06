@@ -112,6 +112,7 @@ const Mai2RankPage = lazyNamed(() => import('./Mai2RankPage'), 'Mai2RankPage')
 const MaiPhotoPage = lazyNamed(() => import('./MaiPhotoPage'), 'MaiPhotoPage')
 const On9StoryPage = lazyNamed(() => import('./On9StoryPage'), 'On9StoryPage')
 const Chu3ClaimPage = lazyNamed(() => import('./Chu3ClaimPage'), 'Chu3ClaimPage')
+const Mai2ClaimPage = lazyNamed(() => import('./Mai2ClaimPage'), 'Mai2ClaimPage')
 const UserOptionsPage = lazyNamed(() => import('./UserOptionsPage'), 'UserOptionsPage')
 
 type SectionTab = GameSection
@@ -1150,7 +1151,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         </TabPanel>
 
         <TabPanel value="claim">
-          {game === 'chu3' ? <Chu3ClaimPage /> : null}
+          {game === 'chu3' ? <Chu3ClaimPage /> : game === 'mai2' ? <Mai2ClaimPage /> : null}
         </TabPanel>
 
         <TabPanel value="settings">

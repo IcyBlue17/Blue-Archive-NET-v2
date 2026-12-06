@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, Save, Search } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { Eye, Save, Search, Trash2 } from 'lucide-react'
+import { apiSdx, apiV2 } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
 import { fmtRating } from '@/lib/format'
 import {
@@ -61,6 +61,17 @@ interface ClaimResult {
   ratingAfter: number
 }
 
+interface ClaimDeleteResult {
+  deleted: boolean
+  musicId: number
+  level: number
+  before: ClaimScore
+  deletedPlaylogs: number
+  ratingBefore: number
+  ratingAfter: number
+  ratingRecomputed: boolean
+}
+
 interface ClaimLog {
   id: number
   createdAt: string
@@ -106,6 +117,9 @@ export function Chu3ClaimPage() {
   const [aj, setAj] = useState(true)
   const [preview, setPreview] = useState<ClaimResult | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deletePlaylogs, setDeletePlaylogs] = useState(false)
+  const [removal, setRemoval] = useState<ClaimDeleteResult | null>(null)
 
   const levels = overviewQuery.data?.levels ?? [0, 1, 2, 3, 4, 10]
   const maxScore = overviewQuery.data?.maxScore ?? 1010000
@@ -150,6 +164,24 @@ export function Chu3ClaimPage() {
     onError: (err) => toast.error(getErrMessage(err)),
   })
 
+  const deleteMut = useMutation({
+    mutationFn: () =>
+      apiSdx<ClaimDeleteResult>('/api/sdx/game/chu3/claim/delete', {
+        method: 'POST',
+        body: { musicId, level, deletePlaylogs },
+      }),
+    onSuccess: (res) => {
+      setRemoval(res)
+      setPreview(null)
+      setDeleteOpen(false)
+      setDeletePlaylogs(false)
+      void qc.invalidateQueries({ queryKey: ['chu3', 'claim'] })
+      void qc.invalidateQueries({ queryKey: ['game', 'chu3'] })
+      toast.success(bi('成绩已删除', 'Score deleted'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
   if (overviewQuery.isLoading) return <PageSkeleton />
   if (overviewQuery.isError) {
     return <EmptyState title={bi('读取失败', 'Failed to load')} description={getErrMessage(overviewQuery.error)} />
@@ -163,8 +195,6 @@ export function Chu3ClaimPage() {
       <StatGrid>
         <Stat label="Rating" value={fmtRating('chu3', ov?.playerRating ?? 0)} />
         <Stat label={bi('最高 Rating', 'Highest')} value={fmtRating('chu3', ov?.highestRating ?? 0)} />
-        <Stat label="B30" value={(ov?.rating.best30Average ?? 0).toFixed(2)} />
-        <Stat label="N20" value={(ov?.rating.new20Average ?? 0).toFixed(2)} />
       </StatGrid>
 
       <Card className="space-y-4 max-w-2xl">
@@ -199,6 +229,7 @@ export function Chu3ClaimPage() {
                   setMusicId(m.id)
                   setSearch('')
                   setPreview(null)
+                  setRemoval(null)
                 }}
               >
                 <MusicJacket musicId={m.id} game="chu3" meta={m} size="xs" />
@@ -238,6 +269,7 @@ export function Chu3ClaimPage() {
               onChange={(e) => {
                 setLevel(Number(e.target.value))
                 setPreview(null)
+                setRemoval(null)
               }}
               options={levels.map((lv) => ({ value: String(lv), label: LEVEL_NAMES[lv] ?? `LV${lv}` }))}
             />
@@ -276,6 +308,10 @@ export function Chu3ClaimPage() {
             <Save className="h-3.5 w-3.5" />
             {bi('提交理赔', 'Save claim')}
           </Button>
+          <Button variant="danger" className="sm:ml-auto" disabled={!existing} onClick={() => setDeleteOpen(true)}>
+            <Trash2 className="h-3.5 w-3.5" />
+            {bi('删除成绩', 'Delete score')}
+          </Button>
         </div>
 
         {preview ? (
@@ -296,6 +332,23 @@ export function Chu3ClaimPage() {
             <div>
               Rating: {fmtRating('chu3', preview.ratingBefore)} → <span className="text-fg">{fmtRating('chu3', preview.ratingAfter)}</span>
             </div>
+          </div>
+        ) : null}
+
+        {removal ? (
+          <div className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-fg-muted space-y-1">
+            <div className="font-medium text-fg">{bi('成绩已删除', 'Score deleted')}</div>
+            <div>
+              {bi('成绩', 'Score')}: {removal.before.score.toLocaleString()} {chu3ScoreRankLabel(removal.before.rank)} {lamp(removal.before.isFullCombo, removal.before.isAllJustice)}
+              {' → '}
+              <span className="text-fg">{bi('无', 'none')}</span>
+            </div>
+            <div>
+              Rating: {fmtRating('chu3', removal.ratingBefore)} → <span className="text-fg">{fmtRating('chu3', removal.ratingAfter)}</span>
+            </div>
+            {removal.deletedPlaylogs > 0 ? (
+              <div>{bi(`同时删除了 ${removal.deletedPlaylogs} 条游玩记录`, `Also deleted ${removal.deletedPlaylogs} playlogs`)}</div>
+            ) : null}
           </div>
         ) : null}
       </Card>
@@ -324,7 +377,7 @@ export function Chu3ClaimPage() {
                   </TableCell>
                   <TableCell className="font-mono text-xs">
                     {l.wasNew ? '—' : `${l.beforeScore.toLocaleString()} ${lamp(l.beforeFullCombo, l.beforeAllJustice)}`} →{' '}
-                    {l.afterScore.toLocaleString()} {lamp(l.afterFullCombo, l.afterAllJustice)}
+                    {l.afterScore === 0 ? bi('无', 'none') : `${l.afterScore.toLocaleString()} ${lamp(l.afterFullCombo, l.afterAllJustice)}`}
                   </TableCell>
                   <TableCell className="font-mono text-xs">
                     {fmtRating('chu3', l.ratingBefore)} → {fmtRating('chu3', l.ratingAfter)}
@@ -351,6 +404,34 @@ export function Chu3ClaimPage() {
             `This writes ${Number(score).toLocaleString()} on ${selectedMeta?.name ?? `#${musicId}`} ${LEVEL_NAMES[level] ?? level} and recomputes rating.`,
           )}
         </p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => deleteMut.mutate()}
+        loading={deleteMut.isPending}
+        danger
+        title={bi('删除这条成绩？', 'Delete this score?')}
+        confirmLabel={bi('删除', 'Delete')}
+        cancelLabel={bi('取消', 'Cancel')}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-fg-muted">
+            {bi(
+              `将删除 ${selectedMeta?.name ?? `#${musicId}`} ${LEVEL_NAMES[level] ?? level} 的成绩，并重算 Rating。`,
+              `This deletes the score on ${selectedMeta?.name ?? `#${musicId}`} ${LEVEL_NAMES[level] ?? level} and recomputes rating.`,
+            )}
+          </p>
+          <label className="flex items-center gap-2 text-sm text-fg">
+            <Switch
+              label={bi('同时删除游玩记录', 'Also delete playlogs')}
+              checked={deletePlaylogs}
+              onCheckedChange={setDeletePlaylogs}
+            />
+            {bi('同时删除这条谱面的游玩记录', 'Also delete playlogs for this chart')}
+          </label>
+        </div>
       </ConfirmDialog>
     </div>
   )

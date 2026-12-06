@@ -99,6 +99,43 @@ export interface On9MockUserBox {
   decks: Array<{ deckId: number; cardId1: number; cardId2: number; cardId3: number }>
 }
 
+export interface Chu3ClaimLogEntry {
+  id: number
+  createdAt: string
+  musicId: number
+  level: number
+  beforeScore: number
+  afterScore: number
+  beforeFullCombo: boolean
+  afterFullCombo: boolean
+  beforeAllJustice: boolean
+  afterAllJustice: boolean
+  ratingBefore: number
+  ratingAfter: number
+  wasNew: boolean
+}
+
+export interface Mai2ClaimLogEntry {
+  id: number
+  createdAt: string
+  musicId: number
+  level: number
+  beforeAchievement: number
+  afterAchievement: number
+  beforeScoreRank: number
+  afterScoreRank: number
+  beforeComboStatus: number
+  afterComboStatus: number
+  beforeSyncStatus: number
+  afterSyncStatus: number
+  beforeDeluxscore: number
+  afterDeluxscore: number
+  ratingBefore: number
+  ratingAfter: number
+  wasNew: boolean
+  playlogId: number
+}
+
 export interface MockState {
   me: AquaNetUser
   keychips: string[]
@@ -117,6 +154,8 @@ export interface MockState {
   gameRankings: Record<GameId, GenericRankingPlayer[]>
   gameOptions: Record<GameId, Record<string, number>>
   mai2Music: Mai2UserMusicDetail[]
+  mai2ClaimLog: Mai2ClaimLogEntry[]
+  chu3ClaimLog: Chu3ClaimLogEntry[]
   chu3Music: Chu3UserMusicDetail[]
   ongekiMusic: OngekiUserMusicDetail[]
   waccaMusic: Array<{ musicId: number; level: number; playCount: number; scoreMax: number }>
@@ -1752,6 +1791,8 @@ export function createInitialMockState(): MockState {
       ongeki: { speed: 11, mirror: 0, judgeTiming: 0, fieldWall: 3 },
       wacca: { noteSpeed: 4, mirror: 0 },
     },
+    mai2ClaimLog: [],
+    chu3ClaimLog: [],
     mai2Music: [
       { musicId: 11521, level: 3, playCount: 18, achievement: 1006821, deluxscoreMax: 2680, scoreRank: 13, comboStatus: 1, syncStatus: 0 },
       { musicId: 11432, level: 3, playCount: 12, achievement: 1009412, deluxscoreMax: 2410, scoreRank: 13, comboStatus: 3, syncStatus: 2 },

@@ -48,21 +48,18 @@
     "umamiScriptUrl": "",
     "umamiWebsiteId": ""
   },
+  "sentry": {
+    "dsn": "https://e5f366c0ea9f5e81b9343863d07d70ae@o4511804929802240.ingest.us.sentry.io/4511841489911808",
+    "tracesSampleRate": 1
+  },
   "matching": {
     "chu3": [
       {
-        "id": "yukiotoko",
-        "ui": "https://yukiotoko.metatable.sh/",
-        "guide": "https://github.com/MewoLab/AquaDX/blob/v1-dev/docs/chu3-national-matching.md",
-        "matching": "http://yukiotoko.chara.lol:9004/",
-        "reflector": "http://yukiotoko.chara.lol:50201/"
-      },
-      {
-        "id": "linguo",
-        "ui": "https://chu3-match.sega.ink/rooms",
-        "guide": "https://performai.evilleaker.com/manual/games/chunithm/national_battle/",
-        "matching": "https://chu3-match.sega.ink/",
-        "reflector": "http://reflector.naominet.live:18080/"
+        "id": "XQ Server",
+        "ui": "",
+        "guide": "",
+        "matching": "http://139.224.36.79:9004",
+        "reflector": "http://139.224.36.79:50201"
       }
     ]
   },
