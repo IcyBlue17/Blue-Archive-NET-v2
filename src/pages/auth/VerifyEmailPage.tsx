@@ -11,7 +11,7 @@ export function VerifyEmailPage() {
   const { bi, t } = useI18n()
   const { isAuthenticated, refetchMe } = useAuth()
   const [searchParams] = useSearchParams()
-  const token = searchParams.get('token') ?? ''
+  const token = searchParams.get('token') ?? searchParams.get('code') ?? ''
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>(
     token ? 'loading' : 'idle',

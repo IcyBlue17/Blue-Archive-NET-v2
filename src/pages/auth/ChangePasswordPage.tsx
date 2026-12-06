@@ -11,7 +11,7 @@ export function ChangePasswordPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
-  const [token, setToken] = useState(searchParams.get('token') ?? '')
+  const [token, setToken] = useState(searchParams.get('token') ?? searchParams.get('code') ?? '')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
 
@@ -45,7 +45,7 @@ export function ChangePasswordPage() {
       </h1>
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
-        {!searchParams.get('token') ? (
+        {!(searchParams.get('token') ?? searchParams.get('code')) ? (
           <Field label={bi('重置令牌', 'Reset token')} htmlFor="cp-token" required>
             <Input
               id="cp-token"

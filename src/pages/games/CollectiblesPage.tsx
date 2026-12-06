@@ -85,6 +85,7 @@ import {
   toast,
 } from '@/components/ui'
 import { GameIcon } from '@/components/GameIcon'
+import { PortraitCropDialog } from '@/components/PortraitCropDialog'
 import { GameSwitcher, getErrMessage } from './shared'
 
 type CollectibleGame = 'chu3' | 'mai2' | 'ongeki'
@@ -287,6 +288,7 @@ export function CollectiblesPage({
   const [outfitDrafts, setOutfitDrafts] = useState<Record<number, { costumeId: number; attachmentId: number }>>({})
 
   const portraitInputRef = useRef<HTMLInputElement>(null)
+  const [cropFile, setCropFile] = useState<File | null>(null)
   const pageRef = useRef<HTMLDivElement>(null)
 
   // Queries
@@ -526,6 +528,7 @@ export function CollectiblesPage({
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['mai2', 'my-portrait'] })
       setDraft((prev) => ({ ...prev, iconId: 10 }))
+      setCropFile(null)
       toast.success(bi('头像已上传并切至自定义头像 (#10)', 'Portrait uploaded & set to Icon #10'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
@@ -876,6 +879,12 @@ export function CollectiblesPage({
 
   return (
     <div ref={pageRef} className="space-y-5">
+      <PortraitCropDialog
+        file={cropFile}
+        busy={uploadPortraitMut.isPending}
+        onConfirm={(f) => uploadPortraitMut.mutate(f)}
+        onClose={() => setCropFile(null)}
+      />
       {!embedded ? (
         <PageHeader
           title={bi('收藏品与外观', 'Collectibles & Loadout')}
@@ -1440,7 +1449,7 @@ export function CollectiblesPage({
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0]
-                        if (file) uploadPortraitMut.mutate(file)
+                        if (file) setCropFile(file)
                         e.target.value = ''
                       }}
                     />
