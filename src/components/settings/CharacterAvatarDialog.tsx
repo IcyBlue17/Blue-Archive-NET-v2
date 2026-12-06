@@ -7,7 +7,7 @@ import { GameIcon } from '@/components/GameIcon'
 import { Button, Dialog, EmptyState, Input, Pagination, Skeleton, toast } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import {
-  chu3CollectibleImageUrl,
+  chu3CharacterFaceUrl,
   loadChu3CollectibleCatalog,
   loadMai2CollectibleCatalog,
   loadOn9CollectibleCatalog,
@@ -23,7 +23,10 @@ interface AvatarChoice {
   id: number
   name: string
   subtitle?: string
+  /** Image that gets uploaded. CHUNITHM uses the homepage face portrait (`_02`). */
   url: string
+  /** Shown only if `url` fails to load. */
+  fallbacks?: string[]
 }
 
 const PAGE_SIZE = 36
@@ -122,9 +125,18 @@ export function CharacterAvatarDialog({
       if (!cat) return []
       return cat.character
         .map((c): AvatarChoice | null => {
-          const url = chu3CollectibleImageUrl('characterId', c.id, cat)
+          // Old homepage avatar is the `_02` face, not the `_00` full-body collectible art.
+          const url = chu3CharacterFaceUrl(c.id, '02')
           if (!url) return null
-          return { key: `chu3-${c.id}`, id: c.id, name: c.name || `#${c.id}`, subtitle: c.worksName, url }
+          const fullBody = chu3CharacterFaceUrl(c.id, '00')
+          return {
+            key: `chu3-${c.id}`,
+            id: c.id,
+            name: c.name || `#${c.id}`,
+            subtitle: c.worksName,
+            url,
+            fallbacks: fullBody && fullBody !== url ? [fullBody] : undefined,
+          }
         })
         .filter((x): x is AvatarChoice => x !== null)
     }
@@ -391,7 +403,7 @@ export function CharacterAvatarDialog({
                         : 'border-border bg-surface hover:border-border-strong hover:bg-surface-subtle/60',
                     )}
                   >
-                    <Avatar src={item.url} name={item.name} size="lg" rounded="md" />
+                    <Avatar src={item.url} srcs={item.fallbacks} name={item.name} size="lg" rounded="md" />
                     <div className="w-full min-w-0">
                       <div className="truncate text-[11px] font-medium text-fg">{item.name}</div>
                       <div className="truncate text-[10px] font-mono text-fg-subtle">#{item.id}</div>
