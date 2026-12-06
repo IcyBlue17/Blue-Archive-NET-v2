@@ -103,7 +103,7 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
             </Button>
             <Button size="sm" variant="danger" onClick={() => setAction('delete')}>
               <Trash2 className="h-3.5 w-3.5" />
-              {bi('软删除', 'Soft Delete')}
+              {bi('删除用户', 'Delete User')}
             </Button>
           </>
         }
@@ -296,7 +296,7 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
               ? bi(`解封 @${u.username}`, `Unban @${u.username}`, `@${u.username} の BAN を解除`)
               : action === 'kick'
                 ? bi(`踢出 @${u.username}`, `Kick @${u.username}`, `@${u.username} を切断`)
-                : bi(`软删除 @${u.username}`, `Soft-delete @${u.username}`, `@${u.username} を論理削除`)
+                : bi(`永久删除 @${u.username}`, `Delete @${u.username}`, `@${u.username} を完全削除`)
         }
         action={action ? `user.${action}` : 'user.action'}
         target={String(u.auId)}
@@ -333,7 +333,7 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
               confirmToken,
               body: { confirmToken, reason },
             })
-            toast.success(bi('已软删除用户', 'User soft-deleted'))
+            toast.success(bi('已永久删除用户', 'User deleted'))
             void qc.invalidateQueries({ queryKey: ['admin', 'users'] })
             navigate('/admin/users')
             return

@@ -58,6 +58,20 @@ import type { GameId } from '@/lib/config'
 import { avatarSvg, coverSvg, photoSvg } from './art'
 
 const STORAGE_KEY = 'banet-mock-state-v3.3'
+/** AquaDX-style `ratingComposition` block ("musicId:diff:score,…"; mai2 has a version field before the score). */
+function mockComposition(catalog: Record<string, MusicMeta>, game: GameId, count: number, offset: number): string {
+  const ids = Object.keys(catalog)
+  if (ids.length === 0) return ''
+  const out: string[] = []
+  for (let i = 0; i < count; i++) {
+    const id = ids[(i + offset) % ids.length]
+    const diff = (i + offset) % 3 === 0 ? 2 : 3
+    if (game === 'mai2') out.push(`${id}:${diff}:24000:${1005000 - i * 900}`)
+    else out.push(`${id}:${diff}:${1009500 - i * 1200}`)
+  }
+  return out.join(',')
+}
+
 export const MOCK_TOKEN = 'demo-jwt-sora-v3'
 
 export interface Chu3MockUserBox {
@@ -1360,6 +1374,10 @@ export function createInitialMockState(): MockState {
       joined: daysAgoIso(180),
       lastSeen: hoursAgoIso(1),
       lastVersion: '1.45.00',
+      ratingComposition: {
+        best35: mockComposition(musicCatalog.mai2, 'mai2', 35, 0),
+        best15: mockComposition(musicCatalog.mai2, 'mai2', 15, 7),
+      },
       recent: mai2Recents,
     },
     chu3: {
@@ -1385,6 +1403,10 @@ export function createInitialMockState(): MockState {
       joined: daysAgoIso(160),
       lastSeen: hoursAgoIso(2),
       lastVersion: '2.25.00',
+      ratingComposition: {
+        best30: mockComposition(musicCatalog.chu3, 'chu3', 30, 0),
+        recent10: mockComposition(musicCatalog.chu3, 'chu3', 10, 5),
+      },
       recent: chu3Recents,
       favorites: [2041, 2142],
     },
@@ -1411,6 +1433,11 @@ export function createInitialMockState(): MockState {
       joined: daysAgoIso(140),
       lastSeen: hoursAgoIso(5),
       lastVersion: '1.40.00',
+      ratingComposition: {
+        best30: mockComposition(musicCatalog.ongeki, 'ongeki', 30, 0),
+        best15: mockComposition(musicCatalog.ongeki, 'ongeki', 15, 3),
+        recent10: mockComposition(musicCatalog.ongeki, 'ongeki', 10, 6),
+      },
       recent: ongekiRecents,
     },
     wacca: {

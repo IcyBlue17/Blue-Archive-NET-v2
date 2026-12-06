@@ -20,11 +20,13 @@ import type {
   Mai2MusicStats,
   Mai2MusicStatsSummary,
   Mai2UserMusicDetail,
+  MusicMeta,
   OngekiUserMusicDetail,
   RecentPlaylogPage,
   TrendEntry,
 } from '@/api/types'
 import { GAME_MAP, isGameId, type GameId } from '@/lib/config'
+import { chu3UsesNew20, parseCompositionList, type CompositionEntry } from '@/lib/scoring'
 import { useAuth } from '@/lib/auth'
 import { pickDefaultGame, setLastGame } from '@/lib/games'
 import { useUserGames } from '@/lib/useUserGames'
@@ -120,61 +122,45 @@ function getAllowedSections(game: GameId): SectionTab[] {
 const SONGS_PAGE_SIZE = 50
 const DEFAULT_PLAYLOG_PAGE_SIZE = 20
 
-interface RatingEntry {
-  musicId: number
-  level: number
-  score: number
-  rating?: number
-  isFc?: boolean
-  isAp?: boolean
+interface RatingGroup {
+  key: string
+  label: string
+  items: CompositionEntry[]
 }
 
+/**
+ * AquaDX `ratingComposition` → display groups, same blocks as the old frontend:
+ * chu3 Best 30 + (New 20 | Recent 10 by version), mai2 B35 + B15, ongeki Best 30 + Best 15 + Recent 10.
+ * Entries keep the game's own order (already ranked by single-chart rating).
+ */
 function parseRatingComposition(
   game: GameId,
   raw: Record<string, unknown> | undefined,
-  musicRows: Array<{ musicId: number; level: number; score: number; isFc?: boolean; isAp?: boolean }>,
-): { bestLabel: string; newLabel: string; best: RatingEntry[]; recent: RatingEntry[] } {
-  const isMai2 = game === 'mai2'
-  const bestLabel = isMai2 ? 'B35' : 'B30'
-  const newLabel = isMai2 ? 'B15' : 'N20'
-
-  const extractList = (val: unknown): RatingEntry[] => {
-    if (!Array.isArray(val)) return []
-    return val
-      .map((item): RatingEntry | null => {
-        if (!item || typeof item !== 'object') return null
-        const r = item as Record<string, unknown>
-        const musicId = Number(r.musicId ?? r.id ?? 0)
-        if (!musicId) return null
-        return {
-          musicId,
-          level: Number(r.level ?? r.diff ?? 3),
-          score: Number(r.achievement ?? r.score ?? r.techScore ?? 0),
-          rating: r.rating != null ? Number(r.rating) : undefined,
-          isFc: Boolean(r.isFullCombo ?? (Number(r.comboStatus ?? 0) >= 1)),
-          isAp: Boolean(r.isAllPerfect ?? r.isAllJustice ?? (Number(r.comboStatus ?? 0) >= 3)),
-        }
-      })
-      .filter((x): x is RatingEntry => x !== null)
+  lastVersion: string | undefined,
+  catalog: Record<string, MusicMeta> | undefined,
+): RatingGroup[] {
+  const c = raw ?? {}
+  const lv = (musicId: number, level: number) => {
+    const v = getMusicMeta(catalog, musicId)?.notes?.[level]?.lv
+    return v == null ? undefined : Number(v)
   }
-
-  if (raw && typeof raw === 'object') {
-    const best = extractList(raw.best ?? raw.b35 ?? raw.b30 ?? raw.bestList)
-    const recent = extractList(raw.new ?? raw.b15 ?? raw.n20 ?? raw.recent ?? raw.newList)
-    if (best.length > 0 || recent.length > 0) {
-      return { bestLabel, newLabel, best, recent }
-    }
+  const blocks: Array<[string, string, unknown]> = []
+  if (game === 'chu3') {
+    blocks.push(['b30', 'Best 30', c.best30])
+    // New 20 制的版本即使 New 20 为空也不退回 Recent 10
+    if (chu3UsesNew20(lastVersion)) blocks.push(['n20', 'New 20', c.new])
+    else blocks.push(['r10', 'Recent 10', c.recent10])
+  } else if (game === 'mai2') {
+    blocks.push(['b35', 'B35', c.best35], ['b15', 'B15', c.best15])
+  } else if (game === 'ongeki') {
+    blocks.push(['b30', 'Best 30', c.best30], ['b15', 'Best 15', c.best15], ['r10', 'Recent 10', c.recent10])
   }
+  return blocks.map(([key, label, v]) => ({ key, label, items: parseCompositionList(v, game, lv) }))
+}
 
-  // Fallback derived from user's top music rows so rating grid stays populated
-  const sorted = [...musicRows].sort((a, b) => b.score - a.score)
-  const split = Math.max(1, Math.ceil(sorted.length * 0.65))
-  return {
-    bestLabel,
-    newLabel,
-    best: sorted.slice(0, isMai2 ? Math.min(35, split) : Math.min(30, split)),
-    recent: sorted.slice(split, split + (isMai2 ? 15 : 20)),
-  }
+function fmtSingleRating(game: GameId, v: number | undefined): string {
+  if (v == null) return '—'
+  return game === 'mai2' ? String(v) : v.toFixed(2)
 }
 
 export function GameDashboardPage({ defaultSection }: { defaultSection?: SectionTab }) {
@@ -431,9 +417,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     return filteredSongs.slice(start, start + SONGS_PAGE_SIZE)
   }, [filteredSongs, safeSongPage])
 
-  const ratingComp = useMemo(
-    () => parseRatingComposition(game, summaryQuery.data?.ratingComposition, normalizedMusic),
-    [game, summaryQuery.data?.ratingComposition, normalizedMusic],
+  const ratingGroups = useMemo(
+    () =>
+      parseRatingComposition(game, summaryQuery.data?.ratingComposition, summaryQuery.data?.lastVersion, catalog),
+    [game, summaryQuery.data?.ratingComposition, summaryQuery.data?.lastVersion, catalog],
   )
 
   const handleGameChange = (next: GameId) => {
@@ -665,15 +652,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                 </div>
               </div>
 
-              {/* Rating Composition (B30/N20 or B35/B15) */}
+              {/* Rating Composition — blocks and order straight from the game's ratingComposition */}
               <div className="space-y-4">
-                {(
-                  [
-                    { label: ratingComp.bestLabel, items: ratingComp.best },
-                    { label: ratingComp.newLabel, items: ratingComp.recent },
-                  ] as const
-                ).map((group) => (
-                  <Card key={group.label} className="space-y-3">
+                {ratingGroups.map((group) => (
+                  <Card key={group.key} className="space-y-3">
                     <SectionHeader
                       title={`${bi('Rating 构成', 'Rating Composition')} · ${group.label}`}
                       meta={`${group.items.length}`}
@@ -684,27 +666,31 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                         {group.items.map((item, idx) => {
                           const m = getMusicMeta(catalog, item.musicId)
-                          const chartLv = m?.notes?.[item.level]?.lv
                           return (
                             <div
-                              key={`${group.label}-${item.musicId}-${item.level}-${idx}`}
+                              key={`${group.key}-${item.musicId}-${item.level}-${idx}`}
                               className="flex items-center gap-2.5 rounded-md border border-border bg-surface-subtle/40 p-2 hover:bg-surface-subtle transition-colors"
                             >
-                              <MusicJacket musicId={item.musicId} game={game} meta={m} size="sm" />
+                              <MusicJacket musicId={item.musicId} game={game} meta={m} size="md" />
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-1.5">
                                   <span className="text-xs font-medium text-fg truncate">
                                     {m?.name ?? `#${item.musicId}`}
                                   </span>
-                                  <span className="text-[10px] font-mono text-fg-subtle shrink-0">
-                                    #{idx + 1}
-                                  </span>
+                                  <span className="text-[10px] font-mono text-fg-subtle shrink-0">#{idx + 1}</span>
                                 </div>
                                 <div className="mt-1 flex items-center justify-between gap-1.5">
-                                  <DifficultyBadge game={game} level={item.level} chartLv={chartLv} />
-                                  <span className="text-xs font-mono font-semibold tabular-nums text-fg">
-                                    {fmtAccuracy(game, item.score)}
+                                  <DifficultyBadge game={game} level={item.level} chartLv={item.chartLv} />
+                                  <span
+                                    className="text-sm font-mono font-semibold tabular-nums text-fg"
+                                    title={bi('单曲 Rating', 'Single-chart rating')}
+                                  >
+                                    {fmtSingleRating(game, item.rating)}
                                   </span>
+                                </div>
+                                <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-fg-subtle tabular-nums">
+                                  <span>{item.rank.replace(/p$/, '+')}</span>
+                                  <span className="font-mono">{fmtAccuracy(game, item.score)}</span>
                                 </div>
                               </div>
                             </div>

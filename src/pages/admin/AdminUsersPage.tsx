@@ -182,7 +182,7 @@ export function AdminUsersPage() {
                       <Button
                         size="xs"
                         variant="ghost"
-                        title={bi('软删除', 'Soft Delete')}
+                        title={bi('删除用户', 'Delete User')}
                         onClick={() => setAction({ type: 'delete', user: u })}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-danger" />
@@ -208,7 +208,7 @@ export function AdminUsersPage() {
               : action?.type === 'kick'
                 ? bi(`踢出用户 @${action.user.username}`, `Kick @${action.user.username}`, `@${action.user.username} を切断`)
                 : action?.type === 'delete'
-                  ? bi(`软删除用户 @${action.user.username}`, `Soft-delete @${action.user.username}`, `@${action.user.username} を論理削除`)
+                  ? bi(`永久删除用户 @${action.user.username}`, `Delete @${action.user.username}`, `@${action.user.username} を完全削除`)
                   : ''
         }
         action={action ? `user.${action.type}` : 'user.action'}
@@ -248,7 +248,7 @@ export function AdminUsersPage() {
               confirmToken,
               body: { confirmToken, reason },
             })
-            toast.success(bi('已软删除用户', 'User soft-deleted'))
+            toast.success(bi('已永久删除用户', 'User deleted'))
           }
           invalidate()
         }}

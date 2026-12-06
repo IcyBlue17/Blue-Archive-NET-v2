@@ -1,12 +1,13 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Trash2, Upload } from 'lucide-react'
+import { Sparkles, Trash2, Upload } from 'lucide-react'
 import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type { AllNetRegionsResp } from '@/api/types'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { Avatar } from '@/components/Avatar'
+import { CharacterAvatarDialog } from '@/components/settings/CharacterAvatarDialog'
 import {
   Button,
   ConfirmDialog,
@@ -32,6 +33,7 @@ export function ProfileTab() {
   const [country, setCountry] = useState(user?.country ?? '')
   const [regionId, setRegionId] = useState(user?.region ?? '')
   const [optOut, setOptOut] = useState(Boolean(user?.optOutOfLeaderboard))
+  const [charAvatarOpen, setCharAvatarOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState('')
 
@@ -119,15 +121,17 @@ export function ProfileTab() {
   return (
     <div className="space-y-8 max-w-2xl">
       {/* Avatar */}
-      <section className="flex items-center justify-between gap-4 pb-6 border-b border-border">
+      <section className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-border">
         <div className="flex items-center gap-3.5">
           <Avatar src={user?.profilePicture} name={user?.displayName || user?.username} size="lg" />
           <div>
             <div className="text-sm font-medium text-fg">{bi('头像', 'Avatar')}</div>
-            <div className="text-xs text-fg-subtle">PNG / JPG / WebP</div>
+            <div className="text-xs text-fg-subtle">
+              {bi('PNG / JPG / WebP · 或从游戏角色挑选', 'PNG / JPG / WebP · or pick a game character')}
+            </div>
           </div>
         </div>
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileRef}
             type="file"
@@ -139,6 +143,14 @@ export function ProfileTab() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setCharAvatarOpen(true)}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {bi('选择游戏角色', 'Game Character')}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             loading={uploadPfpMutation.isPending}
             onClick={() => fileRef.current?.click()}
           >
@@ -147,6 +159,12 @@ export function ProfileTab() {
           </Button>
         </div>
       </section>
+
+      <CharacterAvatarDialog
+        open={charAvatarOpen}
+        onClose={() => setCharAvatarOpen(false)}
+        onUploaded={refetchMe}
+      />
 
       {/* Profile Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
