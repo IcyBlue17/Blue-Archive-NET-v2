@@ -6,7 +6,7 @@ import { apiSdx } from '@/api/client'
 import type { SdxAdminUserDetail } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime, formatCardLuid } from '@/lib/format'
-import { Avatar } from '@/components/Avatar'
+import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
   Button,
@@ -112,7 +112,12 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
       {/* Profile Meta */}
       <Card className="space-y-4">
         <div className="flex items-center gap-3">
-          <Avatar src={u.profilePicture} name={u.displayName || u.username} size="lg" />
+          <PlayerAvatar
+            name={u.displayName || u.username}
+            username={u.username}
+            profilePicture={u.profilePicture}
+            size="lg"
+          />
           <div className="min-w-0">
             <div className="text-sm font-semibold text-fg truncate">{u.displayName || u.username}</div>
             <div className="text-xs font-mono text-fg-subtle truncate">@{u.username}</div>

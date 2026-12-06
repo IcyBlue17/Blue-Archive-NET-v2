@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Avatar } from '@/components/Avatar'
+import { PlayerAvatar } from '@/components/Avatar'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Flag, Globe, MapPin, Trophy, Calendar, UserMinus, UserPlus } from 'lucide-react'
@@ -162,7 +162,12 @@ export function UserProfilePage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-border">
         <div className="flex items-start gap-3.5 min-w-0">
-          <Avatar src={profile.profilePicture} name={profile.displayName || profile.username} size="lg" />
+          <PlayerAvatar
+            name={profile.displayName || profile.username}
+            username={profile.username}
+            profilePicture={profile.profilePicture}
+            size="lg"
+          />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-fg truncate">

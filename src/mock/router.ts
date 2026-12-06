@@ -301,14 +301,38 @@ export async function mockDispatch(
       return ids && ids.size > 0 ? list.filter((r) => ids.has(r.musicId)) : list
     }
     if (action === 'user-detail') {
-      return {
-        userName: state.gameSummary[game].name,
+      const username = params.get('username') || state.me.username
+      const base = {
+        userName: username === state.me.username ? state.gameSummary[game].name : username,
         playerRating: state.gameSummary[game].rating,
         highestRating: state.gameSummary[game].ratingHighest,
         classRank: game === 'mai2' ? state.mai2FriendBattle.classRank : 10,
         courseRank: 8,
         playCount: state.gameSummary[game].plays,
       }
+      // Shiroko has no game save, so the account avatar stays the monogram.
+      if (username === 'shiroko') return base
+      // Yuuka has no CHUNITHM or maimai save; the default avatar is the ongeki (mu3) card.
+      if (username === 'yuuka' && game !== 'ongeki') return base
+      if (username === state.me.username) {
+        if (game === 'chu3') return { ...base, characterId: state.chu3UserBox.user.characterId }
+        if (game === 'mai2') return { ...base, iconId: state.mai2UserBox.user.iconId }
+        if (game === 'ongeki') {
+          return {
+            ...base,
+            cardId: state.ongekiUserBox.user.cardId,
+            characterId: state.ongekiUserBox.user.characterId,
+          }
+        }
+        return base
+      }
+      let seed = 0
+      for (const ch of username) seed = (seed * 33 + ch.charCodeAt(0)) | 0
+      const n = Math.abs(seed) % 8
+      if (game === 'chu3') return { ...base, characterId: 101 + n }
+      if (game === 'mai2') return { ...base, iconId: 101 + n }
+      if (game === 'ongeki') return { ...base, cardId: 1001, characterId: 1000 + n }
+      return base
     }
     if (action === 'user-detail-set') {
       const field = params.get('field') || ''

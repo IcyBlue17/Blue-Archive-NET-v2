@@ -24,7 +24,7 @@ import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative, levelLabel } from '@/lib/format'
 import { useCountUp, usePageEnter, useStaggerReveal } from '@/lib/motion'
-import { Avatar } from '@/components/Avatar'
+import { PlayerAvatar } from '@/components/Avatar'
 import { GameIcon } from '@/components/GameIcon'
 import {
   Badge,
@@ -208,7 +208,12 @@ export function HomePage() {
       {/* Greeting Header */}
       <div data-animate className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3 min-w-0">
-          <Avatar src={user.profilePicture} name={user.displayName || user.username} size="md" />
+          <PlayerAvatar
+            name={user.displayName || user.username}
+            username={user.username}
+            profilePicture={user.profilePicture}
+            size="md"
+          />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-fg truncate">

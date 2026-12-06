@@ -110,7 +110,6 @@ export function AdminUsersPage() {
                         username={u.username}
                         profilePicture={u.profilePicture}
                         preferPortrait
-                        enableLookup={false}
                         size="sm"
                       />
                       <span>{u.displayName || u.username}</span>

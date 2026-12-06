@@ -487,6 +487,7 @@ export function CollectiblesPage({
       setCharaSlotDraft(null)
       void qc.invalidateQueries({ queryKey: ['user-box', game] })
       void qc.invalidateQueries({ queryKey: ['game', game, 'summary'] })
+      void qc.invalidateQueries({ queryKey: ['avatar', 'default'] })
       toast.success(bi('外观与收藏品设置已保存', 'Loadout saved'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
