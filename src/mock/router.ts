@@ -274,7 +274,29 @@ export async function mockDispatch(
         playCount: state.gameSummary[game].plays,
       }
     }
-    if (action === 'user-detail-set') return { ok: true }
+    if (action === 'user-detail-set') {
+      const field = params.get('field') || ''
+      const rawValue = params.get('value') ?? ''
+      if (field) {
+        if (game === 'chu3') {
+          ;(state.chu3UserBox.user as unknown as Record<string, unknown>)[field] = Number(rawValue) || 0
+        } else if (game === 'mai2') {
+          const u = state.mai2UserBox.user as unknown as Record<string, unknown>
+          if (field === 'charaSlot') {
+            u.charaSlot = rawValue
+              .split(',')
+              .map((s) => Number(s.trim()) || 0)
+              .slice(0, 5)
+          } else {
+            u[field] = Number(rawValue) || 0
+          }
+        } else if (game === 'ongeki') {
+          ;(state.ongekiUserBox.user as unknown as Record<string, unknown>)[field] = Number(rawValue) || 0
+        }
+        saveMockState()
+      }
+      return { ok: true, field, value: rawValue }
+    }
     if (action === 'user-option') return state.gameOptions[game]
     if (action === 'user-option-set') {
       const field = params.get('field') || ''
@@ -288,6 +310,9 @@ export async function mockDispatch(
     if (action === 'change-name') {
       const newName = params.get('newName') || state.gameSummary[game].name
       state.gameSummary[game].name = newName
+      if (game === 'chu3') state.chu3UserBox.user.userName = newName
+      if (game === 'mai2') state.mai2UserBox.user.userName = newName
+      if (game === 'ongeki') state.ongekiUserBox.user.userName = newName
       saveMockState()
       return { newName }
     }
@@ -295,30 +320,41 @@ export async function mockDispatch(
     if (action === 'export') return { game, exportedAt: new Date().toISOString(), summary: state.gameSummary[game] }
     if (action === 'import' || action === 'import-music-detail') return { ok: true }
     if (action === 'user-box') {
-      return {
-        user: { userName: state.gameSummary[game].name, level: 88 },
-        items: [
-          { itemKind: 1, itemId: 101, stock: 1 },
-          { itemKind: 2, itemId: 201, stock: 3 },
-        ],
-        characters: [101, 102, 103],
-        characterRows: [
-          { characterId: 101, level: 50, awakening: 3, useCount: 120, intimateLevel: 120 },
-          { characterId: 102, level: 35, awakening: 2, useCount: 64, intimateLevel: 80 },
-        ],
-        cards: game === 'ongeki' ? [{ cardId: 1001, level: 70, maxLevel: 70, digitalStock: 5, skillId: 1 }] : undefined,
-        decks: game === 'ongeki' ? [{ deckId: 1, cardId1: 1001, cardId2: 1002, cardId3: 1003 }] : undefined,
-      }
+      if (game === 'chu3') return state.chu3UserBox
+      if (game === 'mai2') return state.mai2UserBox
+      return state.ongekiUserBox
     }
 
     // mai2 specific
     if (game === 'mai2') {
       if (action === 'my-photo') return state.mai2Photos.map((p) => p.fileName)
-      if (action === 'my-portrait') return { hasPortrait: state.mai2Portrait.hasPortrait, updatedAtMs: state.mai2Portrait.updatedAtMs }
+      if (action === 'my-portrait') {
+        return {
+          hasPortrait: state.mai2Portrait.hasPortrait,
+          updatedAtMs: state.mai2Portrait.updatedAtMs,
+          dataUrl: (state.mai2Portrait as { dataUrl?: string }).dataUrl,
+        }
+      }
       if (action === 'upload-portrait') {
+        let dataUrl: string | undefined
+        if (typeof FormData !== 'undefined' && body instanceof FormData) {
+          const file = body.get('file')
+          if (file instanceof File) {
+            dataUrl = await new Promise<string>((resolve) => {
+              const reader = new FileReader()
+              reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+              reader.onerror = () => resolve('')
+              reader.readAsDataURL(file)
+            })
+          }
+        }
+        state.mai2Portrait.hasPortrait = true
         state.mai2Portrait.updatedAtMs = Date.now()
+        if (dataUrl) {
+          ;(state.mai2Portrait as { dataUrl?: string }).dataUrl = dataUrl
+        }
         saveMockState()
-        return { ok: true }
+        return { ok: true, hasPortrait: true, updatedAtMs: state.mai2Portrait.updatedAtMs }
       }
       if (action === 'music-stats') {
         const musicId = Number(params.get('musicId') || 11521)
@@ -505,7 +541,21 @@ export async function mockDispatch(
         }
       }
       if (action === 'user-character-unlock') {
-        return { characterId: Number(params.get('characterId') ?? 101), level: Number(params.get('level') ?? 1), isNewUnlock: true }
+        const characterId = Number(params.get('characterId') ?? 101)
+        const level = Math.max(1, Number(params.get('level') ?? 1) || 1)
+        const box = state.chu3UserBox
+        const isNewUnlock = !box.characters.includes(characterId)
+        if (isNewUnlock) {
+          box.characters.push(characterId)
+        }
+        const existing = box.characterRows.find((r) => r.characterId === characterId)
+        if (existing) {
+          existing.level = level
+        } else {
+          box.characterRows.push({ characterId, level })
+        }
+        saveMockState()
+        return { characterId, level, isNewUnlock }
       }
     }
 
@@ -539,6 +589,112 @@ export async function mockDispatch(
         else state.ongekiProgress.chapters.push(row)
         saveMockState()
         return row
+      }
+      if (action === 'user-card-unlock') {
+        const cardId = Number(params.get('cardId') ?? 0)
+        const box = state.ongekiUserBox
+        const isNewUnlock = cardId > 0 && !box.cards.some((c) => c.cardId === cardId)
+        if (isNewUnlock) {
+          box.cards.push({
+            cardId,
+            level: 10,
+            maxLevel: 70,
+            exp: 0,
+            digitalStock: 1,
+            kaikaDate: '2026-01-01 00:00:00',
+            choKaikaDate: '0000-00-00 00:00:00',
+            skillId: 1,
+          })
+          saveMockState()
+        }
+        return { cardId, isNewUnlock }
+      }
+      if (action === 'user-character-unlock') {
+        const characterId = Number(params.get('characterId') ?? 0)
+        const box = state.ongekiUserBox
+        const isNewUnlock = characterId > 0 && !box.characters.includes(characterId)
+        if (isNewUnlock) {
+          box.characters.push(characterId)
+        }
+        if (characterId > 0 && !box.characterRows.some((r) => r.characterId === characterId)) {
+          box.characterRows.push({ characterId, intimateLevel: 1, costumeId: 0, attachmentId: 0 })
+        }
+        if (characterId > 0) saveMockState()
+        return { characterId, isNewUnlock }
+      }
+      if (action === 'user-character-intimate-set') {
+        const characterId = Number(params.get('characterId') ?? 0)
+        const intimateLevel = Math.max(0, Number(params.get('intimateLevel') ?? 0) || 0)
+        const box = state.ongekiUserBox
+        if (characterId > 0 && !box.characters.includes(characterId)) box.characters.push(characterId)
+        const row = box.characterRows.find((r) => r.characterId === characterId)
+        if (row) {
+          row.intimateLevel = intimateLevel
+        } else if (characterId > 0) {
+          box.characterRows.push({ characterId, intimateLevel, costumeId: 0, attachmentId: 0 })
+        }
+        saveMockState()
+        return { characterId, intimateLevel }
+      }
+      if (action === 'user-character-outfit-set') {
+        const characterId = Number(params.get('characterId') ?? 0)
+        const costumeId = Math.max(0, Number(params.get('costumeId') ?? 0) || 0)
+        const attachmentId = Math.max(0, Number(params.get('attachmentId') ?? 0) || 0)
+        const box = state.ongekiUserBox
+        if (characterId > 0 && !box.characters.includes(characterId)) box.characters.push(characterId)
+        const row = box.characterRows.find((r) => r.characterId === characterId)
+        if (row) {
+          row.costumeId = costumeId
+          row.attachmentId = attachmentId
+        } else if (characterId > 0) {
+          box.characterRows.push({ characterId, intimateLevel: 1, costumeId, attachmentId })
+        }
+        saveMockState()
+        return { characterId, costumeId, attachmentId }
+      }
+      if (action === 'user-card-training-set') {
+        const cardId = Number(params.get('cardId') ?? 0)
+        const level = Number(params.get('level') ?? 1)
+        const maxLevel = Number(params.get('maxLevel') ?? 70)
+        const exp = Number(params.get('exp') ?? 0)
+        const digitalStock = Number(params.get('digitalStock') ?? 1)
+        const skillId = Number(params.get('skillId') ?? 1)
+        const kaika = Number(params.get('kaika') ?? 0) === 1
+        const choKaika = Number(params.get('choKaika') ?? 0) === 1
+        const kaikaDate = kaika || choKaika ? '2026-01-01 00:00:00' : '0000-00-00 00:00:00'
+        const choKaikaDate = choKaika ? '2026-01-01 00:00:00' : '0000-00-00 00:00:00'
+        const box = state.ongekiUserBox
+        const existing = box.cards.find((c) => c.cardId === cardId)
+        if (existing) {
+          existing.level = level
+          existing.maxLevel = maxLevel
+          existing.exp = exp
+          existing.digitalStock = digitalStock
+          existing.skillId = skillId
+          existing.kaikaDate = kaikaDate
+          existing.choKaikaDate = choKaikaDate
+        } else if (cardId > 0) {
+          box.cards.push({ cardId, level, maxLevel, exp, digitalStock, skillId, kaikaDate, choKaikaDate })
+        }
+        saveMockState()
+        return { cardId, level, maxLevel, exp, digitalStock, skillId, kaikaDate, choKaikaDate }
+      }
+      if (action === 'user-deck-set') {
+        const deckId = Number(params.get('deckId') ?? 1)
+        const cardId1 = Number(params.get('cardId1') ?? 0)
+        const cardId2 = Number(params.get('cardId2') ?? 0)
+        const cardId3 = Number(params.get('cardId3') ?? 0)
+        const box = state.ongekiUserBox
+        const existing = box.decks.find((d) => d.deckId === deckId)
+        if (existing) {
+          existing.cardId1 = cardId1
+          existing.cardId2 = cardId2
+          existing.cardId3 = cardId3
+        } else {
+          box.decks.push({ deckId, cardId1, cardId2, cardId3 })
+        }
+        saveMockState()
+        return { deckId, cardId1, cardId2, cardId3 }
       }
       if (action.startsWith('user-')) return { ok: true }
     }

@@ -1,14 +1,69 @@
-import { useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Image as ImageIcon, Layers, LockOpen, Save, Sparkles, Upload, User } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Heart,
+  ImagePlus,
+  Layers,
+  LockOpen,
+  RotateCcw,
+  Save,
+  Search,
+  Sparkles,
+  Swords,
+  Unlock,
+  Upload,
+  Wand2,
+  X,
+} from 'lucide-react'
 import { apiV2, getPortraitUrl } from '@/api/client'
-import type { GameId } from '@/lib/config'
+import { cn } from '@/lib/cn'
+import { type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
-import { fmtNumber } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
-import { GameIcon } from '@/components/GameIcon'
-import { avatarSvg } from '@/mock/art'
+import {
+  CHU3_APPEARANCE_FIELD_ORDER,
+  CHU3_MATE_NONE_ID,
+  CHU3_TROPHY_FIELDS,
+  MAI2_MODAL_FIELDS,
+  ON9_APPEARANCE_FIELD_ORDER,
+  buildChu3CatalogOptions,
+  buildChu3OwnedRows,
+  buildMai2CatalogOptions,
+  buildMai2OwnedRows,
+  buildOn9CatalogOptions,
+  buildOn9OwnedRows,
+  chu3CollectibleHasImage,
+  chu3CollectibleImageUrl,
+  chu3IsWidePreview,
+  chu3TrophyFrameUrl,
+  getCollectibleFieldLabel,
+  isOn9EquippableChara,
+  loadChu3CollectibleCatalog,
+  loadMai2CollectibleCatalog,
+  loadOn9CollectibleCatalog,
+  mai2CollectibleHasImage,
+  mai2CollectibleImageUrl,
+  mai2IsWidePreview,
+  on9CollectibleHasImage,
+  on9CollectibleImageUrl,
+  on9IsWidePreview,
+  parseMai2CharaSlots,
+  resolveChu3ItemName,
+  resolveMai2ItemName,
+  resolveOn9ItemName,
+  type Chu3CatalogItemMeta,
+  type Chu3CollectibleCatalog,
+  type CollectibleOption,
+  type CollectibleSelectRow,
+  type Mai2CollectibleCatalog,
+  type On9CardCatalogMeta,
+  type On9CollectibleCatalog,
+  type UserItemRow,
+} from '@/lib/collectibleAssets'
 import {
   Badge,
   Button,
@@ -19,6 +74,7 @@ import {
   Input,
   PageHeader,
   PageSkeleton,
+  Pagination,
   SectionHeader,
   Select,
   Switch,
@@ -28,805 +84,1854 @@ import {
   Tabs,
   toast,
 } from '@/components/ui'
+import { GameIcon } from '@/components/GameIcon'
 import { GameSwitcher, getErrMessage } from './shared'
 
 type CollectibleGame = 'chu3' | 'mai2' | 'ongeki'
 
-interface BoxItem {
-  itemKind?: number
-  itemId?: number
-  stock?: number
-}
-
-interface CharacterRow {
-  characterId: number
-  level?: number
-  awakening?: number
-  useCount?: number
-  intimateLevel?: number
-  costumeId?: number
-  attachmentId?: number
-}
-
-interface OngekiCardRow {
-  cardId: number
-  level?: number
-  maxLevel?: number
-  exp?: number
-  digitalStock?: number
-  kaikaDate?: string
-  choKaikaDate?: string
-  skillId?: number
-}
-
-interface OngekiDeckRow {
-  deckId: number
-  cardId1: number
-  cardId2: number
-  cardId3: number
-}
-
 interface GenericUserBox {
   user?: Record<string, unknown>
-  items?: BoxItem[]
+  items?: UserItemRow[]
   characters?: number[]
-  characterRows?: CharacterRow[]
-  cards?: OngekiCardRow[]
-  decks?: OngekiDeckRow[]
+  characterRows?: Array<{
+    characterId: number
+    level?: number
+    awakening?: number
+    useCount?: number
+    intimateLevel?: number
+    costumeId?: number
+    attachmentId?: number
+  }>
+  mateRows?: Array<{ mateId: number; level?: number }>
+  mates?: Array<{ mateId: number; level?: number }>
+  partners?: number[]
+  intimateRows?: Array<{
+    partnerId: number
+    intimateLevel?: number
+    intimateCountRewarded?: number
+  }>
+  cards?: Array<{
+    cardId: number
+    level?: number
+    maxLevel?: number
+    exp?: number
+    digitalStock?: number
+    kaikaDate?: string
+    choKaikaDate?: string
+    skillId?: number
+  }>
+  decks?: Array<{
+    deckId: number
+    cardId1: number
+    cardId2: number
+    cardId3: number
+  }>
 }
 
-function resolveCollectibleGame(paramGame?: string, pathname = ''): CollectibleGame {
-  if (paramGame === 'mai2' || paramGame === 'chu3' || paramGame === 'ongeki') return paramGame
-  if (pathname.includes('/mai2')) return 'mai2'
-  if (pathname.includes('/ongeki')) return 'ongeki'
-  return 'chu3'
+interface Chu3FavoriteBox {
+  music?: number[]
+  character?: number[]
+  characterMax?: number
 }
 
-const EQUIP_FIELDS: Record<CollectibleGame, Array<{ field: string; label: string }>> = {
-  chu3: [
-    { field: 'characterId', label: 'Character' },
-    { field: 'nameplateId', label: 'Nameplate' },
-    { field: 'trophyId', label: 'Trophy' },
-    { field: 'frameId', label: 'Frame' },
-    { field: 'mapIconId', label: 'Map Icon' },
-  ],
-  mai2: [
-    { field: 'iconId', label: 'Icon' },
-    { field: 'plateId', label: 'Plate' },
-    { field: 'titleId', label: 'Title' },
-    { field: 'frameId', label: 'Frame' },
-    { field: 'partnerId', label: 'Partner' },
-  ],
-  ongeki: [
-    { field: 'cardId', label: 'Card' },
-    { field: 'characterId', label: 'Character' },
-    { field: 'nameplateId', label: 'Nameplate' },
-    { field: 'trophyId', label: 'Trophy' },
-  ],
+interface PortraitStatus {
+  hasPortrait: boolean
+  updatedAtMs: number
+  dataUrl?: string
 }
 
-export function CollectiblesPage() {
+type ModalTarget =
+  | { kind: 'field'; field: string }
+  | { kind: 'mai2CharaSlot'; slotIndex: number }
+  | { kind: 'on9DeckSlot'; deckId: number; slotKey: 'cardId1' | 'cardId2' | 'cardId3' }
+
+interface CardTrainingForm {
+  cardId: number
+  level: number
+  maxLevel: number
+  exp: number
+  digitalStock: number
+  skillId: number
+  kaika: 0 | 1
+  choKaika: 0 | 1
+}
+
+function isCollectibleGame(v: string | undefined): v is CollectibleGame {
+  return v === 'chu3' || v === 'mai2' || v === 'ongeki'
+}
+
+function readUnlockAll(game: CollectibleGame): boolean {
+  if (typeof window === 'undefined') return true
+  try {
+    // Default ON: users can freely pick any collectible even if unowned
+    return window.localStorage.getItem(`banet-${game}-unlock-all`) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function writeUnlockAll(game: CollectibleGame, next: boolean) {
+  try {
+    window.localStorage.setItem(`banet-${game}-unlock-all`, next ? '1' : '0')
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function rarityTone(rarity?: string): 'warning' | 'info' | 'success' | 'neutral' {
+  if (rarity === 'SSR') return 'warning'
+  if (rarity === 'SR') return 'info'
+  if (rarity === 'R') return 'success'
+  return 'neutral'
+}
+
+function TrophyPlate({
+  title,
+  explain,
+  rareType,
+  itemId,
+  compact = false,
+}: {
+  title: string
+  explain?: string
+  rareType?: number
+  itemId: number
+  compact?: boolean
+}) {
+  const frameUrl = chu3TrophyFrameUrl(rareType)
+  return (
+    <div
+      title={explain || title}
+      className={cn(
+        'relative flex items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-surface-subtle select-none',
+        compact ? 'h-12 px-3' : 'h-16 px-4',
+      )}
+    >
+      <img
+        src={frameUrl}
+        alt=""
+        aria-hidden
+        className="absolute inset-0 h-full w-full object-fill pointer-events-none"
+      />
+      <div className="relative z-10 flex flex-col items-center justify-center text-center min-w-0 max-w-full">
+        <span
+          className={cn(
+            'font-semibold tracking-tight text-slate-900 truncate max-w-full drop-shadow-[0_1px_0_rgba(255,255,255,0.65)]',
+            compact ? 'text-[11px]' : 'text-xs',
+          )}
+        >
+          {title}
+        </span>
+        {itemId > 0 ? (
+          <span className="text-[10px] font-mono text-slate-700/80">#{itemId}</span>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function CollectiblesPage({
+  embedded = false,
+  game: propGame,
+}: {
+  embedded?: boolean
+  game?: CollectibleGame
+} = {}) {
   const params = useParams<{ game?: string }>()
-  const location = useLocation()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { bi, t } = useI18n()
+  const { bi, locale, t } = useI18n()
+  const zh = locale === 'zh'
 
-  const derived = resolveCollectibleGame(params.game, location.pathname)
-  const [game, setGame] = useState<CollectibleGame>(derived)
-  const [prevDerived, setPrevDerived] = useState(derived)
-  if (derived !== prevDerived) {
-    setPrevDerived(derived)
-    setGame(derived)
+  const derivedGame: CollectibleGame = propGame ?? (isCollectibleGame(params.game) ? params.game : 'chu3')
+  const [game, setGame] = useState<CollectibleGame>(derivedGame)
+  const [unlockAll, setUnlockAll] = useState<boolean>(() => readUnlockAll(derivedGame))
+  const [on9SubTab, setOn9SubTab] = useState<'loadout' | 'decks' | 'training' | 'intimacy'>('loadout')
+
+  // Loadout draft state
+  const [draft, setDraft] = useState<Record<string, number>>({})
+  const [charaSlotDraft, setCharaSlotDraft] = useState<number[] | null>(null)
+
+  // Modal state
+  const [modalTarget, setModalTarget] = useState<ModalTarget | null>(null)
+
+  const [prevDerivedGame, setPrevDerivedGame] = useState<CollectibleGame>(derivedGame)
+  if (derivedGame !== prevDerivedGame) {
+    setPrevDerivedGame(derivedGame)
+    setGame(derivedGame)
   }
 
-  const [tab, setTab] = useState('items')
-  const [equipField, setEquipField] = useState(EQUIP_FIELDS[derived][0].field)
-  const [equipValue, setEquipValue] = useState('')
-  const [unlockId, setUnlockId] = useState('')
-  const [unlockLevel, setUnlockLevel] = useState('1')
+  const [prevGameForReset, setPrevGameForReset] = useState<CollectibleGame>(game)
+  if (game !== prevGameForReset) {
+    setPrevGameForReset(game)
+    setUnlockAll(readUnlockAll(game))
+    setDraft({})
+    setCharaSlotDraft(null)
+    setModalTarget(null)
+  }
+  const [modalSearch, setModalSearch] = useState('')
+  const [modalPage, setModalPage] = useState(0)
+  const [modalOwnedFilter, setModalOwnedFilter] = useState<'all' | 'owned' | 'unowned'>('all')
+  const [modalWorksFilter, setModalWorksFilter] = useState<string>('ALL')
+  const [modalRarityFilter, setModalRarityFilter] = useState<string>('ALL')
+  const [showCustomId, setShowCustomId] = useState(false)
+  const [customIdInput, setCustomIdInput] = useState('')
+  const [chu3CharLevel, setChu3CharLevel] = useState('50')
 
-  // ONGEKI modals
-  const [trainingCard, setTrainingCard] = useState<{
-    cardId: number
-    level: number
-    maxLevel: number
-    exp: number
-    digitalStock: number
-    skillId: number
-    kaika: boolean
-    choKaika: boolean
-  } | null>(null)
+  // ONGEKI deck draft state & training/search
+  const [deckDrafts, setDeckDrafts] = useState<Record<number, { cardId1: number; cardId2: number; cardId3: number }>>({})
+  const [trainSearch, setTrainSearch] = useState('')
+  const [trainRarity, setTrainRarity] = useState<string>('ALL')
+  const [trainPage, setTrainPage] = useState(0)
+  const [trainingModal, setTrainingModal] = useState<CardTrainingForm | null>(null)
+  const [intimacyInputs, setIntimacyInputs] = useState<Record<number, number>>({})
+  const [outfitDrafts, setOutfitDrafts] = useState<Record<number, { costumeId: number; attachmentId: number }>>({})
 
-  const [outfitChar, setOutfitChar] = useState<{
-    characterId: number
-    intimateLevel: number
-    costumeId: number
-    attachmentId: number
-  } | null>(null)
+  const portraitInputRef = useRef<HTMLInputElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
 
-  const [deckEdit, setDeckEdit] = useState<OngekiDeckRow | null>(null)
-
-  // mai2 portrait upload
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const [portraitPreview, setPortraitPreview] = useState<string | null>(null)
-
+  // Queries
   const boxQuery = useQuery({
-    queryKey: ['collectibles', game, 'box'],
+    queryKey: ['user-box', game],
     queryFn: () => apiV2<GenericUserBox>(`/api/v2/game/${game}/user-box`),
   })
 
-  const portraitQuery = useQuery({
-    queryKey: ['mai2', 'portrait'],
-    queryFn: () => apiV2<{ hasPortrait: boolean; updatedAtMs: number }>('/api/v2/game/mai2/my-portrait'),
+  const chu3CatalogQuery = useQuery({
+    queryKey: ['collectible-catalog', 'chu3'],
+    enabled: game === 'chu3',
+    queryFn: loadChu3CollectibleCatalog,
+    staleTime: 10 * 60_000,
+  })
+
+  const mai2CatalogQuery = useQuery({
+    queryKey: ['collectible-catalog', 'mai2'],
     enabled: game === 'mai2',
+    queryFn: loadMai2CollectibleCatalog,
+    staleTime: 10 * 60_000,
   })
 
-  const equipMut = useMutation({
-    mutationFn: ({ field, value }: { field: string; value: string }) =>
-      apiV2(`/api/v2/game/${game}/user-detail-set`, { query: { field, value } }),
+  const on9CatalogQuery = useQuery({
+    queryKey: ['collectible-catalog', 'ongeki'],
+    enabled: game === 'ongeki',
+    queryFn: loadOn9CollectibleCatalog,
+    staleTime: 10 * 60_000,
+  })
+
+  const chu3FavQuery = useQuery({
+    queryKey: ['chu3', 'favorites'],
+    enabled: game === 'chu3',
+    queryFn: () => apiV2<Chu3FavoriteBox>('/api/v2/game/chu3/favorite/list'),
+  })
+
+  const portraitQuery = useQuery({
+    queryKey: ['mai2', 'my-portrait'],
+    enabled: game === 'mai2',
+    queryFn: () => apiV2<PortraitStatus>('/api/v2/game/mai2/my-portrait'),
+  })
+
+  const box = boxQuery.data
+  const serverUser = useMemo(() => (box?.user ?? {}) as Record<string, unknown>, [box])
+  const userItems = useMemo(() => (Array.isArray(box?.items) ? box.items : []), [box])
+  const ownedCharIds = useMemo(() => {
+    const fromIds = Array.isArray(box?.characters) ? box.characters : []
+    const fromRows = Array.isArray(box?.characterRows) ? box.characterRows.map((r) => r.characterId) : []
+    return [...new Set([...fromIds, ...fromRows])]
+  }, [box])
+
+  const charLevelMap = useMemo(() => {
+    const m = new Map<number, { level: number; awakening?: number; useCount?: number }>()
+    for (const r of box?.characterRows ?? []) {
+      m.set(r.characterId, {
+        level: r.level ?? 1,
+        awakening: r.awakening,
+        useCount: r.useCount,
+      })
+    }
+    return m
+  }, [box])
+
+  const on9OwnedCardMap = useMemo(
+    () => new Map((box?.cards ?? []).map((c) => [c.cardId, c] as const)),
+    [box],
+  )
+
+  const mergedUser = useMemo<Record<string, unknown>>(
+    () => ({ ...serverUser, ...draft }),
+    [serverUser, draft],
+  )
+
+  const serverCharaSlots = useMemo(() => parseMai2CharaSlots(serverUser.charaSlot), [serverUser.charaSlot])
+  const currentCharaSlots = charaSlotDraft ?? serverCharaSlots
+
+  const isCharaSlotDirty = useMemo(() => {
+    if (game !== 'mai2' || !charaSlotDraft) return false
+    return charaSlotDraft.some((id, i) => id !== (serverCharaSlots[i] ?? 0))
+  }, [game, charaSlotDraft, serverCharaSlots])
+
+  const dirtyFields = useMemo(() => {
+    const list: Array<{ field: string; value: string }> = []
+    for (const [k, v] of Object.entries(draft)) {
+      const serverVal = Number(serverUser[k] ?? 0) || 0
+      if (v !== serverVal) {
+        list.push({ field: k, value: String(v) })
+      }
+    }
+    if (isCharaSlotDirty && charaSlotDraft) {
+      list.push({ field: 'charaSlot', value: charaSlotDraft.join(',') })
+    }
+    return list
+  }, [draft, serverUser, isCharaSlotDirty, charaSlotDraft])
+
+  const isDirty = dirtyFields.length > 0
+
+  // Initialize ONGEKI deck / intimacy / outfit local drafts from server box
+  useEffect(() => {
+    if (game !== 'ongeki' || !box) return
+    const nextDecks: Record<number, { cardId1: number; cardId2: number; cardId3: number }> = {}
+    for (const deckId of [1, 2, 3]) {
+      const found = box.decks?.find((d) => d.deckId === deckId)
+      nextDecks[deckId] = {
+        cardId1: found?.cardId1 ?? 0,
+        cardId2: found?.cardId2 ?? 0,
+        cardId3: found?.cardId3 ?? 0,
+      }
+    }
+    setDeckDrafts(nextDecks)
+
+    const intMap: Record<number, number> = {}
+    const outMap: Record<number, { costumeId: number; attachmentId: number }> = {}
+    for (const row of box.characterRows ?? []) {
+      intMap[row.characterId] = row.intimateLevel ?? 1
+      outMap[row.characterId] = {
+        costumeId: row.costumeId ?? 0,
+        attachmentId: row.attachmentId ?? 0,
+      }
+    }
+    setIntimacyInputs(intMap)
+    setOutfitDrafts(outMap)
+  }, [game, box])
+
+  // Computed owned rows per game
+  const chu3Catalog: Chu3CollectibleCatalog | null = chu3CatalogQuery.data ?? null
+  const mai2Catalog: Mai2CollectibleCatalog | null = mai2CatalogQuery.data ?? null
+  const on9Catalog: On9CollectibleCatalog | null = on9CatalogQuery.data ?? null
+
+  const ownedRows = useMemo<CollectibleSelectRow[]>(() => {
+    if (!box) return []
+    if (game === 'chu3') {
+      const mates = box.mateRows ?? box.mates ?? []
+      return buildChu3OwnedRows(userItems, ownedCharIds, mates, serverUser, chu3Catalog)
+    }
+    if (game === 'mai2') {
+      const partners =
+        box.partners ?? (box.intimateRows ? box.intimateRows.map((r) => r.partnerId) : [])
+      return buildMai2OwnedRows(userItems, ownedCharIds, partners, serverUser, mai2Catalog)
+    }
+    const ownedCards = (box.cards ?? []).map((c) => c.cardId)
+    return buildOn9OwnedRows(userItems, ownedCards, ownedCharIds, serverUser, on9Catalog)
+  }, [box, game, userItems, ownedCharIds, serverUser, chu3Catalog, mai2Catalog, on9Catalog])
+
+  const ownedIdsByField = useMemo(() => {
+    const map = new Map<string, Set<number>>()
+    for (const row of ownedRows) {
+      map.set(row.field, new Set(row.options.map((o) => o.itemId)))
+    }
+    return map
+  }, [ownedRows])
+
+  const portraitSrc = useMemo(() => {
+    const st = portraitQuery.data
+    if (!st?.hasPortrait) return null
+    if (st.dataUrl) return st.dataUrl
+    return getPortraitUrl(st.updatedAtMs)
+  }, [portraitQuery.data])
+
+  // Sync page-level GSAP reveal when standalone
+  usePageEnter(pageRef, [embedded ? 'static' : game])
+
+  // Mutations
+  const saveLoadoutMut = useMutation({
+    mutationFn: async () => {
+      for (const item of dirtyFields) {
+        if (game === 'chu3' && item.field === 'characterId') {
+          const id = Number(item.value) || 0
+          if (id > 0 && !ownedIdsByField.get('characterId')?.has(id)) {
+            await apiV2('/api/v2/game/chu3/user-character-unlock', {
+              query: { characterId: id, level: Math.max(1, Number(chu3CharLevel) || 50) },
+            })
+          }
+        } else if (game === 'ongeki' && item.field === 'cardId') {
+          const id = Number(item.value) || 0
+          if (id > 0 && !ownedIdsByField.get('cardId')?.has(id)) {
+            await apiV2('/api/v2/game/ongeki/user-card-unlock', {
+              query: { cardId: id },
+            })
+          }
+        } else if (game === 'ongeki' && item.field === 'characterId') {
+          const id = Number(item.value) || 0
+          if (id > 0 && !ownedIdsByField.get('characterId')?.has(id)) {
+            await apiV2('/api/v2/game/ongeki/user-character-unlock', {
+              query: { characterId: id },
+            })
+          }
+        }
+        await apiV2(`/api/v2/game/${game}/user-detail-set`, {
+          query: { field: item.field, value: item.value },
+        })
+      }
+    },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['collectibles', game] })
-      toast.success(bi('已装备', 'Equipped'))
+      setDraft({})
+      setCharaSlotDraft(null)
+      void qc.invalidateQueries({ queryKey: ['user-box', game] })
+      void qc.invalidateQueries({ queryKey: ['game', game, 'summary'] })
+      toast.success(bi('外观与收藏品设置已保存', 'Loadout saved'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
   })
 
-  const unlockCharMut = useMutation({
-    mutationFn: ({ id, level }: { id: number; level?: number }) =>
-      game === 'chu3'
-        ? apiV2('/api/v2/game/chu3/user-character-unlock', { query: { characterId: id, level: level ?? 1 } })
-        : apiV2('/api/v2/game/ongeki/user-character-unlock', { query: { characterId: id } }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['collectibles', game] })
-      setUnlockId('')
-      toast.success(bi('角色已解锁', 'Character unlocked'))
+  const chu3CharUnlockMut = useMutation({
+    mutationFn: ({ characterId, level }: { characterId: number; level: number }) =>
+      apiV2<{ characterId: number; level: number; isNewUnlock: boolean }>('/api/v2/game/chu3/user-character-unlock', {
+        query: { characterId, level },
+      }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['user-box', 'chu3'] })
+      toast.success(
+        res.isNewUnlock
+          ? bi(`已解锁角色 #${res.characterId} (Lv.${res.level})`, `Unlocked #${res.characterId} (Lv.${res.level})`)
+          : bi(`角色 #${res.characterId} 等级已设为 Lv.${res.level}`, `Updated #${res.characterId} to Lv.${res.level}`),
+      )
     },
     onError: (err) => toast.error(getErrMessage(err)),
   })
 
-  const unlockCardMut = useMutation({
-    mutationFn: (cardId: number) =>
-      apiV2('/api/v2/game/ongeki/user-card-unlock', { query: { cardId } }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['collectibles', 'ongeki'] })
-      setUnlockId('')
-      toast.success(bi('卡牌已解锁', 'Card unlocked'))
-    },
-    onError: (err) => toast.error(getErrMessage(err)),
-  })
-
-  const saveTrainingMut = useMutation({
-    mutationFn: (c: NonNullable<typeof trainingCard>) =>
-      apiV2('/api/v2/game/ongeki/user-card-training-set', {
-        query: {
-          cardId: c.cardId,
-          level: c.level,
-          maxLevel: c.maxLevel,
-          exp: c.exp,
-          digitalStock: c.digitalStock,
-          skillId: c.skillId,
-          kaika: c.kaika ? 1 : 0,
-          choKaika: c.choKaika ? 1 : 0,
-        },
+  const chu3FavToggleMut = useMutation({
+    mutationFn: ({ id, isFav }: { id: number; isFav: boolean }) =>
+      apiV2(`/api/v2/game/chu3/favorite/${isFav ? 'remove' : 'add'}`, {
+        query: { kind: 3, id },
       }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['collectibles', 'ongeki'] })
-      setTrainingCard(null)
-      toast.success(bi('卡牌强化已保存', 'Card training saved'))
-    },
-    onError: (err) => toast.error(getErrMessage(err)),
-  })
-
-  const saveOutfitMut = useMutation({
-    mutationFn: async (c: NonNullable<typeof outfitChar>) => {
-      await apiV2('/api/v2/game/ongeki/user-character-intimate-set', {
-        query: { characterId: c.characterId, intimateLevel: c.intimateLevel },
-      })
-      await apiV2('/api/v2/game/ongeki/user-character-outfit-set', {
-        query: { characterId: c.characterId, costumeId: c.costumeId, attachmentId: c.attachmentId },
-      })
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['collectibles', 'ongeki'] })
-      setOutfitChar(null)
-      toast.success(bi('角色亲密度与换装已保存', 'Character outfit & intimacy saved'))
-    },
-    onError: (err) => toast.error(getErrMessage(err)),
-  })
-
-  const saveDeckMut = useMutation({
-    mutationFn: (d: OngekiDeckRow) =>
-      apiV2('/api/v2/game/ongeki/user-deck-set', {
-        query: { deckId: d.deckId, cardId1: d.cardId1, cardId2: d.cardId2, cardId3: d.cardId3 },
-      }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['collectibles', 'ongeki'] })
-      setDeckEdit(null)
-      toast.success(bi('编队已保存', 'Deck saved'))
+      void qc.invalidateQueries({ queryKey: ['chu3', 'favorites'] })
     },
     onError: (err) => toast.error(getErrMessage(err)),
   })
 
   const uploadPortraitMut = useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: async (file: File) => {
       const fd = new FormData()
       fd.append('file', file)
-      return apiV2('/api/v2/game/mai2/upload-portrait', { formData: fd })
+      return apiV2<{ ok?: boolean }>('/api/v2/game/mai2/upload-portrait', { formData: fd })
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['mai2', 'portrait'] })
-      toast.success(bi('头像已上传', 'Portrait uploaded'))
+      void qc.invalidateQueries({ queryKey: ['mai2', 'my-portrait'] })
+      setDraft((prev) => ({ ...prev, iconId: 10 }))
+      toast.success(bi('头像已上传并切至自定义头像 (#10)', 'Portrait uploaded & set to Icon #10'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
   })
 
-  const handleGameChange = (next: GameId) => {
-    if (next !== 'chu3' && next !== 'mai2' && next !== 'ongeki') return
-    setGame(next)
-    setTab('items')
-    setEquipField(EQUIP_FIELDS[next][0].field)
-    if (location.pathname.startsWith('/games/')) {
-      navigate(`/games/${next}/collection`)
-    } else if (location.pathname.startsWith('/collectibles')) {
-      navigate(next === 'chu3' ? '/collectibles' : `/collectibles/${next}`)
+  const on9UnlockCardMut = useMutation({
+    mutationFn: (cardId: number) =>
+      apiV2('/api/v2/game/ongeki/user-card-unlock', { query: { cardId } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['user-box', 'ongeki'] })
+      toast.success(bi('卡牌已解锁', 'Card unlocked'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const on9CardTrainingMut = useMutation({
+    mutationFn: (form: CardTrainingForm) =>
+      apiV2('/api/v2/game/ongeki/user-card-training-set', { query: { ...form } }),
+    onSuccess: () => {
+      setTrainingModal(null)
+      void qc.invalidateQueries({ queryKey: ['user-box', 'ongeki'] })
+      toast.success(bi('卡牌数值已更新', 'Card training saved'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const on9DeckSaveMut = useMutation({
+    mutationFn: async (deck: { deckId: number; cardId1: number; cardId2: number; cardId3: number }) => {
+      for (const cid of [deck.cardId1, deck.cardId2, deck.cardId3]) {
+        if (cid > 0 && !on9OwnedCardMap.has(cid)) {
+          await apiV2('/api/v2/game/ongeki/user-card-unlock', { query: { cardId: cid } })
+        }
+      }
+      return apiV2('/api/v2/game/ongeki/user-deck-set', { query: deck })
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['user-box', 'ongeki'] })
+      toast.success(bi('卡组已保存', 'Deck saved'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const on9IntimateSaveMut = useMutation({
+    mutationFn: ({ characterId, intimateLevel }: { characterId: number; intimateLevel: number }) =>
+      apiV2('/api/v2/game/ongeki/user-character-intimate-set', {
+        query: { characterId, intimateLevel },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['user-box', 'ongeki'] })
+      toast.success(bi('亲密度已更新', 'Intimacy updated'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const on9OutfitSaveMut = useMutation({
+    mutationFn: ({ characterId, costumeId, attachmentId }: { characterId: number; costumeId: number; attachmentId: number }) =>
+      apiV2('/api/v2/game/ongeki/user-character-outfit-set', {
+        query: { characterId, costumeId, attachmentId },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['user-box', 'ongeki'] })
+      toast.success(bi('服装与饰品已保存', 'Outfit saved'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  // Helpers
+  const resolveName = (field: string, itemId: number): string => {
+    if (game === 'chu3') return resolveChu3ItemName(field, itemId, chu3Catalog, bi('无', 'None'))
+    if (game === 'mai2') return resolveMai2ItemName(field, itemId, mai2Catalog)
+    return resolveOn9ItemName(field, itemId, on9Catalog)
+  }
+
+  const resolveImage = (field: string, itemId: number): string | null => {
+    if (game === 'chu3') return chu3CollectibleImageUrl(field, itemId, chu3Catalog)
+    if (game === 'mai2') {
+      if (field === 'iconId' && itemId === 10 && portraitSrc) return portraitSrc
+      return mai2CollectibleImageUrl(field, itemId, mai2Catalog, portraitQuery.data)
+    }
+    return on9CollectibleImageUrl(field, itemId, on9Catalog)
+  }
+
+  const hasImageForField = (field: string): boolean => {
+    if (game === 'chu3') return chu3CollectibleHasImage(field)
+    if (game === 'mai2') return mai2CollectibleHasImage(field)
+    return on9CollectibleHasImage(field)
+  }
+
+  const isWideField = (field: string): boolean => {
+    if (game === 'chu3') return chu3IsWidePreview(field)
+    if (game === 'mai2') return mai2IsWidePreview(field)
+    return on9IsWidePreview(field)
+  }
+
+  const openPicker = (target: ModalTarget) => {
+    setModalTarget(target)
+    setModalSearch('')
+    setModalPage(0)
+    setModalOwnedFilter('all')
+    setModalWorksFilter('ALL')
+    setModalRarityFilter('ALL')
+    setShowCustomId(false)
+
+    let currentVal = 0
+    if (target.kind === 'field') {
+      currentVal = Number(mergedUser[target.field] ?? 0) || 0
+    } else if (target.kind === 'mai2CharaSlot') {
+      currentVal = currentCharaSlots[target.slotIndex] ?? 0
+    } else {
+      currentVal = deckDrafts[target.deckId]?.[target.slotKey] ?? 0
+    }
+    setCustomIdInput(currentVal ? String(currentVal) : '')
+    if (game === 'chu3' && target.kind === 'field' && target.field === 'characterId' && currentVal > 0) {
+      setChu3CharLevel(String(charLevelMap.get(currentVal)?.level ?? 50))
     }
   }
 
-  const handlePortraitFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setPortraitPreview(URL.createObjectURL(file))
-    uploadPortraitMut.mutate(file)
+  const applySelection = (itemId: number) => {
+    if (!modalTarget) return
+    if (modalTarget.kind === 'field') {
+      setDraft((prev) => ({ ...prev, [modalTarget.field]: itemId }))
+    } else if (modalTarget.kind === 'mai2CharaSlot') {
+      const next = [...currentCharaSlots]
+      while (next.length < 5) next.push(0)
+      next[modalTarget.slotIndex] = itemId
+      setCharaSlotDraft(next)
+    } else {
+      const { deckId, slotKey } = modalTarget
+      setDeckDrafts((prev) => ({
+        ...prev,
+        [deckId]: {
+          ...(prev[deckId] ?? { cardId1: 0, cardId2: 0, cardId3: 0 }),
+          [slotKey]: itemId,
+        },
+      }))
+    }
+    setModalTarget(null)
   }
 
-  const box = boxQuery.data
-  const items = box?.items ?? []
-  const charRows = box?.characterRows ?? []
-  const cards = box?.cards ?? []
-  const decks = box?.decks ?? []
+  // Modal options list
+  const modalLogicalField = useMemo(() => {
+    if (!modalTarget) return ''
+    if (modalTarget.kind === 'field') return modalTarget.field
+    if (modalTarget.kind === 'mai2CharaSlot') return 'charaSlot'
+    return 'cardId'
+  }, [modalTarget])
 
-  const pageRef = useRef<HTMLDivElement>(null)
-  usePageEnter(pageRef, [game, boxQuery.isLoading])
+  const modalCurrentValue = useMemo(() => {
+    if (!modalTarget) return 0
+    if (modalTarget.kind === 'field') return Number(mergedUser[modalTarget.field] ?? 0) || 0
+    if (modalTarget.kind === 'mai2CharaSlot') return currentCharaSlots[modalTarget.slotIndex] ?? 0
+    return deckDrafts[modalTarget.deckId]?.[modalTarget.slotKey] ?? 0
+  }, [modalTarget, mergedUser, currentCharaSlots, deckDrafts])
 
-  if (boxQuery.isLoading) return <PageSkeleton />
+  const modalAllOptions = useMemo<CollectibleOption[]>(() => {
+    if (!modalTarget) return []
+    if (!unlockAll) {
+      return ownedRows.find((r) => r.field === modalLogicalField)?.options ?? []
+    }
+    let catalogOpts: CollectibleOption[] = []
+    if (game === 'chu3' && chu3Catalog) {
+      catalogOpts = buildChu3CatalogOptions(modalLogicalField, chu3Catalog)
+    } else if (game === 'mai2' && mai2Catalog) {
+      catalogOpts = buildMai2CatalogOptions(modalLogicalField, mai2Catalog)
+    } else if (game === 'ongeki' && on9Catalog) {
+      catalogOpts = buildOn9CatalogOptions(modalLogicalField, on9Catalog, mergedUser)
+    }
+    const map = new Map<number, CollectibleOption>()
+    for (const o of ownedRows.find((r) => r.field === modalLogicalField)?.options ?? []) {
+      map.set(o.itemId, o)
+    }
+    for (const o of catalogOpts) {
+      if (!map.has(o.itemId)) map.set(o.itemId, o)
+    }
+    if (modalLogicalField === 'mateId' && game === 'chu3' && !map.has(CHU3_MATE_NONE_ID)) {
+      map.set(CHU3_MATE_NONE_ID, { itemId: CHU3_MATE_NONE_ID, name: bi('无', 'None') })
+    }
+    return [...map.values()]
+  }, [modalTarget, unlockAll, ownedRows, modalLogicalField, game, chu3Catalog, mai2Catalog, on9Catalog, mergedUser, bi])
+
+  const chu3WorksList = useMemo(() => {
+    if (game !== 'chu3' || modalLogicalField !== 'characterId' || !chu3Catalog) return []
+    const works = new Set<string>()
+    for (const c of chu3Catalog.character) {
+      if (c.worksName) works.add(c.worksName)
+    }
+    return [...works]
+  }, [game, modalLogicalField, chu3Catalog])
+
+  const modalFilteredOptions = useMemo(() => {
+    const ownedSet = ownedIdsByField.get(modalLogicalField) ?? new Set<number>()
+    const q = modalSearch.trim().toLowerCase()
+    return modalAllOptions.filter((opt) => {
+      const isOwned = ownedSet.has(opt.itemId) || opt.itemId === 0 || opt.itemId === CHU3_MATE_NONE_ID
+      if (unlockAll && modalOwnedFilter === 'owned' && !isOwned) return false
+      if (unlockAll && modalOwnedFilter === 'unowned' && isOwned) return false
+
+      if (game === 'chu3' && modalLogicalField === 'characterId' && modalWorksFilter !== 'ALL') {
+        const meta = chu3Catalog?.byKey.chara?.[String(opt.itemId)]
+        if (meta?.worksName !== modalWorksFilter) return false
+      }
+      if (game === 'ongeki' && modalLogicalField === 'cardId' && modalRarityFilter !== 'ALL') {
+        const meta = on9Catalog?.byKey.card?.[String(opt.itemId)]
+        if (meta?.rarity !== modalRarityFilter) return false
+      }
+      if (!q) return true
+      if (String(opt.itemId).includes(q)) return true
+      if (opt.name.toLowerCase().includes(q)) return true
+      if (game === 'chu3' && modalLogicalField === 'characterId') {
+        const meta = chu3Catalog?.byKey.chara?.[String(opt.itemId)]
+        if (meta?.worksName?.toLowerCase().includes(q)) return true
+      }
+      if (game === 'ongeki' && modalLogicalField === 'cardId') {
+        const meta = on9Catalog?.byKey.card?.[String(opt.itemId)]
+        if (meta?.charaName?.toLowerCase().includes(q)) return true
+      }
+      return false
+    })
+  }, [
+    modalAllOptions,
+    ownedIdsByField,
+    modalLogicalField,
+    unlockAll,
+    modalOwnedFilter,
+    modalSearch,
+    game,
+    modalWorksFilter,
+    chu3Catalog,
+    modalRarityFilter,
+    on9Catalog,
+  ])
+
+  const modalPageSize = hasImageForField(modalLogicalField) ? 12 : 24
+  const modalTotalPages = Math.max(1, Math.ceil(modalFilteredOptions.length / modalPageSize))
+  const modalPagedOptions = modalFilteredOptions.slice(
+    modalPage * modalPageSize,
+    (modalPage + 1) * modalPageSize,
+  )
+
+  useEffect(() => {
+    setModalPage(0)
+  }, [modalSearch, modalOwnedFilter, modalWorksFilter, modalRarityFilter])
+
+  // ONGEKI Card Training combined list
+  const on9TrainingRows = useMemo(() => {
+    if (game !== 'ongeki') return []
+    const q = trainSearch.trim().toLowerCase()
+    const list: Array<{ cardId: number; meta?: On9CardCatalogMeta; owned?: NonNullable<GenericUserBox['cards']>[number] }> = []
+    if (unlockAll && on9Catalog?.card.length) {
+      const seen = new Set<number>()
+      for (const meta of on9Catalog.card) {
+        seen.add(meta.id)
+        list.push({ cardId: meta.id, meta, owned: on9OwnedCardMap.get(meta.id) })
+      }
+      for (const owned of box?.cards ?? []) {
+        if (!seen.has(owned.cardId)) {
+          list.push({ cardId: owned.cardId, meta: on9Catalog.byKey.card?.[String(owned.cardId)], owned })
+        }
+      }
+    } else {
+      for (const owned of box?.cards ?? []) {
+        list.push({ cardId: owned.cardId, meta: on9Catalog?.byKey.card?.[String(owned.cardId)], owned })
+      }
+    }
+
+    return list.filter((item) => {
+      if (trainRarity !== 'ALL' && item.meta?.rarity !== trainRarity) return false
+      if (!q) return true
+      if (String(item.cardId).includes(q)) return true
+      if (item.meta?.name?.toLowerCase().includes(q)) return true
+      if (item.meta?.charaName?.toLowerCase().includes(q)) return true
+      return false
+    })
+  }, [game, trainSearch, trainRarity, unlockAll, on9Catalog, on9OwnedCardMap, box])
+
+  const TRAIN_PAGE_SIZE = 12
+  const trainTotalPages = Math.max(1, Math.ceil(on9TrainingRows.length / TRAIN_PAGE_SIZE))
+  const trainPagedRows = on9TrainingRows.slice(trainPage * TRAIN_PAGE_SIZE, (trainPage + 1) * TRAIN_PAGE_SIZE)
+
+  // ONGEKI characters for intimacy/outfit
+  const on9IntimacyCharas = useMemo(() => {
+    if (game !== 'ongeki') return []
+    const ids = new Set<number>(ownedCharIds.filter((id) => isOn9EquippableChara(id, on9Catalog?.byKey.chara?.[String(id)])))
+    if (unlockAll && on9Catalog) {
+      for (const c of on9Catalog.chara) {
+        if (isOn9EquippableChara(c.id, c)) ids.add(c.id)
+      }
+    }
+    return [...ids].sort((a, b) => a - b)
+  }, [game, ownedCharIds, unlockAll, on9Catalog])
+
+  const handleGameChange = (next: GameId) => {
+    if (!isCollectibleGame(next)) return
+    setGame(next)
+    if (!embedded) navigate(`/games/${next}/collection`)
+  }
+
+  const fieldOrder: readonly string[] =
+    game === 'chu3'
+      ? CHU3_APPEARANCE_FIELD_ORDER
+      : game === 'mai2'
+        ? MAI2_MODAL_FIELDS
+        : ON9_APPEARANCE_FIELD_ORDER
+
+  const chu3FavCharSet = useMemo(() => new Set(chu3FavQuery.data?.character ?? []), [chu3FavQuery.data?.character])
+
+  if (boxQuery.isLoading) {
+    return <PageSkeleton />
+  }
+
+  const handleMaxOutCard = (cardId: number, currentSkillId?: number) => {
+    on9CardTrainingMut.mutate({
+      cardId,
+      level: 70,
+      maxLevel: 70,
+      exp: 999999,
+      digitalStock: 5,
+      skillId: currentSkillId || on9Catalog?.byKey.card?.[String(cardId)]?.choKaikaSkillId || 1,
+      kaika: 1,
+      choKaika: 1,
+    })
+  }
 
   return (
     <div ref={pageRef} className="space-y-5">
-      <PageHeader
-        title={bi('收藏品与装扮', 'Collectibles & Loadout')}
-        badge={<GameIcon game={game} size={20} />}
-        actions={
-          <GameSwitcher
-            value={game}
-            onChange={handleGameChange}
-            allowedGames={['chu3', 'mai2', 'ongeki']}
-          />
-        }
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('收藏品与外观', 'Collectibles & Loadout')}
+          badge={<GameIcon game={game} size={20} />}
+          actions={
+            <GameSwitcher
+              value={game}
+              onChange={handleGameChange}
+              allowedGames={['chu3', 'mai2', 'ongeki']}
+            />
+          }
+        />
+      ) : null}
 
-      {/* Quick Equip Bar */}
-      <Card padding="sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-40">
-            <Select value={equipField} onChange={(e) => setEquipField(e.target.value)}>
-              {EQUIP_FIELDS[game].map((opt) => (
-                <option key={opt.field} value={opt.field}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Input
-            value={equipValue}
-            onChange={(e) => setEquipValue(e.target.value)}
-            placeholder={bi('输入物品 / 角色 ID', 'Enter item / character ID')}
-            className="w-48 font-mono"
+      {/* Control Strip: Free Selection Switch + Save / Reset */}
+      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <label className="flex items-center gap-2.5 cursor-pointer select-none">
+          <Switch
+            checked={unlockAll}
+            onCheckedChange={(checked) => {
+              setUnlockAll(checked)
+              writeUnlockAll(game, checked)
+            }}
+            label={bi('允许选择未拥有收藏品', 'Allow selecting unowned items')}
           />
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
+            <LockOpen className="h-3.5 w-3.5 text-accent" />
+            {bi('可自由选择全部收藏品（含未拥有）', 'Allow any collectible (even if unowned)')}
+          </span>
+        </label>
+
+        <div className="flex items-center gap-2">
+          {isDirty ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={saveLoadoutMut.isPending}
+              onClick={() => {
+                setDraft({})
+                setCharaSlotDraft(null)
+              }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {bi('重置', 'Reset')}
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="primary"
-            loading={equipMut.isPending}
-            disabled={!equipValue.trim()}
-            onClick={() => equipMut.mutate({ field: equipField, value: equipValue.trim() })}
+            disabled={!isDirty}
+            loading={saveLoadoutMut.isPending}
+            onClick={() => saveLoadoutMut.mutate()}
           >
-            <Check className="h-3.5 w-3.5" />
-            {bi('快速装备', 'Equip')}
+            <Save className="h-3.5 w-3.5" />
+            {bi('保存更改', 'Save Changes')}
+            {isDirty ? <span className="ml-0.5 font-mono">({dirtyFields.length})</span> : null}
           </Button>
         </div>
       </Card>
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabList>
-          <Tab value="items" badge={items.length}>
-            <Layers className="h-3.5 w-3.5" />
-            {bi('道具', 'Items')}
-          </Tab>
-          <Tab value="characters" badge={charRows.length}>
-            <User className="h-3.5 w-3.5" />
-            {bi('角色', 'Characters')}
-          </Tab>
-          {game === 'ongeki' ? (
-            <Tab value="decks" badge={decks.length}>
+      {/* ONGEKI has sub-tabs; CHU3 and MAI2 go straight to rich loadout grids */}
+      {game === 'ongeki' ? (
+        <Tabs value={on9SubTab} onValueChange={(v) => setOn9SubTab(v as typeof on9SubTab)} variant="pill">
+          <TabList>
+            <Tab value="loadout">
               <Sparkles className="h-3.5 w-3.5" />
-              {bi('卡组与强化', 'Decks & Cards')}
+              {bi('外观装备', 'Loadout')}
             </Tab>
-          ) : null}
-          {game === 'mai2' ? (
-            <Tab value="portrait">
-              <ImageIcon className="h-3.5 w-3.5" />
-              {bi('自定义头像', 'Portrait')}
+            <Tab value="decks" badge={3}>
+              <Layers className="h-3.5 w-3.5" />
+              {bi('卡组编队', 'Decks')}
             </Tab>
-          ) : null}
-        </TabList>
+            <Tab value="training" badge={box?.cards?.length ?? 0}>
+              <Swords className="h-3.5 w-3.5" />
+              {bi('卡牌强化', 'Card Training')}
+            </Tab>
+            <Tab value="intimacy" badge={on9IntimacyCharas.length}>
+              <Heart className="h-3.5 w-3.5" />
+              {bi('亲密度与换装', 'Intimacy & Outfit')}
+            </Tab>
+          </TabList>
 
-        {/* ── ITEMS ── */}
-        <TabPanel value="items" className="space-y-4">
-          {items.length === 0 ? (
-            <EmptyState title={bi('暂无道具记录', 'No collectible items')} />
-          ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {items.map((item, idx) => (
-                <Card key={`${item.itemKind}-${item.itemId}-${idx}`} padding="sm" className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-mono font-semibold text-fg">
-                      ID #{item.itemId ?? idx}
-                    </div>
-                    <div className="text-[11px] text-fg-subtle tabular-nums">
-                      Kind {item.itemKind ?? 0} · Stock {fmtNumber(item.stock ?? 1)}
-                    </div>
-                  </div>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() => {
-                      if (item.itemId != null) {
-                        equipMut.mutate({ field: equipField, value: String(item.itemId) })
+          <TabPanel value="loadout" className="space-y-4">
+            <LoadoutGrid
+              game={game}
+              fields={fieldOrder}
+              mergedUser={mergedUser}
+              serverUser={serverUser}
+              draft={draft}
+              zh={zh}
+              bi={bi}
+              charLevelMap={charLevelMap}
+              resolveName={resolveName}
+              resolveImage={resolveImage}
+              hasImageForField={hasImageForField}
+              isWideField={isWideField}
+              chu3Catalog={chu3Catalog}
+              onPick={(field) => openPicker({ kind: 'field', field })}
+            />
+          </TabPanel>
+
+          <TabPanel value="decks" className="space-y-4">
+            <div className="grid gap-4 lg:grid-cols-3">
+              {[1, 2, 3].map((deckId) => {
+                const d = deckDrafts[deckId] ?? { cardId1: 0, cardId2: 0, cardId3: 0 }
+                return (
+                  <Card key={deckId} className="space-y-3">
+                    <SectionHeader
+                      title={`Deck ${deckId}`}
+                      action={
+                        <Button
+                          size="xs"
+                          variant="primary"
+                          loading={on9DeckSaveMut.isPending}
+                          onClick={() => on9DeckSaveMut.mutate({ deckId, ...d })}
+                        >
+                          <Save className="h-3 w-3" />
+                          {t('common.save')}
+                        </Button>
                       }
-                    }}
-                  >
-                    {bi('装备', 'Equip')}
-                  </Button>
-                </Card>
-              ))}
+                    />
+                    <div className="space-y-2">
+                      {(['cardId1', 'cardId2', 'cardId3'] as const).map((slotKey, idx) => {
+                        const cid = d[slotKey]
+                        const cardMeta = on9Catalog?.byKey.card?.[String(cid)]
+                        const cardStat = on9OwnedCardMap.get(cid)
+                        const img = resolveImage('cardId', cid)
+                        return (
+                          <div
+                            key={slotKey}
+                            className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-subtle/40 p-2"
+                          >
+                            {img ? (
+                              <img
+                                src={img}
+                                alt=""
+                                className="h-11 w-11 rounded-md border border-border object-cover shrink-0"
+                              />
+                            ) : (
+                              <div className="h-11 w-11 rounded-md border border-border bg-surface flex items-center justify-center text-[11px] font-mono text-fg-subtle shrink-0">
+                                S{idx + 1}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] font-mono text-fg-subtle">Slot {idx + 1}</span>
+                                {cardMeta?.rarity ? (
+                                  <Badge tone={rarityTone(cardMeta.rarity)}>{cardMeta.rarity}</Badge>
+                                ) : null}
+                                {cardStat?.level ? (
+                                  <Badge tone="neutral" mono>
+                                    Lv.{cardStat.level}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <div className="text-xs font-medium text-fg truncate">
+                                {cid > 0 ? resolveName('cardId', cid) : bi('空槽位', 'Empty')}
+                              </div>
+                            </div>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() => openPicker({ kind: 'on9DeckSlot', deckId, slotKey })}
+                            >
+                              {bi('更改', 'Change')}
+                            </Button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </Card>
+                )
+              })}
             </div>
-          )}
-        </TabPanel>
+          </TabPanel>
 
-        {/* ── CHARACTERS ── */}
-        <TabPanel value="characters" className="space-y-4">
-          {game !== 'mai2' ? (
-            <Card padding="sm" className="flex flex-wrap items-center gap-2">
-              <Input
-                value={unlockId}
-                onChange={(e) => setUnlockId(e.target.value)}
-                placeholder={bi('角色 ID', 'Character ID')}
-                className="w-36 font-mono"
-              />
-              {game === 'chu3' ? (
+          <TabPanel value="training" className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex-1 min-w-[200px]">
                 <Input
-                  value={unlockLevel}
-                  onChange={(e) => setUnlockLevel(e.target.value)}
-                  placeholder="Lv"
-                  className="w-20 font-mono"
+                  value={trainSearch}
+                  onChange={(e) => {
+                    setTrainSearch(e.target.value)
+                    setTrainPage(0)
+                  }}
+                  leadingIcon={<Search className="h-3.5 w-3.5" />}
+                  placeholder={bi('搜索卡牌名称、角色或 ID...', 'Search card name, character or ID...')}
                 />
-              ) : null}
-              <Button
-                size="sm"
-                variant="outline"
-                loading={unlockCharMut.isPending}
-                disabled={!Number(unlockId)}
-                onClick={() => unlockCharMut.mutate({ id: Number(unlockId), level: Number(unlockLevel) || 1 })}
-              >
-                <LockOpen className="h-3.5 w-3.5" />
-                {bi('解锁角色', 'Unlock Character')}
-              </Button>
-            </Card>
-          ) : null}
+              </div>
+              <div className="flex items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1">
+                {['ALL', 'SSR', 'SR', 'R', 'N'].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setTrainRarity(r)
+                      setTrainPage(0)
+                    }}
+                    className={cn(
+                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                      trainRarity === r ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
+                    )}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          {charRows.length === 0 ? (
-            <EmptyState title={bi('暂无已解锁角色', 'No characters unlocked')} />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {charRows.map((c) => (
-                <Card key={c.characterId} padding="sm" className="flex items-center gap-3">
-                  <img
-                    src={avatarSvg(c.characterId, `C${c.characterId % 100}`)}
-                    alt={`#${c.characterId}`}
-                    className="h-11 w-11 rounded-md border border-border shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-mono font-semibold text-fg">#{c.characterId}</span>
-                      {c.level != null ? <Badge tone="neutral" mono>Lv.{c.level}</Badge> : null}
-                      {c.awakening != null ? <Badge tone="info" mono>★{c.awakening}</Badge> : null}
+            {trainPagedRows.length === 0 ? (
+              <EmptyState title={bi('没有匹配的卡牌', 'No matching cards')} />
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {trainPagedRows.map(({ cardId, meta, owned }) => {
+                    const img = resolveImage('cardId', cardId)
+                    const isChoKaika = Boolean(owned?.choKaikaDate && !owned.choKaikaDate.startsWith('0000'))
+                    const isKaika = Boolean(owned?.kaikaDate && !owned.kaikaDate.startsWith('0000'))
+                    return (
+                      <Card key={cardId} padding="sm" className="flex items-start gap-3">
+                        {img ? (
+                          <img
+                            src={img}
+                            alt={meta?.name ?? `#${cardId}`}
+                            className="h-14 w-14 rounded-lg border border-border object-cover shrink-0"
+                          />
+                        ) : null}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {meta?.rarity ? <Badge tone={rarityTone(meta.rarity)}>{meta.rarity}</Badge> : null}
+                            {meta?.attribute ? <Badge tone="neutral">{meta.attribute}</Badge> : null}
+                            <span className="text-[11px] font-mono text-fg-subtle">#{cardId}</span>
+                          </div>
+                          <div className="text-xs font-semibold text-fg truncate">
+                            {meta?.name ?? `#${cardId}`}
+                          </div>
+                          {owned ? (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted font-mono">
+                              <span>
+                                Lv.{owned.level ?? 1}/{owned.maxLevel ?? 70}
+                              </span>
+                              <span>·</span>
+                              <span>Stock {owned.digitalStock ?? 0}</span>
+                              {isChoKaika ? (
+                                <Badge tone="warning">{bi('超开花', 'ChoKaika')}</Badge>
+                              ) : isKaika ? (
+                                <Badge tone="info">{bi('开花', 'Kaika')}</Badge>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <Badge tone="neutral">{bi('未拥有', 'Unowned')}</Badge>
+                          )}
+                          <div className="flex items-center gap-1.5 pt-0.5">
+                            {owned ? (
+                              <>
+                                <Button
+                                  size="xs"
+                                  variant="primary"
+                                  disabled={on9CardTrainingMut.isPending}
+                                  onClick={() => handleMaxOutCard(cardId, owned.skillId)}
+                                >
+                                  <Wand2 className="h-3 w-3" />
+                                  {bi('一键拉满', 'Max')}
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setTrainingModal({
+                                      cardId,
+                                      level: owned.level ?? 1,
+                                      maxLevel: owned.maxLevel ?? 70,
+                                      exp: owned.exp ?? 0,
+                                      digitalStock: owned.digitalStock ?? 1,
+                                      skillId: owned.skillId ?? 1,
+                                      kaika: isKaika ? 1 : 0,
+                                      choKaika: isChoKaika ? 1 : 0,
+                                    })
+                                  }
+                                >
+                                  {bi('编辑', 'Edit')}
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                loading={on9UnlockCardMut.isPending}
+                                onClick={() => on9UnlockCardMut.mutate(cardId)}
+                              >
+                                <Unlock className="h-3 w-3" />
+                                {bi('解锁卡牌', 'Unlock')}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </Card>
+                    )
+                  })}
+                </div>
+                <Pagination
+                  page={trainPage}
+                  totalPages={trainTotalPages}
+                  total={on9TrainingRows.length}
+                  onPageChange={setTrainPage}
+                />
+              </>
+            )}
+          </TabPanel>
+
+          <TabPanel value="intimacy" className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-2">
+              {on9IntimacyCharas.map((charaId) => {
+                const name = resolveName('characterId', charaId)
+                const img = resolveImage('characterId', charaId)
+                const intVal = intimacyInputs[charaId] ?? 1
+                const outfit = outfitDrafts[charaId] ?? { costumeId: 0, attachmentId: 0 }
+                const costumes = (on9Catalog?.costume ?? []).filter(
+                  (c) => !c.charaId || Number(c.charaId) === charaId,
+                )
+                const attachments = (on9Catalog?.attachment ?? []).filter(
+                  (a) => !a.attachCharaIds || a.attachCharaIds.includes(charaId),
+                )
+                return (
+                  <Card key={charaId} className="space-y-3">
+                    <div className="flex items-center gap-3">
+                      {img ? (
+                        <img
+                          src={img}
+                          alt={name}
+                          className="h-12 w-12 rounded-lg border border-border object-cover shrink-0"
+                        />
+                      ) : null}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-fg truncate">{name}</div>
+                        <div className="text-[11px] font-mono text-fg-subtle">#{charaId}</div>
+                      </div>
+                      <Badge tone="accent" mono>
+                        Intimacy {intVal}
+                      </Badge>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-fg-subtle tabular-nums">
-                      {c.intimateLevel != null ? `${bi('亲密度', 'Intimacy')} ${c.intimateLevel}` : null}
-                      {c.useCount != null ? ` · ${c.useCount} ${bi('次', 'uses')}` : null}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1 shrink-0">
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      onClick={() =>
-                        equipMut.mutate({
-                          field: game === 'mai2' ? 'partnerId' : 'characterId',
-                          value: String(c.characterId),
-                        })
-                      }
-                    >
-                      {bi('装备', 'Equip')}
-                    </Button>
-                    {game === 'ongeki' ? (
+
+                    <div className="flex items-end gap-2">
+                      <Field label={bi('亲密度等级', 'Intimacy Level')} className="flex-1">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={9999}
+                          className="font-mono"
+                          value={intVal}
+                          onChange={(e) =>
+                            setIntimacyInputs((prev) => ({
+                              ...prev,
+                              [charaId]: Math.max(0, Number(e.target.value) || 0),
+                            }))
+                          }
+                        />
+                      </Field>
                       <Button
-                        size="xs"
-                        variant="ghost"
+                        size="sm"
+                        variant="outline"
                         onClick={() =>
-                          setOutfitChar({
-                            characterId: c.characterId,
-                            intimateLevel: c.intimateLevel ?? 0,
-                            costumeId: c.costumeId ?? 0,
-                            attachmentId: c.attachmentId ?? 0,
-                          })
+                          setIntimacyInputs((prev) => ({ ...prev, [charaId]: intVal + 10 }))
                         }
                       >
-                        {bi('换装', 'Outfit')}
+                        +10
                       </Button>
-                    ) : null}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabPanel>
-
-        {/* ── ONGEKI DECKS & CARDS ── */}
-        {game === 'ongeki' ? (
-          <TabPanel value="decks" className="space-y-5">
-            <Card className="space-y-3">
-              <SectionHeader
-                title={bi('编队配置', 'Decks')}
-                action={
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() => setDeckEdit({ deckId: decks.length + 1, cardId1: 1001, cardId2: 1002, cardId3: 1003 })}
-                  >
-                    {bi('编辑编队', 'Edit Deck')}
-                  </Button>
-                }
-              />
-              {decks.length === 0 ? (
-                <div className="text-xs text-fg-subtle">{t('common.empty')}</div>
-              ) : (
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {decks.map((d) => (
-                    <div
-                      key={d.deckId}
-                      className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle/40 p-2.5"
-                    >
-                      <div>
-                        <div className="text-xs font-semibold text-fg">Deck #{d.deckId}</div>
-                        <div className="mt-1 flex items-center gap-1 font-mono text-[11px] text-fg-muted">
-                          <Badge tone="neutral" mono>#{d.cardId1}</Badge>
-                          <Badge tone="neutral" mono>#{d.cardId2}</Badge>
-                          <Badge tone="neutral" mono>#{d.cardId3}</Badge>
-                        </div>
-                      </div>
-                      <Button size="xs" variant="outline" onClick={() => setDeckEdit({ ...d })}>
-                        {t('common.edit')}
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={on9IntimateSaveMut.isPending}
+                        onClick={() =>
+                          on9IntimateSaveMut.mutate({ characterId: charaId, intimateLevel: intVal })
+                        }
+                      >
+                        {t('common.save')}
                       </Button>
                     </div>
-                  ))}
-                </div>
-              )}
-            </Card>
 
-            <Card className="space-y-3">
-              <SectionHeader
-                title={bi('已拥有卡牌与强化', 'Owned Cards & Training')}
-                action={
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      value={unlockId}
-                      onChange={(e) => setUnlockId(e.target.value)}
-                      placeholder="Card ID"
-                      className="w-28 h-7 text-xs font-mono"
-                    />
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      loading={unlockCardMut.isPending}
-                      disabled={!Number(unlockId)}
-                      onClick={() => unlockCardMut.mutate(Number(unlockId))}
-                    >
-                      <LockOpen className="h-3 w-3" />
-                      {bi('解锁', 'Unlock')}
-                    </Button>
-                  </div>
-                }
-              />
-              {cards.length === 0 ? (
-                <EmptyState title={bi('暂无卡牌数据', 'No cards')} />
-              ) : (
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {cards.map((card) => (
-                    <div
-                      key={card.cardId}
-                      className="flex items-center justify-between gap-2 rounded-md border border-border p-2.5"
-                    >
-                      <div>
-                        <div className="text-xs font-mono font-semibold text-fg">Card #{card.cardId}</div>
-                        <div className="text-[11px] text-fg-subtle tabular-nums">
-                          Lv.{card.level ?? 1}/{card.maxLevel ?? 70} · Stock {card.digitalStock ?? 1}
-                        </div>
+                    <div className="grid gap-2 sm:grid-cols-2 items-end border-t border-border pt-3">
+                      <Field label={bi('服装', 'Costume')}>
+                        <Select
+                          value={String(outfit.costumeId)}
+                          onChange={(e) =>
+                            setOutfitDrafts((prev) => ({
+                              ...prev,
+                              [charaId]: { ...outfit, costumeId: Number(e.target.value) || 0 },
+                            }))
+                          }
+                        >
+                          <option value="0">—</option>
+                          {costumes.map((c) => (
+                            <option key={c.id} value={String(c.id)}>
+                              {c.name} (#{c.id})
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field label={bi('饰品', 'Attachment')}>
+                        <Select
+                          value={String(outfit.attachmentId)}
+                          onChange={(e) =>
+                            setOutfitDrafts((prev) => ({
+                              ...prev,
+                              [charaId]: { ...outfit, attachmentId: Number(e.target.value) || 0 },
+                            }))
+                          }
+                        >
+                          <option value="0">—</option>
+                          {attachments.map((a) => (
+                            <option key={a.id} value={String(a.id)}>
+                              {a.name} (#{a.id})
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <div className="sm:col-span-2 flex justify-end">
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          loading={on9OutfitSaveMut.isPending}
+                          onClick={() =>
+                            on9OutfitSaveMut.mutate({
+                              characterId: charaId,
+                              costumeId: outfit.costumeId,
+                              attachmentId: outfit.attachmentId,
+                            })
+                          }
+                        >
+                          <Save className="h-3 w-3" />
+                          {bi('保存换装', 'Save Outfit')}
+                        </Button>
                       </div>
+                    </div>
+                  </Card>
+                )
+              })}
+            </div>
+          </TabPanel>
+        </Tabs>
+      ) : (
+        <div className="space-y-5">
+          {/* Equipped Loadout Grid */}
+          <LoadoutGrid
+            game={game}
+            fields={fieldOrder}
+            mergedUser={mergedUser}
+            serverUser={serverUser}
+            draft={draft}
+            zh={zh}
+            bi={bi}
+            charLevelMap={charLevelMap}
+            resolveName={resolveName}
+            resolveImage={resolveImage}
+            hasImageForField={hasImageForField}
+            isWideField={isWideField}
+            chu3Catalog={chu3Catalog}
+            onPick={(field) => openPicker({ kind: 'field', field })}
+          />
+
+          {/* maimai DX 5-slot charaSlot team & Cabinet Portrait uploader */}
+          {game === 'mai2' ? (
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Card className="lg:col-span-2 space-y-3">
+                <SectionHeader
+                  title={bi('旅行伙伴编队 (charaSlot)', 'Character Team Slots')}
+                  meta={isCharaSlotDirty ? bi('有未保存更改', 'Unsaved') : undefined}
+                />
+                <div className="grid gap-2.5 grid-cols-2 sm:grid-cols-5">
+                  {Array.from({ length: 5 }, (_, idx) => {
+                    const cid = currentCharaSlots[idx] ?? 0
+                    const img = resolveImage('charaSlot', cid)
+                    const stats = cid > 0 ? charLevelMap.get(cid) : undefined
+                    const dirtySlot = cid !== (serverCharaSlots[idx] ?? 0)
+                    return (
+                      <div
+                        key={idx}
+                        className={cn(
+                          'relative flex flex-col items-center gap-2 rounded-lg border p-2.5 transition-colors',
+                          dirtySlot ? 'border-accent bg-accent/5' : 'border-border bg-surface-subtle/30',
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between text-[10px] font-mono text-fg-subtle">
+                          <span>Slot {idx + 1}</span>
+                          {cid > 0 ? (
+                            <button
+                              type="button"
+                              aria-label="Clear slot"
+                              onClick={() => {
+                                const next = [...currentCharaSlots]
+                                while (next.length < 5) next.push(0)
+                                next[idx] = 0
+                                setCharaSlotDraft(next)
+                              }}
+                              className="text-fg-subtle hover:text-danger cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          ) : null}
+                        </div>
+                        {img ? (
+                          <img
+                            src={img}
+                            alt=""
+                            className="h-14 w-14 rounded-lg border border-border object-cover"
+                          />
+                        ) : (
+                          <div className="h-14 w-14 rounded-lg border border-dashed border-border flex items-center justify-center text-[11px] text-fg-subtle">
+                            —
+                          </div>
+                        )}
+                        <div className="w-full text-center min-w-0">
+                          <div className="text-xs font-medium text-fg truncate">
+                            {cid > 0 ? resolveName('charaSlot', cid) : bi('空位', 'Empty')}
+                          </div>
+                          {stats ? (
+                            <div className="text-[10px] font-mono text-fg-subtle">
+                              Lv.{stats.level} ★{stats.awakening ?? 0}
+                            </div>
+                          ) : cid > 0 ? (
+                            <div className="text-[10px] font-mono text-fg-subtle">#{cid}</div>
+                          ) : null}
+                        </div>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => openPicker({ kind: 'mai2CharaSlot', slotIndex: idx })}
+                        >
+                          {bi('更改', 'Change')}
+                        </Button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </Card>
+
+              <Card className="space-y-3">
+                <SectionHeader title={bi('机台头像 (Icon #10)', 'Cabinet Portrait (Icon #10)')} />
+                <div className="flex items-center gap-3">
+                  {portraitSrc ? (
+                    <img
+                      src={portraitSrc}
+                      alt="Cabinet Portrait"
+                      className="h-20 w-20 rounded-xl border border-border object-cover shrink-0 bg-surface-subtle"
+                    />
+                  ) : (
+                    <div className="h-20 w-20 rounded-xl border border-dashed border-border flex items-center justify-center text-fg-subtle shrink-0">
+                      <ImagePlus className="h-6 w-6" />
+                    </div>
+                  )}
+                  <div className="space-y-2 min-w-0 flex-1">
+                    <div className="text-xs text-fg-muted">
+                      {portraitSrc
+                        ? bi('已上传自定义机台头像，选择 Icon #10 即可生效。', 'Uploaded. Equip Icon #10 and save.')
+                        : bi('上传 PNG / JPG 图片作为机台结算自定义头像。', 'Upload an image as your cabinet portrait.')}
+                    </div>
+                    <input
+                      ref={portraitInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) uploadPortraitMut.mutate(file)
+                        e.target.value = ''
+                      }}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
                       <Button
                         size="xs"
                         variant="outline"
-                        onClick={() =>
-                          setTrainingCard({
-                            cardId: card.cardId,
-                            level: card.level ?? 70,
-                            maxLevel: card.maxLevel ?? 70,
-                            exp: card.exp ?? 0,
-                            digitalStock: card.digitalStock ?? 5,
-                            skillId: card.skillId ?? 1,
-                            kaika: Boolean(card.kaikaDate),
-                            choKaika: Boolean(card.choKaikaDate),
-                          })
-                        }
+                        loading={uploadPortraitMut.isPending}
+                        onClick={() => portraitInputRef.current?.click()}
                       >
-                        {bi('强化', 'Train')}
+                        <Upload className="h-3 w-3" />
+                        {bi('上传图片', 'Upload')}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant={Number(mergedUser.iconId ?? 0) === 10 ? 'primary' : 'outline'}
+                        onClick={() => setDraft((prev) => ({ ...prev, iconId: 10 }))}
+                      >
+                        <Check className="h-3 w-3" />
+                        {bi('设为头像 #10', 'Use #10')}
                       </Button>
                     </div>
-                  ))}
+                  </div>
                 </div>
-              )}
-            </Card>
-          </TabPanel>
+              </Card>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* Searchable & Paginated Picker Dialog */}
+      <Dialog
+        open={modalTarget != null}
+        onClose={() => setModalTarget(null)}
+        title={bi(
+          `选择${getCollectibleFieldLabel(modalLogicalField, true)}`,
+          `Select ${getCollectibleFieldLabel(modalLogicalField, false)}`,
+        )}
+        size="xl"
+        bodyClassName="flex flex-col gap-3 min-h-0 overflow-hidden"
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCustomId((v) => !v)}
+                className="inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg cursor-pointer"
+              >
+                {showCustomId ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                {bi('手动输入 ID', 'Custom ID')}
+              </button>
+              {showCustomId ? (
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="number"
+                    value={customIdInput}
+                    onChange={(e) => setCustomIdInput(e.target.value)}
+                    placeholder="ID"
+                    className="w-28 font-mono h-8 text-xs"
+                  />
+                  <Button
+                    size="xs"
+                    variant="primary"
+                    onClick={() => {
+                      const n = parseInt(customIdInput, 10)
+                      if (Number.isFinite(n)) applySelection(n)
+                    }}
+                  >
+                    {bi('确定', 'Apply')}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            <Pagination
+              page={modalPage}
+              totalPages={modalTotalPages}
+              total={modalFilteredOptions.length}
+              onPageChange={setModalPage}
+              className="pt-0"
+            />
+          </div>
+        }
+      >
+        {/* Filter bar */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex-1 min-w-[200px]">
+            <Input
+              value={modalSearch}
+              onChange={(e) => setModalSearch(e.target.value)}
+              leadingIcon={<Search className="h-3.5 w-3.5" />}
+              placeholder={bi('搜索名称或 ID...', 'Search name or ID...')}
+              autoFocus
+            />
+          </div>
+
+          {chu3WorksList.length > 0 ? (
+            <Select
+              value={modalWorksFilter}
+              onChange={(e) => setModalWorksFilter(e.target.value)}
+              className="w-40"
+            >
+              <option value="ALL">{bi('全部作品', 'All Works')}</option>
+              {chu3WorksList.map((w) => (
+                <option key={w} value={w}>
+                  {w}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+
+          {game === 'ongeki' && modalLogicalField === 'cardId' ? (
+            <Select
+              value={modalRarityFilter}
+              onChange={(e) => setModalRarityFilter(e.target.value)}
+              className="w-28"
+            >
+              <option value="ALL">ALL</option>
+              {['SSR', 'SR', 'R', 'N'].map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+
+          {unlockAll ? (
+            <div className="flex items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1">
+              {(['all', 'owned', 'unowned'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setModalOwnedFilter(k)}
+                  className={cn(
+                    'rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer',
+                    modalOwnedFilter === k ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
+                  )}
+                >
+                  {k === 'all'
+                    ? bi('全部', 'All')
+                    : k === 'owned'
+                      ? bi('已拥有', 'Owned')
+                      : bi('未拥有', 'Unowned')}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        {/* CHU3 Character quick level + favorite controls when picking characterId */}
+        {game === 'chu3' && modalLogicalField === 'characterId' && modalCurrentValue > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle/50 px-3 py-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-medium text-fg truncate">
+                {resolveName('characterId', modalCurrentValue)}
+              </span>
+              <Badge tone="neutral" mono>
+                #{modalCurrentValue}
+              </Badge>
+              <Badge tone={charLevelMap.has(modalCurrentValue) ? 'success' : 'neutral'} mono>
+                {charLevelMap.has(modalCurrentValue)
+                  ? `Lv.${charLevelMap.get(modalCurrentValue)!.level}`
+                  : bi('未解锁', 'Locked')}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="number"
+                min={1}
+                max={999}
+                value={chu3CharLevel}
+                onChange={(e) => setChu3CharLevel(e.target.value)}
+                className="w-20 h-7 text-xs font-mono"
+              />
+              <Button
+                size="xs"
+                variant="outline"
+                loading={chu3CharUnlockMut.isPending}
+                onClick={() =>
+                  chu3CharUnlockMut.mutate({
+                    characterId: modalCurrentValue,
+                    level: Math.max(1, Number(chu3CharLevel) || 1),
+                  })
+                }
+              >
+                <Unlock className="h-3 w-3" />
+                {bi('解锁 / 改等级', 'Set Lv')}
+              </Button>
+              <Button
+                size="xs"
+                variant={chu3FavCharSet.has(modalCurrentValue) ? 'primary' : 'outline'}
+                loading={chu3FavToggleMut.isPending}
+                onClick={() =>
+                  chu3FavToggleMut.mutate({
+                    id: modalCurrentValue,
+                    isFav: chu3FavCharSet.has(modalCurrentValue),
+                  })
+                }
+              >
+                <Heart
+                  className={cn(
+                    'h-3 w-3',
+                    chu3FavCharSet.has(modalCurrentValue) ? 'fill-current' : '',
+                  )}
+                />
+                {chu3FavCharSet.has(modalCurrentValue) ? bi('已收藏', 'Fav') : bi('收藏', 'Fav')}
+              </Button>
+            </div>
+          </div>
         ) : null}
 
-        {/* ── MAI2 PORTRAIT ── */}
-        {game === 'mai2' ? (
-          <TabPanel value="portrait">
-            <Card className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-              <div className="h-36 w-36 rounded-lg border border-border bg-surface-subtle overflow-hidden shrink-0 flex items-center justify-center">
-                {portraitPreview || portraitQuery.data?.hasPortrait ? (
-                  <img
-                    src={portraitPreview ?? getPortraitUrl(portraitQuery.data?.updatedAtMs)}
-                    alt="Portrait"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <ImageIcon className="h-8 w-8 text-fg-subtle" />
-                )}
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <div className="text-sm font-semibold text-fg">
-                    {bi('机台自定义头像', 'Cabinet Portrait')}
-                  </div>
-                  <div className="mt-0.5 text-xs text-fg-subtle">
-                    {portraitQuery.data?.hasPortrait
-                      ? bi('已上传自定义头像，可随时替换。', 'Custom portrait active. Upload a new image to replace.')
-                      : bi('尚未上传自定义头像。', 'No custom portrait uploaded yet.')}
-                  </div>
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={handlePortraitFile}
-                />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={uploadPortraitMut.isPending}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  {bi('上传头像', 'Upload Portrait')}
-                </Button>
-              </div>
-            </Card>
-          </TabPanel>
-        ) : null}
-      </Tabs>
+        {/* Option grid */}
+        <div className="overflow-y-auto pr-1 min-h-0 flex-1">
+          {modalPagedOptions.length === 0 ? (
+            <EmptyState title={bi('没有匹配的收藏品', 'No matching collectibles')} />
+          ) : (
+            <div
+              className={cn(
+                'grid gap-2.5',
+                game === 'chu3' && CHU3_TROPHY_FIELDS.has(modalLogicalField)
+                  ? 'sm:grid-cols-2 lg:grid-cols-3'
+                  : isWideField(modalLogicalField)
+                    ? 'sm:grid-cols-2 lg:grid-cols-3'
+                    : hasImageForField(modalLogicalField)
+                      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+                      : 'sm:grid-cols-2 lg:grid-cols-3',
+              )}
+            >
+              {modalPagedOptions.map((opt) => {
+                const isSelected = opt.itemId === modalCurrentValue
+                const ownedSet = ownedIdsByField.get(modalLogicalField)
+                const isOwned =
+                  Boolean(ownedSet?.has(opt.itemId)) || opt.itemId === 0 || opt.itemId === CHU3_MATE_NONE_ID
+                const img = resolveImage(modalLogicalField, opt.itemId)
+                const isTrophy = game === 'chu3' && CHU3_TROPHY_FIELDS.has(modalLogicalField)
+                const meta: Chu3CatalogItemMeta | undefined =
+                  game === 'chu3' && isTrophy
+                    ? chu3Catalog?.byKey.trophy?.[String(opt.itemId)]
+                    : undefined
+
+                return (
+                  <button
+                    key={opt.itemId}
+                    type="button"
+                    onClick={() => applySelection(opt.itemId)}
+                    className={cn(
+                      'group flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer',
+                      isSelected
+                        ? 'border-accent bg-accent/10 ring-1 ring-accent'
+                        : 'border-border bg-surface hover:border-border-strong hover:bg-surface-subtle/60',
+                    )}
+                  >
+                    {isTrophy ? (
+                      <TrophyPlate
+                        title={opt.name}
+                        explain={meta?.explainText}
+                        rareType={meta?.rareType}
+                        itemId={opt.itemId}
+                        compact
+                      />
+                    ) : img ? (
+                      <div
+                        className={cn(
+                          'w-full overflow-hidden rounded-lg border border-border/60 bg-surface-subtle flex items-center justify-center',
+                          isWideField(modalLogicalField) ? 'aspect-[2.4/1]' : 'h-20',
+                        )}
+                      >
+                        <img
+                          src={img}
+                          alt={opt.name}
+                          className="h-full w-full object-contain group-hover:scale-[1.03] transition-transform"
+                        />
+                      </div>
+                    ) : null}
+
+                    <div className="min-w-0 w-full space-y-1">
+                      <div className="text-xs font-medium text-fg truncate">{opt.name}</div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-mono text-fg-subtle">#{opt.itemId}</span>
+                        <div className="flex items-center gap-1">
+                          {isSelected ? (
+                            <Badge tone="accent">{bi('已装备', 'Equipped')}</Badge>
+                          ) : (
+                            <Badge tone={isOwned ? 'success' : 'neutral'}>
+                              {isOwned ? bi('已拥有', 'Owned') : bi('未拥有', 'Unowned')}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </Dialog>
 
       {/* ONGEKI Card Training Dialog */}
       <Dialog
-        open={trainingCard != null}
-        onClose={() => setTrainingCard(null)}
-        title={trainingCard ? `Card #${trainingCard.cardId} · ${bi('强化', 'Training')}` : ''}
-        size="sm"
+        open={trainingModal != null}
+        onClose={() => setTrainingModal(null)}
+        title={
+          trainingModal
+            ? `${resolveName('cardId', trainingModal.cardId)} (#${trainingModal.cardId})`
+            : ''
+        }
+        size="md"
         footer={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => setTrainingCard(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              loading={saveTrainingMut.isPending}
-              onClick={() => trainingCard && saveTrainingMut.mutate(trainingCard)}
-            >
-              <Save className="h-3.5 w-3.5" />
-              {t('common.save')}
-            </Button>
-          </>
+          trainingModal ? (
+            <>
+              <Button variant="outline" size="sm" onClick={() => setTrainingModal(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={on9CardTrainingMut.isPending}
+                onClick={() => on9CardTrainingMut.mutate(trainingModal)}
+              >
+                <Save className="h-3.5 w-3.5" />
+                {t('common.save')}
+              </Button>
+            </>
+          ) : undefined
         }
       >
-        {trainingCard ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
-              <Field label="Level">
-                <Input
-                  type="number"
-                  className="font-mono"
-                  value={trainingCard.level}
-                  onChange={(e) => setTrainingCard({ ...trainingCard, level: Number(e.target.value) || 1 })}
-                />
-              </Field>
-              <Field label="Max Level">
-                <Input
-                  type="number"
-                  className="font-mono"
-                  value={trainingCard.maxLevel}
-                  onChange={(e) => setTrainingCard({ ...trainingCard, maxLevel: Number(e.target.value) || 1 })}
-                />
-              </Field>
-              <Field label="Digital Stock">
-                <Input
-                  type="number"
-                  className="font-mono"
-                  value={trainingCard.digitalStock}
-                  onChange={(e) => setTrainingCard({ ...trainingCard, digitalStock: Number(e.target.value) || 0 })}
-                />
-              </Field>
-              <Field label="Skill ID">
-                <Input
-                  type="number"
-                  className="font-mono"
-                  value={trainingCard.skillId}
-                  onChange={(e) => setTrainingCard({ ...trainingCard, skillId: Number(e.target.value) || 0 })}
-                />
-              </Field>
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-xs font-medium text-fg-muted">{bi('解花 (Kaika)', 'Kaika')}</span>
+        {trainingModal ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={bi('当前等级', 'Level')}>
+              <Input
+                type="number"
+                className="font-mono"
+                value={trainingModal.level}
+                onChange={(e) =>
+                  setTrainingModal({ ...trainingModal, level: Number(e.target.value) || 1 })
+                }
+              />
+            </Field>
+            <Field label={bi('等级上限', 'Max Level')}>
+              <Input
+                type="number"
+                className="font-mono"
+                value={trainingModal.maxLevel}
+                onChange={(e) =>
+                  setTrainingModal({ ...trainingModal, maxLevel: Number(e.target.value) || 70 })
+                }
+              />
+            </Field>
+            <Field label="EXP">
+              <Input
+                type="number"
+                className="font-mono"
+                value={trainingModal.exp}
+                onChange={(e) =>
+                  setTrainingModal({ ...trainingModal, exp: Number(e.target.value) || 0 })
+                }
+              />
+            </Field>
+            <Field label={bi('突破次数 (Digital Stock)', 'Digital Stock')}>
+              <Input
+                type="number"
+                className="font-mono"
+                value={trainingModal.digitalStock}
+                onChange={(e) =>
+                  setTrainingModal({ ...trainingModal, digitalStock: Number(e.target.value) || 0 })
+                }
+              />
+            </Field>
+            <Field label="Skill ID" className="sm:col-span-2">
+              <Input
+                type="number"
+                className="font-mono"
+                value={trainingModal.skillId}
+                onChange={(e) =>
+                  setTrainingModal({ ...trainingModal, skillId: Number(e.target.value) || 1 })
+                }
+              />
+            </Field>
+            <label className="flex items-center gap-2 text-xs text-fg cursor-pointer">
               <Switch
-                checked={trainingCard.kaika}
-                onCheckedChange={(v) => setTrainingCard({ ...trainingCard, kaika: v })}
+                checked={trainingModal.kaika === 1}
+                onCheckedChange={(c) =>
+                  setTrainingModal({ ...trainingModal, kaika: c ? 1 : 0 })
+                }
               />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-fg-muted">{bi('超解花 (Cho-Kaika)', 'Cho-Kaika')}</span>
+              {bi('解花 (Kaika)', 'Kaika')}
+            </label>
+            <label className="flex items-center gap-2 text-xs text-fg cursor-pointer">
               <Switch
-                checked={trainingCard.choKaika}
-                onCheckedChange={(v) => setTrainingCard({ ...trainingCard, choKaika: v })}
+                checked={trainingModal.choKaika === 1}
+                onCheckedChange={(c) =>
+                  setTrainingModal({ ...trainingModal, choKaika: c ? 1 : 0, kaika: c ? 1 : trainingModal.kaika })
+                }
               />
+              {bi('超解花 (ChoKaika)', 'ChoKaika')}
+            </label>
+          </div>
+        ) : null}
+      </Dialog>
+    </div>
+  )
+}
+
+function LoadoutGrid({
+  game,
+  fields,
+  mergedUser,
+  serverUser,
+  draft,
+  zh,
+  bi,
+  charLevelMap,
+  resolveName,
+  resolveImage,
+  hasImageForField,
+  isWideField,
+  chu3Catalog,
+  onPick,
+}: {
+  game: CollectibleGame
+  fields: readonly string[]
+  mergedUser: Record<string, unknown>
+  serverUser: Record<string, unknown>
+  draft: Record<string, number>
+  zh: boolean
+  bi: (zh: string, en: string) => string
+  charLevelMap: Map<number, { level: number }>
+  resolveName: (field: string, itemId: number) => string
+  resolveImage: (field: string, itemId: number) => string | null
+  hasImageForField: (field: string) => boolean
+  isWideField: (field: string) => boolean
+  chu3Catalog: Chu3CollectibleCatalog | null
+  onPick: (field: string) => void
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {fields.map((field) => {
+        const currentId = Number(mergedUser[field] ?? 0) || 0
+        const serverId = Number(serverUser[field] ?? 0) || 0
+        const isEdited = Object.prototype.hasOwnProperty.call(draft, field) && draft[field] !== serverId
+        const name = resolveName(field, currentId)
+        const img = resolveImage(field, currentId)
+        const wide = isWideField(field)
+        const isTrophy = game === 'chu3' && CHU3_TROPHY_FIELDS.has(field)
+        const trophyMeta = isTrophy ? chu3Catalog?.byKey.trophy?.[String(currentId)] : undefined
+        const charLv = field === 'characterId' && currentId > 0 ? charLevelMap.get(currentId)?.level : undefined
+
+        return (
+          <Card
+            key={field}
+            padding="sm"
+            className={cn(
+              'flex flex-col justify-between gap-2.5 transition-colors',
+              wide ? 'sm:col-span-2' : '',
+              isEdited ? 'border-accent bg-accent/5' : '',
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-fg-muted">
+                {getCollectibleFieldLabel(field, zh)}
+              </span>
+              <div className="flex items-center gap-1">
+                {charLv != null ? (
+                  <Badge tone="info" mono>
+                    Lv.{charLv}
+                  </Badge>
+                ) : null}
+                {isEdited ? <Badge tone="accent">{bi('已修改', 'Modified')}</Badge> : null}
+                <span className="text-[11px] font-mono text-fg-subtle">#{currentId}</span>
+              </div>
             </div>
-          </div>
-        ) : null}
-      </Dialog>
 
-      {/* ONGEKI Character Outfit & Intimacy Dialog */}
-      <Dialog
-        open={outfitChar != null}
-        onClose={() => setOutfitChar(null)}
-        title={outfitChar ? `Character #${outfitChar.characterId}` : ''}
-        size="sm"
-        footer={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => setOutfitChar(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              loading={saveOutfitMut.isPending}
-              onClick={() => outfitChar && saveOutfitMut.mutate(outfitChar)}
-            >
-              <Save className="h-3.5 w-3.5" />
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        {outfitChar ? (
-          <div className="space-y-3">
-            <Field label={bi('亲密度等级', 'Intimate Level')}>
-              <Input
-                type="number"
-                className="font-mono"
-                value={outfitChar.intimateLevel}
-                onChange={(e) => setOutfitChar({ ...outfitChar, intimateLevel: Number(e.target.value) || 0 })}
-              />
-            </Field>
-            <Field label={bi('服装 ID', 'Costume ID')}>
-              <Input
-                type="number"
-                className="font-mono"
-                value={outfitChar.costumeId}
-                onChange={(e) => setOutfitChar({ ...outfitChar, costumeId: Number(e.target.value) || 0 })}
-              />
-            </Field>
-            <Field label={bi('饰品 ID', 'Attachment ID')}>
-              <Input
-                type="number"
-                className="font-mono"
-                value={outfitChar.attachmentId}
-                onChange={(e) => setOutfitChar({ ...outfitChar, attachmentId: Number(e.target.value) || 0 })}
-              />
-            </Field>
-          </div>
-        ) : null}
-      </Dialog>
+            {isTrophy ? (
+              <div
+                onClick={() => onPick(field)}
+                className="cursor-pointer rounded-lg transition-opacity hover:opacity-90"
+              >
+                <TrophyPlate
+                  title={name}
+                  explain={trophyMeta?.explainText}
+                  rareType={trophyMeta?.rareType}
+                  itemId={currentId}
+                />
+              </div>
+            ) : hasImageForField(field) ? (
+              <div
+                onClick={() => onPick(field)}
+                className={cn(
+                  'w-full overflow-hidden rounded-lg border border-border/70 bg-surface-subtle/60 flex items-center justify-center cursor-pointer hover:border-border-strong transition-colors',
+                  wide ? 'h-20' : 'h-24',
+                )}
+              >
+                {img ? (
+                  <img src={img} alt={name} className="h-full w-full object-contain" />
+                ) : (
+                  <span className="text-xs text-fg-subtle">{bi('未设置', 'None')}</span>
+                )}
+              </div>
+            ) : (
+              <div
+                onClick={() => onPick(field)}
+                className="flex h-16 items-center justify-center rounded-lg border border-border/70 bg-surface-subtle/50 px-3 text-center cursor-pointer hover:border-border-strong transition-colors"
+              >
+                <span className="text-xs font-medium text-fg truncate">{name}</span>
+              </div>
+            )}
 
-      {/* ONGEKI Deck Dialog */}
-      <Dialog
-        open={deckEdit != null}
-        onClose={() => setDeckEdit(null)}
-        title={deckEdit ? `Deck #${deckEdit.deckId}` : ''}
-        size="sm"
-        footer={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => setDeckEdit(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              loading={saveDeckMut.isPending}
-              onClick={() => deckEdit && saveDeckMut.mutate(deckEdit)}
-            >
-              <Save className="h-3.5 w-3.5" />
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        {deckEdit ? (
-          <div className="space-y-3">
-            <Field label="Deck ID">
-              <Input
-                type="number"
-                className="font-mono"
-                value={deckEdit.deckId}
-                onChange={(e) => setDeckEdit({ ...deckEdit, deckId: Number(e.target.value) || 1 })}
-              />
-            </Field>
-            <Field label="Card Slot 1">
-              <Input
-                type="number"
-                className="font-mono"
-                value={deckEdit.cardId1}
-                onChange={(e) => setDeckEdit({ ...deckEdit, cardId1: Number(e.target.value) || 0 })}
-              />
-            </Field>
-            <Field label="Card Slot 2">
-              <Input
-                type="number"
-                className="font-mono"
-                value={deckEdit.cardId2}
-                onChange={(e) => setDeckEdit({ ...deckEdit, cardId2: Number(e.target.value) || 0 })}
-              />
-            </Field>
-            <Field label="Card Slot 3">
-              <Input
-                type="number"
-                className="font-mono"
-                value={deckEdit.cardId3}
-                onChange={(e) => setDeckEdit({ ...deckEdit, cardId3: Number(e.target.value) || 0 })}
-              />
-            </Field>
-          </div>
-        ) : null}
-      </Dialog>
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-xs font-medium text-fg truncate min-w-0 flex-1">{name}</span>
+              <Button size="xs" variant="outline" onClick={() => onPick(field)}>
+                {bi('更改', 'Change')}
+              </Button>
+            </div>
+          </Card>
+        )
+      })}
     </div>
   )
 }

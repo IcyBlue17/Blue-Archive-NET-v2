@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
@@ -91,8 +91,38 @@ import {
   PlaylogStatusBadges,
   fmtRatingDelta,
 } from './PlaylogDetailSheet'
+import { CollectiblesPage } from './CollectiblesPage'
+import { FriendsPage } from './FriendsPage'
+import { TeamCirclePage } from './TeamCirclePage'
+import { Chu3FavoritesPage } from './Chu3FavoritesPage'
+import { Mai2RankPage } from './Mai2RankPage'
+import { MaiPhotoPage } from './MaiPhotoPage'
+import { On9StoryPage } from './On9StoryPage'
+import { RankingPage } from './RankingPage'
 
-type SectionTab = 'overview' | 'songs' | 'playlogs'
+type SectionTab =
+  | 'overview'
+  | 'songs'
+  | 'playlogs'
+  | 'collection'
+  | 'rivals'
+  | 'social'
+  | 'favorites'
+  | 'rank'
+  | 'photos'
+  | 'story'
+  | 'ranking'
+
+function getAllowedSections(game: GameId): SectionTab[] {
+  const tabs: SectionTab[] = ['overview', 'songs', 'playlogs']
+  if (game === 'chu3' || game === 'mai2' || game === 'ongeki') tabs.push('collection', 'rivals')
+  if (game === 'chu3' || game === 'mai2') tabs.push('social')
+  if (game === 'chu3') tabs.push('favorites')
+  if (game === 'mai2') tabs.push('rank', 'photos')
+  if (game === 'ongeki') tabs.push('story')
+  tabs.push('ranking')
+  return tabs
+}
 
 interface RatingEntry {
   musicId: number
@@ -163,14 +193,27 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const username = user?.username
 
   const derivedTab = useMemo<SectionTab>(() => {
-    if (defaultSection) return defaultSection
-    const s = params.section?.toLowerCase()
-    if (s === 'songs' || s === 'music') return 'songs'
-    if (s === 'playlogs' || s === 'recent') return 'playlogs'
-    if (location.pathname.endsWith('/music') || location.pathname.endsWith('/songs')) return 'songs'
-    if (location.pathname.endsWith('/recent') || location.pathname.endsWith('/playlogs')) return 'playlogs'
-    return 'overview'
-  }, [defaultSection, params.section, location.pathname])
+    const allowed = getAllowedSections(game)
+    if (defaultSection && allowed.includes(defaultSection)) return defaultSection
+    const s = params.section?.toLowerCase() ?? ''
+    const pathTail = location.pathname.split('/').pop()?.toLowerCase() ?? ''
+    const seg = s || pathTail
+    const normalize = (v: string): SectionTab | null => {
+      if (v === 'songs' || v === 'music') return 'songs'
+      if (v === 'playlogs' || v === 'recent') return 'playlogs'
+      if (v === 'collection' || v === 'collectibles') return 'collection'
+      if (v === 'rivals' || v === 'friends') return 'rivals'
+      if (v === 'social' || v === 'team' || v === 'circle') return 'social'
+      if (v === 'favorites') return 'favorites'
+      if (v === 'rank') return 'rank'
+      if (v === 'photos' || v === 'pictures') return 'photos'
+      if (v === 'story') return 'story'
+      if (v === 'ranking') return 'ranking'
+      return null
+    }
+    const candidate = normalize(seg)
+    return candidate && allowed.includes(candidate) ? candidate : 'overview'
+  }, [defaultSection, game, params.section, location.pathname])
 
   const [tab, setTab] = useState<SectionTab>(derivedTab)
   const [prevDerived, setPrevDerived] = useState<SectionTab>(derivedTab)
@@ -293,37 +336,17 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   )
 
   const handleGameChange = (next: GameId) => {
-    navigate(`/games/${next}`)
+    const allowed = getAllowedSections(next)
+    const keepTab = allowed.includes(tab) ? tab : 'overview'
+    navigate(keepTab === 'overview' ? `/games/${next}` : `/games/${next}/${keepTab}`)
   }
 
-  const quickLinks = useMemo(() => {
-    const links: Array<{ to: string; label: string; icon: React.ReactNode }> = [
-      { to: `/games/${game}/ranking`, label: bi('排行榜', 'Ranking'), icon: <Trophy className="h-3.5 w-3.5" /> },
-    ]
-    if (game !== 'wacca') {
-      links.push(
-        { to: `/games/${game}/rivals`, label: bi('劲敌', 'Rivals'), icon: <Users className="h-3.5 w-3.5" /> },
-        { to: `/games/${game}/collection`, label: bi('收藏品', 'Collectibles'), icon: <Layers className="h-3.5 w-3.5" /> },
-      )
+  const handleTabChange = (next: SectionTab) => {
+    setTab(next)
+    if (location.pathname.startsWith('/games/')) {
+      navigate(next === 'overview' ? `/games/${game}` : `/games/${game}/${next}`)
     }
-    if (game === 'chu3') {
-      links.push(
-        { to: `/games/chu3/social`, label: bi('团队', 'Team'), icon: <Flame className="h-3.5 w-3.5" /> },
-        { to: `/favorites`, label: bi('收藏夹', 'Favorites'), icon: <Heart className="h-3.5 w-3.5" /> },
-      )
-    }
-    if (game === 'mai2') {
-      links.push(
-        { to: `/games/mai2/social`, label: bi('社团', 'Circle'), icon: <Flame className="h-3.5 w-3.5" /> },
-        { to: `/rank/mai2`, label: bi('友人对战', 'Friend Battle'), icon: <Swords className="h-3.5 w-3.5" /> },
-        { to: `/pictures`, label: bi('纪念照片', 'Photos'), icon: <Camera className="h-3.5 w-3.5" /> },
-      )
-    }
-    if (game === 'ongeki') {
-      links.push({ to: `/on9-story`, label: bi('章节进度', 'Story Progress'), icon: <BookOpen className="h-3.5 w-3.5" /> })
-    }
-    return links
-  }, [game, bi])
+  }
 
   const summary = summaryQuery.data
   const totalRankCount = useMemo(
@@ -362,12 +385,8 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     })
   }, [allPlaylogs, playlogFilter, playlogSearch, catalog])
 
-  usePageEnter(pageRef, [game, summaryQuery.isLoading])
+  usePageEnter(pageRef, [game])
   useStaggerReveal(pageRef, '[data-animate]', [game, tab, playlogFilter, summaryQuery.isLoading])
-
-  if (summaryQuery.isLoading) {
-    return <PageSkeleton />
-  }
 
   return (
     <div ref={pageRef} className="space-y-5">
@@ -384,21 +403,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         actions={<GameSwitcher value={game} onChange={handleGameChange} />}
       />
 
-      {/* Quick sub-page links */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {quickLinks.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-surface-subtle hover:text-fg transition-colors"
-          >
-            <span className="text-fg-subtle">{item.icon}</span>
-            <span>{item.label}</span>
-          </Link>
-        ))}
-      </div>
-
-      <Tabs value={tab} onValueChange={(v) => setTab(v as SectionTab)}>
+      <Tabs value={tab} onValueChange={(v) => handleTabChange(v as SectionTab)}>
         <TabList>
           <Tab value="overview">
             <Activity className="h-3.5 w-3.5" />
@@ -412,11 +417,59 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <Clock className="h-3.5 w-3.5" />
             {bi('最近游玩', 'Playlogs')}
           </Tab>
+          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
+            <>
+              <Tab value="collection">
+                <Layers className="h-3.5 w-3.5" />
+                {bi('收藏品', 'Collectibles')}
+              </Tab>
+              <Tab value="rivals">
+                <Users className="h-3.5 w-3.5" />
+                {bi('劲敌', 'Rivals')}
+              </Tab>
+            </>
+          ) : null}
+          {game === 'chu3' || game === 'mai2' ? (
+            <Tab value="social">
+              <Flame className="h-3.5 w-3.5" />
+              {game === 'chu3' ? bi('团队', 'Team') : bi('社团', 'Circle')}
+            </Tab>
+          ) : null}
+          {game === 'chu3' ? (
+            <Tab value="favorites">
+              <Heart className="h-3.5 w-3.5" />
+              {bi('收藏夹', 'Favorites')}
+            </Tab>
+          ) : null}
+          {game === 'mai2' ? (
+            <>
+              <Tab value="rank">
+                <Swords className="h-3.5 w-3.5" />
+                {bi('友人对战', 'Friend Battle')}
+              </Tab>
+              <Tab value="photos">
+                <Camera className="h-3.5 w-3.5" />
+                {bi('纪念照片', 'Photos')}
+              </Tab>
+            </>
+          ) : null}
+          {game === 'ongeki' ? (
+            <Tab value="story">
+              <BookOpen className="h-3.5 w-3.5" />
+              {bi('章节进度', 'Story')}
+            </Tab>
+          ) : null}
+          <Tab value="ranking">
+            <Trophy className="h-3.5 w-3.5" />
+            {bi('排行榜', 'Ranking')}
+          </Tab>
         </TabList>
 
         {/* ── OVERVIEW TAB ── */}
         <TabPanel value="overview" className="space-y-5">
-          {summary ? (
+          {summaryQuery.isLoading ? (
+            <PageSkeleton />
+          ) : summary ? (
             <>
               <StatGrid>
                 <Stat
@@ -794,6 +847,44 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               })}
             </div>
           )}
+        </TabPanel>
+
+        <TabPanel value="collection">
+          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
+            <CollectiblesPage embedded game={game} />
+          ) : null}
+        </TabPanel>
+
+        <TabPanel value="rivals">
+          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
+            <FriendsPage embedded game={game} />
+          ) : null}
+        </TabPanel>
+
+        <TabPanel value="social">
+          {game === 'chu3' || game === 'mai2' ? (
+            <TeamCirclePage embedded game={game} />
+          ) : null}
+        </TabPanel>
+
+        <TabPanel value="favorites">
+          {game === 'chu3' ? <Chu3FavoritesPage embedded /> : null}
+        </TabPanel>
+
+        <TabPanel value="rank">
+          {game === 'mai2' ? <Mai2RankPage embedded /> : null}
+        </TabPanel>
+
+        <TabPanel value="photos">
+          {game === 'mai2' ? <MaiPhotoPage embedded /> : null}
+        </TabPanel>
+
+        <TabPanel value="story">
+          {game === 'ongeki' ? <On9StoryPage embedded /> : null}
+        </TabPanel>
+
+        <TabPanel value="ranking">
+          <RankingPage embedded game={game} />
         </TabPanel>
       </Tabs>
 

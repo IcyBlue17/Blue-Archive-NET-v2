@@ -57,8 +57,33 @@ import type {
 import type { GameId } from '@/lib/config'
 import { avatarSvg, coverSvg, photoSvg } from './art'
 
-const STORAGE_KEY = 'banet-mock-state-v3.1'
+const STORAGE_KEY = 'banet-mock-state-v3.2'
 export const MOCK_TOKEN = 'demo-jwt-sora-v3'
+
+export interface Chu3MockUserBox {
+  user: Record<string, unknown>
+  items: Array<{ itemKind: number; itemId: number; stock: number }>
+  characters: number[]
+  characterRows: Array<{ characterId: number; level: number }>
+  mateRows: Array<{ mateId: number; friendshipLevel: number; totalFriendshipExp: number; enterGardenCount: number; playCount: number }>
+}
+
+export interface Mai2MockUserBox {
+  user: Record<string, unknown>
+  items: Array<{ itemKind: number; itemId: number; stock: number }>
+  characters: number[]
+  characterRows: Array<{ characterId: number; level: number; awakening: number; useCount: number }>
+  intimateRows: Array<{ partnerId: number; intimateLevel: number; intimateCountRewarded: number }>
+}
+
+export interface On9MockUserBox {
+  user: Record<string, unknown>
+  items: Array<{ itemKind: number; itemId: number; stock: number }>
+  cards: Array<{ cardId: number; level: number; maxLevel: number; exp: number; digitalStock: number; kaikaDate: string; choKaikaDate: string; skillId: number }>
+  characters: number[]
+  characterRows: Array<{ characterId: number; intimateLevel: number; costumeId: number; attachmentId: number }>
+  decks: Array<{ deckId: number; cardId1: number; cardId2: number; cardId3: number }>
+}
 
 export interface MockState {
   me: AquaNetUser
@@ -96,6 +121,9 @@ export interface MockState {
   chu3TeamRequests: Chu3TeamRequestBox
   ongekiRivals: OngekiRivalEntry[]
   ongekiProgress: OngekiProgress
+  chu3UserBox: Chu3MockUserBox
+  mai2UserBox: Mai2MockUserBox
+  ongekiUserBox: On9MockUserBox
   // Admin state
   adminUsers: SdxAdminUserSummary[]
   adminUserDetails: Record<number, SdxAdminUserDetail>
@@ -1776,6 +1804,143 @@ export function createInitialMockState(): MockState {
       ],
       memoryChapters: [
         { chapterId: 70001, jewelCount: 150, isDialogWatched: true, isStoryWatched: true, isBossWatched: true, isClear: true, isEndingWatched: false, gaugeId: 1, gaugeNum: 100 },
+      ],
+    },
+    chu3UserBox: {
+      user: {
+        userName: 'ＳＯＲＡ',
+        level: 88,
+        playerRating: 1684,
+        highestRating: 1692,
+        nameplateId: 101,
+        frameId: 201,
+        characterId: 101,
+        trophyId: 101,
+        trophyIdSub1: 102,
+        trophyIdSub2: 103,
+        mapIconId: 101,
+        voiceId: 101,
+        avatarWear: 100101,
+        avatarHead: 200201,
+        avatarFace: 300301,
+        avatarSkin: 400401,
+        avatarItem: 500501,
+        avatarFront: 600601,
+        avatarBack: 700701,
+        stageId: 1,
+        mateId: 101,
+      },
+      items: [
+        { itemKind: 1, itemId: 101, stock: 1 },
+        { itemKind: 1, itemId: 102, stock: 1 },
+        { itemKind: 1, itemId: 103, stock: 1 },
+        { itemKind: 2, itemId: 1, stock: 1 },
+        { itemKind: 2, itemId: 201, stock: 1 },
+        { itemKind: 3, itemId: 101, stock: 1 },
+        { itemKind: 3, itemId: 102, stock: 1 },
+        { itemKind: 3, itemId: 103, stock: 1 },
+        { itemKind: 3, itemId: 104, stock: 1 },
+        { itemKind: 8, itemId: 101, stock: 1 },
+        { itemKind: 8, itemId: 102, stock: 1 },
+        { itemKind: 9, itemId: 1, stock: 1 },
+        { itemKind: 9, itemId: 101, stock: 1 },
+        { itemKind: 11, itemId: 100101, stock: 1 },
+        { itemKind: 11, itemId: 200201, stock: 1 },
+        { itemKind: 11, itemId: 300301, stock: 1 },
+        { itemKind: 11, itemId: 400401, stock: 1 },
+        { itemKind: 11, itemId: 500501, stock: 1 },
+        { itemKind: 11, itemId: 600601, stock: 1 },
+        { itemKind: 11, itemId: 700701, stock: 1 },
+        { itemKind: 13, itemId: 1, stock: 1 },
+        { itemKind: 13, itemId: 2, stock: 1 },
+      ],
+      characters: [101, 102, 103, 108],
+      characterRows: [
+        { characterId: 101, level: 50 },
+        { characterId: 102, level: 35 },
+        { characterId: 103, level: 25 },
+        { characterId: 108, level: 15 },
+      ],
+      mateRows: [
+        { mateId: 101, friendshipLevel: 12, totalFriendshipExp: 4800, enterGardenCount: 16, playCount: 42 },
+        { mateId: 102, friendshipLevel: 8, totalFriendshipExp: 2600, enterGardenCount: 9, playCount: 19 },
+      ],
+    },
+    mai2UserBox: {
+      user: {
+        userName: 'SORA',
+        playerRating: 15842,
+        highestRating: 15910,
+        iconId: 101,
+        plateId: 201,
+        titleId: 301,
+        frameId: 401,
+        partnerId: 17,
+        charaSlot: [101, 102, 103, 104, 105],
+      },
+      items: [
+        { itemKind: 1, itemId: 1, stock: 1 },
+        { itemKind: 1, itemId: 201, stock: 1 },
+        { itemKind: 1, itemId: 202, stock: 1 },
+        { itemKind: 2, itemId: 1, stock: 1 },
+        { itemKind: 2, itemId: 301, stock: 1 },
+        { itemKind: 2, itemId: 302, stock: 1 },
+        { itemKind: 3, itemId: 1, stock: 1 },
+        { itemKind: 3, itemId: 10, stock: 1 },
+        { itemKind: 3, itemId: 101, stock: 1 },
+        { itemKind: 3, itemId: 102, stock: 1 },
+        { itemKind: 11, itemId: 1, stock: 1 },
+        { itemKind: 11, itemId: 401, stock: 1 },
+      ],
+      characters: [101, 102, 103, 104, 105],
+      characterRows: [
+        { characterId: 101, level: 99, awakening: 4, useCount: 140 },
+        { characterId: 102, level: 85, awakening: 3, useCount: 95 },
+        { characterId: 103, level: 72, awakening: 2, useCount: 64 },
+        { characterId: 104, level: 60, awakening: 2, useCount: 51 },
+        { characterId: 105, level: 55, awakening: 1, useCount: 40 },
+      ],
+      intimateRows: [
+        { partnerId: 17, intimateLevel: 100, intimateCountRewarded: 100 },
+        { partnerId: 18, intimateLevel: 65, intimateCountRewarded: 60 },
+      ],
+    },
+    ongekiUserBox: {
+      user: {
+        userName: 'ＳＯＲＡ',
+        level: 74,
+        playerRating: 1612,
+        highestRating: 1620,
+        cardId: 1001,
+        characterId: 1000,
+        nameplateId: 201,
+        trophyId: 1,
+        characterVoiceNo: 10001,
+        systemVoiceId: 1000,
+      },
+      items: [
+        { itemKind: 1, itemId: 1001, stock: 5 },
+        { itemKind: 1, itemId: 1002, stock: 5 },
+        { itemKind: 1, itemId: 1003, stock: 4 },
+        { itemKind: 2, itemId: 1, stock: 1 },
+        { itemKind: 2, itemId: 201, stock: 1 },
+        { itemKind: 3, itemId: 1, stock: 1 },
+        { itemKind: 3, itemId: 301, stock: 1 },
+      ],
+      cards: [
+        { cardId: 1001, level: 70, maxLevel: 70, exp: 99999, digitalStock: 5, kaikaDate: daysAgoIso(60), choKaikaDate: daysAgoIso(30), skillId: 102 },
+        { cardId: 1002, level: 70, maxLevel: 70, exp: 99999, digitalStock: 5, kaikaDate: daysAgoIso(50), choKaikaDate: daysAgoIso(20), skillId: 202 },
+        { cardId: 1003, level: 65, maxLevel: 70, exp: 84000, digitalStock: 4, kaikaDate: daysAgoIso(40), choKaikaDate: '0000-00-00 00:00:00', skillId: 301 },
+      ],
+      characters: [1000, 1001, 1002],
+      characterRows: [
+        { characterId: 1000, intimateLevel: 95, costumeId: 2, attachmentId: 1 },
+        { characterId: 1001, intimateLevel: 72, costumeId: 3, attachmentId: 1 },
+        { characterId: 1002, intimateLevel: 54, costumeId: 5, attachmentId: 2 },
+      ],
+      decks: [
+        { deckId: 1, cardId1: 1001, cardId2: 1002, cardId3: 1003 },
+        { deckId: 2, cardId1: 1002, cardId2: 1003, cardId3: 1001 },
       ],
     },
     adminUsers,

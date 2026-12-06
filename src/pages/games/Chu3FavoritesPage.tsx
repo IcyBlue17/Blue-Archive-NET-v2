@@ -27,7 +27,7 @@ interface Chu3UserBox {
   characterRows?: Array<{ characterId: number; level: number }>
 }
 
-export function Chu3FavoritesPage() {
+export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { bi } = useI18n()
   const qc = useQueryClient()
   const [tab, setTab] = useState<'music' | 'character'>('music')
@@ -100,10 +100,12 @@ export function Chu3FavoritesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={bi('CHUNITHM 收藏夹', 'CHUNITHM Favorites')}
-        badge={<Badge tone="neutral" mono>SDHD</Badge>}
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('CHUNITHM 收藏夹', 'CHUNITHM Favorites')}
+          badge={<Badge tone="neutral" mono>SDHD</Badge>}
+        />
+      ) : null}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'music' | 'character')}>
         <TabList>

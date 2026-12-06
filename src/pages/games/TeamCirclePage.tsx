@@ -68,14 +68,20 @@ function resolveSocialGame(paramGame?: string, pathname = ''): SocialGame {
   return 'chu3'
 }
 
-export function TeamCirclePage() {
+export function TeamCirclePage({
+  embedded = false,
+  game: propGame,
+}: {
+  embedded?: boolean
+  game?: 'chu3' | 'mai2'
+} = {}) {
   const params = useParams<{ game?: string }>()
   const location = useLocation()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { bi, locale, t } = useI18n()
 
-  const derived = resolveSocialGame(params.game, location.pathname)
+  const derived = propGame ?? resolveSocialGame(params.game, location.pathname)
   const [game, setGame] = useState<SocialGame>(derived)
   const [prevDerived, setPrevDerived] = useState(derived)
   if (derived !== prevDerived) {
@@ -267,23 +273,25 @@ export function TeamCirclePage() {
 
   const isLoading = isChu3 ? chu3DetailQuery.isLoading : mai2DetailQuery.isLoading
   const pageRef = useRef<HTMLDivElement>(null)
-  usePageEnter(pageRef, [game, isLoading])
+  usePageEnter(pageRef, [embedded ? 'embedded' : game, isLoading])
 
   if (isLoading) return <PageSkeleton />
 
   return (
     <div ref={pageRef} className="space-y-5">
-      <PageHeader
-        title={isChu3 ? bi('CHUNITHM 团队', 'CHUNITHM Team') : bi('maimai DX 社团', 'maimai DX Circle')}
-        badge={<GameIcon game={game} size={20} />}
-        actions={
-          <GameSwitcher
-            value={game}
-            onChange={handleGameChange}
-            allowedGames={['chu3', 'mai2']}
-          />
-        }
-      />
+      {!embedded ? (
+        <PageHeader
+          title={isChu3 ? bi('CHUNITHM 团队', 'CHUNITHM Team') : bi('maimai DX 社团', 'maimai DX Circle')}
+          badge={<GameIcon game={game} size={20} />}
+          actions={
+            <GameSwitcher
+              value={game}
+              onChange={handleGameChange}
+              allowedGames={['chu3', 'mai2']}
+            />
+          }
+        />
+      ) : null}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'my' | 'requests' | 'ranking')}>
         <TabList>

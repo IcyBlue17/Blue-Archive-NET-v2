@@ -25,18 +25,24 @@ import {
 } from '@/components/ui'
 import { GameSwitcher } from './shared'
 
-export function RankingPage() {
+export function RankingPage({
+  embedded = false,
+  game: propGame,
+}: {
+  embedded?: boolean
+  game?: GameId
+} = {}) {
   const params = useParams<{ game?: string }>()
   const location = useLocation()
   const navigate = useNavigate()
   const { bi, locale, t } = useI18n()
 
-  const initialGame: GameId = isGameId(params.game) ? params.game : 'mai2'
-  const [game, setGame] = useState<GameId>(initialGame)
-  const [prevParamGame, setPrevParamGame] = useState(params.game)
-  if (params.game !== prevParamGame) {
-    setPrevParamGame(params.game)
-    if (isGameId(params.game)) setGame(params.game)
+  const derivedGame: GameId = propGame ?? (isGameId(params.game) ? params.game : 'mai2')
+  const [game, setGame] = useState<GameId>(derivedGame)
+  const [prevDerivedGame, setPrevDerivedGame] = useState(derivedGame)
+  if (derivedGame !== prevDerivedGame) {
+    setPrevDerivedGame(derivedGame)
+    setGame(derivedGame)
   }
 
   const [page, setPage] = useState(0)
@@ -73,22 +79,24 @@ export function RankingPage() {
   const meta = GAME_MAP[game]
   const hasMore = (rankingQuery.data?.length ?? 0) >= 50
 
-  usePageEnter(pageRef, [game])
+  usePageEnter(pageRef, [embedded ? 'embedded' : game])
 
   return (
     <div ref={pageRef} className="space-y-5">
-      <PageHeader
-        title={bi('全服排行榜', 'Server Leaderboard')}
-        badge={
-          <div className="flex items-center gap-2">
-            <GameIcon game={game} size={20} />
-            <Badge tone="neutral" mono>
-              {meta.name}
-            </Badge>
-          </div>
-        }
-        actions={<GameSwitcher value={game} onChange={handleGameChange} />}
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('全服排行榜', 'Server Leaderboard')}
+          badge={
+            <div className="flex items-center gap-2">
+              <GameIcon game={game} size={20} />
+              <Badge tone="neutral" mono>
+                {meta.name}
+              </Badge>
+            </div>
+          }
+          actions={<GameSwitcher value={game} onChange={handleGameChange} />}
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="w-full sm:w-72">

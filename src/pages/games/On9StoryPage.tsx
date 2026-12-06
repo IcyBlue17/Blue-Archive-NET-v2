@@ -34,7 +34,7 @@ type ChapterRow = OngekiProgress['chapters'][number]
 type StoryRow = OngekiProgress['stories'][number]
 type MemoryRow = OngekiProgress['memoryChapters'][number]
 
-export function On9StoryPage() {
+export function On9StoryPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { bi, t } = useI18n()
   const qc = useQueryClient()
   const [tab, setTab] = useState<'chapters' | 'stories' | 'memory'>('chapters')
@@ -114,10 +114,12 @@ export function On9StoryPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={bi('O.N.G.E.K.I. 章节与剧情进度', 'O.N.G.E.K.I. Story Progress')}
-        badge={<Badge tone="neutral" mono>SDDT</Badge>}
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('O.N.G.E.K.I. 章节与剧情进度', 'O.N.G.E.K.I. Story Progress')}
+          badge={<Badge tone="neutral" mono>SDDT</Badge>}
+        />
+      ) : null}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'chapters' | 'stories' | 'memory')}>
         <TabList>

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui'
 import { getErrMessage } from './shared'
 
-export function MaiPhotoPage() {
+export function MaiPhotoPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { bi, t } = useI18n()
   const [previewFile, setPreviewFile] = useState<string | null>(null)
   const [reportFile, setReportFile] = useState<string | null>(null)
@@ -49,14 +49,16 @@ export function MaiPhotoPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={bi('maimai DX 纪念照片', 'maimai DX Souvenir Photos')}
-        badge={
-          <Badge tone="neutral" mono>
-            {photos.length}
-          </Badge>
-        }
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('maimai DX 纪念照片', 'maimai DX Souvenir Photos')}
+          badge={
+            <Badge tone="neutral" mono>
+              {photos.length}
+            </Badge>
+          }
+        />
+      ) : null}
 
       {photos.length === 0 ? (
         <EmptyState icon={<Camera className="h-6 w-6" />} title={bi('暂无机台纪念照片', 'No souvenir photos yet')} />

@@ -102,7 +102,7 @@ export async function apiV2<T>(path: string, opts: ApiV2Options = {}): Promise<T
 
   if (IS_MOCK_DEMO) {
     const mockPath = url.startsWith(API_HOST) ? url.slice(API_HOST.length) : url
-    return (await mockDispatch(method, mockPath, opts.body)) as T
+    return (await mockDispatch(method, mockPath, opts.formData ?? opts.body)) as T
   }
 
   const headers: Record<string, string> = {}

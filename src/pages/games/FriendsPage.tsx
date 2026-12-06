@@ -54,14 +54,20 @@ function resolveRivalGame(paramGame?: string, pathname = ''): RivalGame {
   return 'chu3'
 }
 
-export function FriendsPage() {
+export function FriendsPage({
+  embedded = false,
+  game: propGame,
+}: {
+  embedded?: boolean
+  game?: RivalGame
+} = {}) {
   const params = useParams<{ game?: string }>()
   const location = useLocation()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { bi, locale, t } = useI18n()
 
-  const derived = resolveRivalGame(params.game, location.pathname)
+  const derived = propGame ?? resolveRivalGame(params.game, location.pathname)
   const [game, setGame] = useState<RivalGame>(derived)
   const [prevDerived, setPrevDerived] = useState(derived)
   if (derived !== prevDerived) {
@@ -166,23 +172,25 @@ export function FriendsPage() {
     (game === 'ongeki' && ongekiQuery.isLoading)
 
   const pageRef = useRef<HTMLDivElement>(null)
-  usePageEnter(pageRef, [game, isLoading])
+  usePageEnter(pageRef, [embedded ? 'embedded' : game, isLoading])
 
   if (isLoading) return <PageSkeleton />
 
   return (
     <div ref={pageRef} className="space-y-5">
-      <PageHeader
-        title={bi('劲敌与好友', 'Rivals & Friends')}
-        badge={<GameIcon game={game} size={20} />}
-        actions={
-          <GameSwitcher
-            value={game}
-            onChange={handleGameChange}
-            allowedGames={['chu3', 'mai2', 'ongeki']}
-          />
-        }
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('劲敌与好友', 'Rivals & Friends')}
+          badge={<GameIcon game={game} size={20} />}
+          actions={
+            <GameSwitcher
+              value={game}
+              onChange={handleGameChange}
+              allowedGames={['chu3', 'mai2', 'ongeki']}
+            />
+          }
+        />
+      ) : null}
 
       {/* Add Rival Bar */}
       <Card padding="sm">

@@ -9,8 +9,9 @@ export interface DialogProps {
   onClose: () => void
   title: string
   footer?: ReactNode
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
+  bodyClassName?: string
   children: ReactNode
 }
 
@@ -18,9 +19,19 @@ const SIZE_MAP = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-xl',
+  xl: 'max-w-4xl',
 }
 
-export function Dialog({ open, onClose, title, footer, size = 'md', className, children }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  footer,
+  size = 'md',
+  className,
+  bodyClassName,
+  children,
+}: DialogProps) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -43,12 +54,12 @@ export function Dialog({ open, onClose, title, footer, size = 'md', className, c
         role="dialog"
         aria-modal="true"
         className={cn(
-          'w-full rounded-lg border border-border bg-surface-elevated shadow-2xl overflow-hidden',
+          'w-full rounded-lg border border-border bg-surface-elevated shadow-2xl overflow-hidden flex flex-col max-h-[88vh]',
           SIZE_MAP[size],
           className,
         )}
       >
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border shrink-0">
           <h3 className="text-sm font-semibold tracking-tight text-fg truncate">{title}</h3>
           <button
             type="button"
@@ -59,7 +70,7 @@ export function Dialog({ open, onClose, title, footer, size = 'md', className, c
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-4 max-h-[75vh] overflow-y-auto">{children}</div>
+        <div className={cn('p-4 overflow-y-auto min-h-0 flex-1', bodyClassName)}>{children}</div>
         {footer ? (
           <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-border bg-surface-subtle/50">
             {footer}

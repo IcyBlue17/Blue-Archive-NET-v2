@@ -41,7 +41,7 @@ const CLASS_RANK_LABELS = [
   'LEGEND',
 ]
 
-export function Mai2RankPage() {
+export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { bi, t } = useI18n()
   const qc = useQueryClient()
   const [tab, setTab] = useState<'udemae' | 'season'>('udemae')
@@ -139,14 +139,16 @@ export function Mai2RankPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={bi('maimai DX 友人对战与赛季', 'maimai DX Friend Battle & Seasons')}
-        badge={
-          <Badge tone="accent" mono>
-            {CLASS_RANK_LABELS[classRank] ?? `Rank ${classRank}`}
-          </Badge>
-        }
-      />
+      {!embedded ? (
+        <PageHeader
+          title={bi('maimai DX 友人对战与赛季', 'maimai DX Friend Battle & Seasons')}
+          badge={
+            <Badge tone="accent" mono>
+              {CLASS_RANK_LABELS[classRank] ?? `Rank ${classRank}`}
+            </Badge>
+          }
+        />
+      ) : null}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'udemae' | 'season')}>
         <TabList>

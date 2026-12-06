@@ -68,3 +68,55 @@ export function photoSvg(index: number, title: string, score: string): string {
       `</svg>`,
   )
 }
+
+export function bannerSvg(seed: number, label: string, sub?: string): string {
+  const [c1, c2, text] = PALETTES[Math.abs(seed) % PALETTES.length]
+  const safeLabel = esc(label.slice(0, 26))
+  const safeSub = sub ? esc(sub.slice(0, 20)) : ''
+  return toDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="110" viewBox="0 0 480 110">` +
+      `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/>` +
+      `</linearGradient></defs>` +
+      `<rect width="480" height="110" rx="10" fill="url(#bg)"/>` +
+      `<path d="M0 28H480M0 56H480M0 84H480" stroke="#fff" stroke-opacity="0.08" stroke-width="1"/>` +
+      `<circle cx="436" cy="55" r="56" fill="#fff" fill-opacity="0.1"/>` +
+      `<circle cx="412" cy="55" r="32" fill="#fff" fill-opacity="0.08"/>` +
+      (safeSub
+        ? `<text x="22" y="42" fill="${text}" fill-opacity="0.82" font-family="JetBrains Mono,monospace" font-size="11" font-weight="600">${safeSub}</text>` +
+          `<text x="22" y="72" fill="#fff" font-family="Inter,system-ui,sans-serif" font-size="21" font-weight="700">${safeLabel}</text>`
+        : `<text x="22" y="62" fill="#fff" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700">${safeLabel}</text>`) +
+      `</svg>`,
+  )
+}
+
+const TROPHY_GRADIENTS: Record<number, [string, string, string]> = {
+  0: ['#cbd5e1', '#e2e8f0', '#94a3b8'],
+  1: ['#d97706', '#fbbf24', '#92400e'],
+  2: ['#94a3b8', '#f1f5f9', '#64748b'],
+  3: ['#eab308', '#fef08a', '#ca8a04'],
+  4: ['#fb7185', '#fecdd3', '#e11d48'],
+  5: ['#38bdf8', '#e0f2fe', '#0284c7'],
+  6: ['#a855f7', '#f3e8ff', '#7e22ce'],
+  7: ['#ec4899', '#fef08a', '#06b6d4'],
+  9: ['#10b981', '#d1fae5', '#047857'],
+  10: ['#f43f5e', '#ffe4e6', '#be123c'],
+  11: ['#0ea5e9', '#bae6fd', '#0369a1'],
+  12: ['#94a3b8', '#e2e8f0', '#475569'],
+  13: ['#f59e0b', '#fef3c7', '#b45309'],
+  14: ['#38bdf8', '#f472b6', '#fde047'],
+}
+
+export function trophyFrameSvg(rareType = 0): string {
+  const n = Math.min(Math.max(Math.floor(rareType), 0), 14)
+  const [c1, c2, c3] = TROPHY_GRADIENTS[n] ?? ['#cbd5e1', '#f1f5f9', '#94a3b8']
+  return toDataUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="592" height="62" viewBox="0 0 592 62">` +
+      `<defs><linearGradient id="tf" x1="0" y1="0" x2="1" y2="0">` +
+      `<stop offset="0%" stop-color="${c1}"/><stop offset="50%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/>` +
+      `</linearGradient></defs>` +
+      `<rect x="2" y="2" width="588" height="58" rx="8" fill="url(#tf)" stroke="#fff" stroke-opacity="0.7" stroke-width="2"/>` +
+      `<path d="M22 10 L36 31 L22 52 M570 10 L556 31 L570 52" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round"/>` +
+      `</svg>`,
+  )
+}
