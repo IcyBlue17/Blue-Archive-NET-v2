@@ -163,8 +163,6 @@ export function Chu3ClaimPage() {
       <StatGrid>
         <Stat label="Rating" value={fmtRating('chu3', ov?.playerRating ?? 0)} />
         <Stat label={bi('最高 Rating', 'Highest')} value={fmtRating('chu3', ov?.highestRating ?? 0)} />
-        <Stat label="B30" value={(ov?.rating.best30Average ?? 0).toFixed(2)} />
-        <Stat label="N20" value={(ov?.rating.new20Average ?? 0).toFixed(2)} />
       </StatGrid>
 
       <Card className="space-y-4 max-w-2xl">
