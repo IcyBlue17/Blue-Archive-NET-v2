@@ -278,6 +278,129 @@ export async function mockDispatch(
   if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
   if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
 
+  // ── maimai DX score claim (/api/sdx/game/mai2/claim/*) ─────────────────────
+  const mai2Claim = pathname.match(/^\/api\/sdx\/game\/mai2\/claim\/(overview|preview|save|log)$/)
+  if (mai2Claim) {
+    const action = mai2Claim[1]
+    const state = getMockState()
+    if (!state.mai2ClaimLog) state.mai2ClaimLog = []
+    const rankOf = (achievement: number) => {
+      const pct = achievement / 10000
+      const cuts = [50, 60, 70, 75, 80, 90, 94, 97, 98, 99, 99.5, 100, 100.5]
+      let rank = 0
+      for (const cut of cuts) {
+        if (pct + 1e-9 >= cut) rank += 1
+        else break
+      }
+      return Math.min(rank, 13)
+    }
+    const scoreOut = (musicId: number, level: number, achievement: number, comboStatus: number, syncStatus: number, deluxscoreMax: number, playCount: number) => ({
+      musicId,
+      level,
+      achievement,
+      scoreRank: rankOf(achievement),
+      comboStatus,
+      syncStatus,
+      deluxscoreMax,
+      playCount,
+      chartRating: null as number | null,
+    })
+    if (action === 'overview') {
+      const rating = state.gameSummary.mai2.rating
+      const best35Total = Math.round(rating * 0.71)
+      return {
+        userName: state.gameSummary.mai2.name,
+        playerRating: rating,
+        highestRating: state.gameSummary.mai2.ratingHighest,
+        lastVersion: state.gameSummary.mai2.lastVersion || '1.45.00',
+        music: state.mai2Music.map((m) => scoreOut(m.musicId, m.level, m.achievement, m.comboStatus, m.syncStatus, m.deluxscoreMax, m.playCount)),
+        rating: {
+          playerRating: rating,
+          best35Total,
+          best15Total: rating - best35Total,
+          recomputed: true,
+        },
+        maxAchievement: 1010000,
+        levels: [0, 1, 2, 3, 4],
+      }
+    }
+    if (action === 'log') {
+      const limit = Number(params.get('limit') ?? 50) || 50
+      return state.mai2ClaimLog.slice(0, limit)
+    }
+    const req = (body ?? {}) as {
+      musicId?: number
+      level?: number
+      achievement?: number
+      comboStatus?: number
+      syncStatus?: number
+      deluxscoreMax?: number
+      playCount?: number
+    }
+    const musicId = Number(req.musicId ?? 0)
+    const level = Number(req.level ?? 3)
+    const achievement = Number(req.achievement ?? 0)
+    const comboStatus = Number(req.comboStatus ?? 0)
+    const syncStatus = Number(req.syncStatus ?? 0)
+    const cur = state.mai2Music.find((m) => m.musicId === musicId && m.level === level) ?? null
+    const deluxscoreMax = req.deluxscoreMax != null ? Number(req.deluxscoreMax) : (cur?.deluxscoreMax ?? 0)
+    const playCount = cur ? cur.playCount + Math.max(1, Number(req.playCount ?? 1)) : Math.max(1, Number(req.playCount ?? 1))
+    const before = cur ? scoreOut(cur.musicId, cur.level, cur.achievement, cur.comboStatus, cur.syncStatus, cur.deluxscoreMax, cur.playCount) : null
+    const after = scoreOut(musicId, level, achievement, comboStatus, syncStatus, deluxscoreMax, playCount)
+    const ratingBefore = state.gameSummary.mai2.rating
+    const ratingAfter = ratingBefore + Math.max(0, Math.round((achievement - (cur?.achievement ?? 0)) / 50000))
+    const dryRun = action === 'preview'
+    let playlogId = 0
+    if (!dryRun) {
+      if (cur) {
+        cur.achievement = achievement
+        cur.scoreRank = after.scoreRank
+        cur.comboStatus = comboStatus
+        cur.syncStatus = syncStatus
+        cur.deluxscoreMax = deluxscoreMax
+        cur.playCount = playCount
+      } else {
+        state.mai2Music.push({ musicId, level, playCount, achievement, deluxscoreMax, scoreRank: after.scoreRank, comboStatus, syncStatus })
+      }
+      state.gameSummary.mai2.rating = ratingAfter
+      if (ratingAfter > state.gameSummary.mai2.ratingHighest) state.gameSummary.mai2.ratingHighest = ratingAfter
+      playlogId = ++state.nextId
+      state.mai2ClaimLog.unshift({
+        id: ++state.nextId,
+        createdAt: new Date().toISOString(),
+        musicId,
+        level,
+        beforeAchievement: before?.achievement ?? 0,
+        afterAchievement: achievement,
+        beforeScoreRank: before?.scoreRank ?? 0,
+        afterScoreRank: after.scoreRank,
+        beforeComboStatus: before?.comboStatus ?? 0,
+        afterComboStatus: comboStatus,
+        beforeSyncStatus: before?.syncStatus ?? 0,
+        afterSyncStatus: syncStatus,
+        beforeDeluxscore: before?.deluxscoreMax ?? 0,
+        afterDeluxscore: deluxscoreMax,
+        ratingBefore,
+        ratingAfter,
+        wasNew: !before,
+        playlogId,
+      })
+      saveMockState()
+    }
+    return {
+      created: !before,
+      dryRun,
+      musicId,
+      level,
+      before,
+      after,
+      ratingBefore,
+      ratingAfter,
+      ratingRecomputed: true,
+      playlogId: dryRun ? null : playlogId,
+    }
+  }
+
   // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────
   const gameMatch = pathname.match(/^\/api\/v2\/game\/([^/]+)\/(.+)$/)
   if (gameMatch) {
