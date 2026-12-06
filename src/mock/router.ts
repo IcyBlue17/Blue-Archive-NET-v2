@@ -1615,6 +1615,73 @@ export async function mockDispatch(
       saveMockState()
       return { ok: true }
     }
+    const targetRole = detail?.role ?? summary?.role
+    const actor = state.adminRoles.find((r) => r.auId === (state.me.auId ?? 0))
+    const ownerLocked = targetRole === 'owner' && actor?.role !== 'owner'
+    if ((sub === '/password' || sub === '/verify-email' || sub === '/email-confirm' || ((sub === '' || sub === '/') && (m === 'PATCH' || m === 'PUT'))) && ownerLocked) {
+      throw new Error('只有 Owner 可以修改 Owner 账号')
+    }
+    if (sub === '/password' && (m === 'POST' || m === 'PUT')) {
+      const password = String(payload.password ?? payload.newPassword ?? '')
+      if (password.length < 8 || password.length > 128) throw new Error('密码需要 8 到 128 个字符')
+      const revoke = payload.revokeSessions !== false && payload.revokeSessions !== 'false'
+      const web = state.adminSessions.filter((s) => s.auId === auId)
+      if (revoke) {
+        state.adminSessions = state.adminSessions.filter((s) => s.auId !== auId)
+        if (detail) detail.onlineSessions = []
+      }
+      addAudit('user.password', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return {
+        auId,
+        username: summary?.username ?? detail?.user.username ?? '',
+        passwordUpdated: true,
+        revokedWebSessions: revoke ? web.length : 0,
+      }
+    }
+    if ((sub === '/verify-email' || sub === '/email-confirm') && m === 'POST') {
+      const verified = payload.verified === undefined ? true : payload.verified === true || payload.verified === 'true' || payload.verified === 1
+      if (summary) summary.emailConfirmed = verified
+      if (detail) detail.user.emailConfirmed = verified
+      addAudit(verified ? 'user.verify_email' : 'user.unverify_email', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return {
+        auId,
+        username: summary?.username ?? detail?.user.username ?? '',
+        email: summary?.email ?? detail?.user.email ?? '',
+        emailConfirmed: verified,
+      }
+    }
+    if ((sub === '' || sub === '/') && (m === 'PATCH' || m === 'PUT')) {
+      const taken = (field: 'username' | 'email', value: string) =>
+        state.adminUsers.some((u) => u.auId !== auId && u[field].toLowerCase() === value.toLowerCase())
+      const username = payload.username != null ? String(payload.username).trim() : undefined
+      const email = payload.email != null ? String(payload.email).trim() : undefined
+      const displayName = payload.displayName != null ? String(payload.displayName).trim() : undefined
+      if (username !== undefined && (username === '' || taken('username', username))) {
+        throw new Error(username === '' ? '请填写用户名' : '用户名已被占用')
+      }
+      if (email !== undefined && (email === '' || taken('email', email))) {
+        throw new Error(email === '' ? '请填写邮箱' : '邮箱已被占用')
+      }
+      if (summary) {
+        if (username !== undefined) summary.username = username
+        if (email !== undefined) summary.email = email
+        if (displayName !== undefined) summary.displayName = displayName
+        if (typeof payload.emailConfirmed === 'boolean') summary.emailConfirmed = payload.emailConfirmed
+      }
+      if (detail) {
+        if (username !== undefined) detail.user.username = username
+        if (email !== undefined) detail.user.email = email
+        if (displayName !== undefined) detail.user.displayName = displayName
+        if (typeof payload.emailConfirmed === 'boolean') detail.user.emailConfirmed = payload.emailConfirmed
+        if (typeof payload.canModifyKeychips === 'boolean') detail.user.canModifyKeychips = payload.canModifyKeychips
+        if (typeof payload.optOutOfLeaderboard === 'boolean') detail.user.optOutLeaderboard = payload.optOutOfLeaderboard
+      }
+      addAudit('user.update', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return detail ?? { ok: true }
+    }
     if (sub === '/ban') {
       if (summary) {
         summary.banned = true
