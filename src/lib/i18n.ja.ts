@@ -763,6 +763,7 @@ export const JA_BY_EN: Record<string, string> = {
   "songs": "曲",
   "to use the keychips on your account.": "すると、アカウントのキーチップをそのまま使えます。",
   "units": "台",
+  "- Not recommended": "- 非推奨",
   "Unlock all songs": "全楽曲を解放",
   "Unlock all characters": "全キャラクターを解放",
   "Max out character levels": "キャラクターを最大レベルに",

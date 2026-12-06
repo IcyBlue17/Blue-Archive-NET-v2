@@ -12,30 +12,37 @@ import { Button, EmptyState, Input, PageSkeleton, SectionHeader, Select, Switch,
 
 type Bi = (zh: string, en: string, ja?: string) => string
 
+/** Shown under every unlock-style switch. */
+const UNLOCK_NOTE = ['- 不推荐使用', '- Not recommended'] as const
+
+function unlockSetting(zh: string, en: string): [string, string, string, string] {
+  return [zh, en, UNLOCK_NOTE[0], UNLOCK_NOTE[1]]
+}
+
 /** Readable names for the AquaDX `/settings/get` keys (SettingsApi.kt). Unknown keys fall back to the raw key. */
 function settingLabel(key: string, bi: Bi): { label: string; hint?: string } {
   const m: Record<string, [string, string, string?, string?]> = {
-    mai2UnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
-    mai2UnlockChara: ['解锁全部旅行伙伴', 'Unlock all characters'],
-    mai2UnlockCharaMaxLevel: ['旅行伙伴满级', 'Max out character levels'],
-    mai2UnlockPartners: ['解锁全部搭档', 'Unlock all partners'],
-    mai2UnlockCollectables: ['解锁全部收藏品', 'Unlock all collectibles'],
-    mai2UnlockTickets: ['解锁全部功能票', 'Unlock all tickets'],
+    mai2UnlockMusic: unlockSetting('解锁全部乐曲', 'Unlock all songs'),
+    mai2UnlockChara: unlockSetting('解锁全部旅行伙伴', 'Unlock all characters'),
+    mai2UnlockCharaMaxLevel: unlockSetting('旅行伙伴满级', 'Max out character levels'),
+    mai2UnlockPartners: unlockSetting('解锁全部搭档', 'Unlock all partners'),
+    mai2UnlockCollectables: unlockSetting('解锁全部收藏品', 'Unlock all collectibles'),
+    mai2UnlockTickets: unlockSetting('解锁全部功能票', 'Unlock all tickets'),
     enableMusicRank: ['参与乐曲全国统计', 'Include me in per-song stats', '关闭后你的成绩不会出现在单曲排行里', 'When off, your scores are left out of per-song leaderboards'],
-    waccaUnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
-    waccaUnlockPlates: ['解锁全部名牌', 'Unlock all plates'],
-    waccaUnlockCollectables: ['解锁全部收藏品', 'Unlock all collectibles'],
-    waccaUnlockTickets: ['解锁全部功能票', 'Unlock all tickets'],
+    waccaUnlockMusic: unlockSetting('解锁全部乐曲', 'Unlock all songs'),
+    waccaUnlockPlates: unlockSetting('解锁全部名牌', 'Unlock all plates'),
+    waccaUnlockCollectables: unlockSetting('解锁全部收藏品', 'Unlock all collectibles'),
+    waccaUnlockTickets: unlockSetting('解锁全部功能票', 'Unlock all tickets'),
     waccaInfiniteWp: ['无限 WP', 'Infinite WP'],
     waccaAlwaysVip: ['始终 VIP', 'Always VIP'],
     chusanTeamName: ['团队名称（覆盖）', 'Team name override', '留空则使用游戏内团队', 'Leave empty to use your in-game team'],
-    chusanUnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
-    chusanUnlockLvUlt: ['解锁 ULTIMA 难度', 'Unlock ULTIMA charts'],
+    chusanUnlockMusic: unlockSetting('解锁全部乐曲', 'Unlock all songs'),
+    chusanUnlockLvUlt: unlockSetting('解锁 ULTIMA 难度', 'Unlock ULTIMA charts'),
     chusanInfinitePenguins: ['无限企鹅', 'Infinite penguins'],
     chusanLoginRewardItems: ['每日登录领取的功能票', 'Daily login ticket', '每次刷卡登录游戏时发放一张', 'Granted once on every login'],
     chusanMatchingServer: ['匹配服务器', 'Matching server'],
     chusanMatchingReflector: ['匹配 Reflector', 'Matching reflector'],
-    chusanLvUnlockAll: ['LINKED VERSE 全部解锁', 'LINKED VERSE: unlock all'],
+    chusanLvUnlockAll: unlockSetting('LINKED VERSE 全部解锁', 'LINKED VERSE: unlock all'),
     chusanLvDifficulty: ['LINKED VERSE 难度', 'LINKED VERSE difficulty'],
     chusanSymbolChat1: ['匹配快捷聊天 1', 'Match quick chat 1'],
     chusanSymbolChat2: ['匹配快捷聊天 2', 'Match quick chat 2'],
