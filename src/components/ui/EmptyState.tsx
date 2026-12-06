@@ -1,33 +1,25 @@
 import type { ReactNode } from 'react'
-import { Tray } from '@phosphor-icons/react'
-import { cn } from '@/components/ui/cn'
+import { Inbox } from 'lucide-react'
+import { cn } from '@/lib/cn'
 
-export function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-  className,
-}: {
+export interface EmptyStateProps {
   icon?: ReactNode
-  title: ReactNode
-  description?: ReactNode
+  title: string
   action?: ReactNode
   className?: string
-}) {
+}
+
+export function EmptyState({ icon, title, action, className }: EmptyStateProps) {
   return (
     <div
       className={cn(
-        'border-app-line bg-app-recessed/50 flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center',
+        'flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-border py-10 px-4 text-center',
         className,
       )}
     >
-      <div className="text-app-muted mb-2 flex size-9 items-center justify-center rounded-lg border border-app-line bg-app-base">
-        {icon ?? <Tray className="size-4" weight="duotone" aria-hidden />}
-      </div>
-      <div className="text-app-default text-sm font-medium">{title}</div>
-      {description ? <div className="text-app-subtle mt-1 max-w-sm text-xs">{description}</div> : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      <div className="text-fg-subtle">{icon ?? <Inbox className="h-6 w-6" />}</div>
+      <p className="text-sm font-medium text-fg-muted">{title}</p>
+      {action ? <div className="pt-1">{action}</div> : null}
     </div>
   )
 }

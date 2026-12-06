@@ -1,0 +1,1338 @@
+import type { GameId } from '@/lib/config'
+import { isGameId } from '@/lib/config'
+import { getCardSummaryForMock, getMockState, MOCK_TOKEN, saveMockState } from './state'
+
+function paginate<T>(items: T[], page: number, size: number) {
+  const safeSize = Math.max(1, size)
+  const safePage = Math.max(0, page)
+  const start = safePage * safeSize
+  return {
+    items: items.slice(start, start + safeSize),
+    total: items.length,
+    page: safePage,
+    size: safeSize,
+    totalPages: Math.max(1, Math.ceil(items.length / safeSize)),
+  }
+}
+
+function paginateV2<T>(items: T[], page: number, size: number) {
+  const safeSize = Math.max(1, size)
+  const safePage = Math.max(0, page)
+  const start = safePage * safeSize
+  return {
+    content: items.slice(start, start + safeSize),
+    totalElements: items.length,
+    totalPages: Math.max(1, Math.ceil(items.length / safeSize)),
+  }
+}
+
+function addAudit(action: string, targetType: string, targetId: string, reason?: string) {
+  const s = getMockState()
+  s.adminAudit.unshift({
+    id: ++s.nextId,
+    actorAuId: s.me.auId ?? 1001,
+    actorName: s.me.username,
+    action,
+    targetType,
+    targetId,
+    reason,
+    ip: '127.0.0.1',
+    createdAt: new Date().toISOString(),
+  })
+}
+
+export async function mockDispatch(
+  method: string,
+  pathWithQuery: string,
+  body?: unknown,
+): Promise<unknown> {
+  const state = getMockState()
+  const [pathname, qs = ''] = pathWithQuery.split('?')
+  const params = new URLSearchParams(qs)
+  const m = method.toUpperCase()
+  const payload = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+
+  // ── Static game data (/d/{game}/00/*.json) ─────────────────────────────────
+  const staticMatch = pathname.match(/^\/d\/(mai2|chu3|ongeki|wacca)\/00\/(all-music|all-items)\.json$/)
+  if (staticMatch) {
+    const game = staticMatch[1] as GameId
+    if (staticMatch[2] === 'all-music') return state.musicCatalog[game]
+    return { items: [] }
+  }
+
+  // ── 1. Auth & User (/api/v2/user/*) ────────────────────────────────────────
+  if (pathname === '/api/v2/user/login') return { token: MOCK_TOKEN }
+  if (pathname === '/api/v2/user/register') return { ok: true, token: MOCK_TOKEN }
+  if (pathname === '/api/v2/user/logout') return null
+  if (pathname === '/api/v2/user/reset-password') return { ok: true }
+  if (pathname === '/api/v2/user/change-password') return { ok: true }
+  if (pathname === '/api/v2/user/confirm-email') return { ok: true }
+  if (pathname === '/api/v2/user/resend-confirmation') return { ok: true }
+  if (pathname === '/api/v2/user/me') return state.me
+  if (pathname === '/api/v2/user/user-info') {
+    const uname = params.get('username') || state.me.username
+    const found = state.adminUsers.find((u) => u.username === uname)
+    if (!found || found.username === state.me.username) return state.me
+    return {
+      auId: found.auId,
+      username: found.username,
+      displayName: found.displayName,
+      country: found.country,
+      region: found.region,
+      regTime: found.regTime,
+      lastLogin: found.lastLogin,
+      profileBio: `${found.displayName} · SorutoDX`,
+      profileLocation: found.region,
+    }
+  }
+  if (pathname === '/api/v2/user/setting') {
+    const key = params.get('key') || ''
+    const val = params.get('value') || ''
+    if (key === 'displayName') state.me.displayName = val
+    if (key === 'profileLocation') state.me.profileLocation = val
+    if (key === 'profileBio') state.me.profileBio = val
+    if (key === 'country') state.me.country = val
+    if (key === 'optOutOfLeaderboard') state.me.optOutOfLeaderboard = val === 'true'
+    saveMockState()
+    return { ok: true }
+  }
+  if (pathname === '/api/v2/user/upload-pfp') return { ok: true }
+  if (pathname === '/api/v2/user/change-region') {
+    state.me.region = params.get('regionId') || state.me.region
+    saveMockState()
+    return { ok: true }
+  }
+  if (pathname === '/api/v2/user/delete-account') return { ok: true }
+
+  // Keychips
+  if (pathname === '/api/v2/user/keychip') return { keychips: state.keychips }
+  if (pathname === '/api/v2/user/keychip/allocate') {
+    const id = `A63E-01D${String(Math.floor(10000000 + Math.random() * 89999999))}`
+    state.keychips.push(id)
+    saveMockState()
+    return { keychipId: id }
+  }
+  if (pathname === '/api/v2/user/keychip/add') {
+    const id = params.get('keychipId')
+    if (id && !state.keychips.includes(id)) {
+      state.keychips.push(id)
+      saveMockState()
+    }
+    return { ok: true }
+  }
+  if (pathname === '/api/v2/user/keychip/delete') {
+    const id = params.get('keychipId')
+    state.keychips = state.keychips.filter((k) => k !== id)
+    saveMockState()
+    return { ok: true }
+  }
+
+  // Bot binding
+  if (pathname === '/api/v2/user/bot-binding') return { binding: state.botBinding }
+  if (pathname === '/api/v2/user/bot-binding/code') {
+    return { code: 'SDX-492018', expiresAt: Math.floor(Date.now() / 1000) + 600 }
+  }
+  if (pathname === '/api/v2/user/bot-binding/unbind') {
+    state.botBinding = null
+    saveMockState()
+    return { ok: true }
+  }
+
+  // OAuth & Passkey
+  if (pathname === '/api/v2/user/oauth/providers') return ['discord', 'github']
+  if (pathname === '/api/v2/user/oauth/accounts') return state.oauthAccounts
+  if (pathname === '/api/v2/user/oauth/unlink') {
+    const provider = params.get('provider')
+    state.oauthAccounts = state.oauthAccounts.filter((a) => a.provider !== provider)
+    saveMockState()
+    return null
+  }
+  if (pathname === '/api/v2/user/passkey/list') return state.passkeys
+  if (pathname === '/api/v2/user/passkey/remove') {
+    const cid = String(payload.credentialId ?? '')
+    state.passkeys = state.passkeys.filter((p) => p.credentialId !== cid)
+    saveMockState()
+    return null
+  }
+  if (pathname === '/api/v2/user/passkey/login/verify') return { token: MOCK_TOKEN }
+  if (pathname.startsWith('/api/v2/user/passkey/')) return { ok: true }
+
+  // ── 2. Cards, Bridge & Transfer ────────────────────────────────────────────
+  if (pathname === '/api/v2/card/summary') {
+    const cardId = params.get('cardId') || state.me.cards?.[0]?.luid || ''
+    const card = state.me.cards?.find((c) => c.luid === cardId) ?? {
+      id: ++state.nextId,
+      extId: 100199,
+      luid: cardId,
+      registerTime: new Date().toISOString(),
+      accessTime: new Date().toISOString(),
+      isGhost: false,
+      rankingBanned: false,
+    }
+    return { card, summary: getCardSummaryForMock(state) }
+  }
+  if (pathname === '/api/v2/card/link') {
+    const cardId = (params.get('cardId') || '').replace(/\s+/g, '')
+    if (cardId && !state.me.cards?.some((c) => c.luid === cardId)) {
+      state.me.cards = [
+        ...(state.me.cards ?? []),
+        {
+          id: ++state.nextId,
+          extId: 100100 + (state.me.cards?.length ?? 0) + 1,
+          luid: cardId,
+          registerTime: new Date().toISOString(),
+          accessTime: new Date().toISOString(),
+          isGhost: false,
+          rankingBanned: false,
+        },
+      ]
+      saveMockState()
+    }
+    return { ok: true }
+  }
+  if (pathname === '/api/v2/card/unlink') {
+    const cardId = params.get('cardId')
+    state.me.cards = (state.me.cards ?? []).filter((c) => c.luid !== cardId)
+    saveMockState()
+    return { ok: true }
+  }
+  if (pathname === '/api/v2/card/user-games') return getCardSummaryForMock(state)
+  if (pathname === '/api/v2/card/default-game') return { ok: true }
+  if (pathname === '/api/sdx/card/spad0') {
+    const accessCode = '01145140998877665544'
+    if (payload.bindToUser && !state.me.cards?.some((c) => c.luid === accessCode)) {
+      state.me.cards = [
+        ...(state.me.cards ?? []),
+        {
+          id: ++state.nextId,
+          extId: 100198,
+          luid: accessCode,
+          registerTime: new Date().toISOString(),
+          accessTime: new Date().toISOString(),
+          isGhost: false,
+          rankingBanned: false,
+        },
+      ]
+      saveMockState()
+    }
+    return {
+      accessCode,
+      companyCode: 1,
+      idm: '012E456789ABCDEF',
+      dfc: 0,
+      registered: true,
+      linked: Boolean(payload.bindToUser),
+    }
+  }
+  if (pathname === '/api/v2/bridge/status') return state.sdgbStatus
+  if (pathname === '/api/v2/bridge/forwards') return state.sdgbForwards
+  if (pathname === '/api/v2/bridge/qr-login') {
+    const accessCode = '01145140191981000001'
+    state.sdgbForwards.unshift({
+      id: ++state.nextId,
+      api: 'QrLoginApi',
+      succeeded: true,
+      detail: '200 OK (38ms)',
+      officialUserId: 9012441,
+      createdAt: new Date().toISOString(),
+    })
+    saveMockState()
+    return { accessCode }
+  }
+  if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
+  if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
+
+  // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────
+  const gameMatch = pathname.match(/^\/api\/v2\/game\/([^/]+)\/(.+)$/)
+  if (gameMatch) {
+    const [, rawGame, action] = gameMatch
+    const game: GameId = isGameId(rawGame) ? rawGame : 'mai2'
+
+    if (action === 'user-summary') return state.gameSummary[game]
+    if (action === 'trend') return state.gameTrends[game]
+    if (action === 'recent') return state.gameRecents[game]
+    if (action === 'ranking') return state.gameRankings[game]
+    if (action === 'user-music-from-list') {
+      const ids = Array.isArray(body) ? new Set(body.map(Number)) : null
+      const list =
+        game === 'mai2'
+          ? state.mai2Music
+          : game === 'chu3'
+            ? state.chu3Music
+            : game === 'ongeki'
+              ? state.ongekiMusic
+              : state.waccaMusic
+      return ids && ids.size > 0 ? list.filter((r) => ids.has(r.musicId)) : list
+    }
+    if (action === 'user-detail') {
+      return {
+        userName: state.gameSummary[game].name,
+        playerRating: state.gameSummary[game].rating,
+        highestRating: state.gameSummary[game].ratingHighest,
+        classRank: game === 'mai2' ? state.mai2FriendBattle.classRank : 10,
+        courseRank: 8,
+        playCount: state.gameSummary[game].plays,
+      }
+    }
+    if (action === 'user-detail-set') return { ok: true }
+    if (action === 'user-option') return state.gameOptions[game]
+    if (action === 'user-option-set') {
+      const field = params.get('field') || ''
+      const value = Number(params.get('value') ?? 0)
+      if (field) {
+        state.gameOptions[game][field] = value
+        saveMockState()
+      }
+      return { ok: true }
+    }
+    if (action === 'change-name') {
+      const newName = params.get('newName') || state.gameSummary[game].name
+      state.gameSummary[game].name = newName
+      saveMockState()
+      return { newName }
+    }
+    if (action === 'set-rival') return { ok: true }
+    if (action === 'export') return { game, exportedAt: new Date().toISOString(), summary: state.gameSummary[game] }
+    if (action === 'import' || action === 'import-music-detail') return { ok: true }
+    if (action === 'user-box') {
+      return {
+        user: { userName: state.gameSummary[game].name, level: 88 },
+        items: [
+          { itemKind: 1, itemId: 101, stock: 1 },
+          { itemKind: 2, itemId: 201, stock: 3 },
+        ],
+        characters: [101, 102, 103],
+        characterRows: [
+          { characterId: 101, level: 50, awakening: 3, useCount: 120, intimateLevel: 120 },
+          { characterId: 102, level: 35, awakening: 2, useCount: 64, intimateLevel: 80 },
+        ],
+        cards: game === 'ongeki' ? [{ cardId: 1001, level: 70, maxLevel: 70, digitalStock: 5, skillId: 1 }] : undefined,
+        decks: game === 'ongeki' ? [{ deckId: 1, cardId1: 1001, cardId2: 1002, cardId3: 1003 }] : undefined,
+      }
+    }
+
+    // mai2 specific
+    if (game === 'mai2') {
+      if (action === 'my-photo') return state.mai2Photos.map((p) => p.fileName)
+      if (action === 'my-portrait') return { hasPortrait: state.mai2Portrait.hasPortrait, updatedAtMs: state.mai2Portrait.updatedAtMs }
+      if (action === 'upload-portrait') {
+        state.mai2Portrait.updatedAtMs = Date.now()
+        saveMockState()
+        return { ok: true }
+      }
+      if (action === 'music-stats') {
+        const musicId = Number(params.get('musicId') || 11521)
+        return {
+          musicId,
+          levels: [
+            {
+              level: 3,
+              plays: 420,
+              players: 86,
+              avgAchievement: 1001840,
+              maxAchievement: 1009940,
+              scoreRanks: { 'SSS+': 28, SSS: 34, 'SS+': 16, SS: 8 },
+              comboStatuses: { AP: 12, FC: 31 },
+              syncStatuses: { FDX: 8 },
+              myRank: 3,
+              leaderboard: [
+                { rank: 1, userName: 'Hina', anonymous: false, achievement: 1009940, deluxscoreMax: 2890, comboStatus: 3, syncStatus: 2, scoreRank: 13 },
+                { rank: 2, userName: 'Arisu', anonymous: false, achievement: 1008410, deluxscoreMax: 2790, comboStatus: 2, syncStatus: 1, scoreRank: 13 },
+                { rank: 3, userName: 'Sora', anonymous: false, achievement: 1006821, deluxscoreMax: 2680, comboStatus: 1, syncStatus: 0, scoreRank: 13 },
+              ],
+            },
+          ],
+        }
+      }
+      if (action === 'music-stats-summary') {
+        return Object.fromEntries(Object.keys(state.musicCatalog.mai2).map((id, i) => [id, { plays: 120 + i * 35, players: 40 + i * 9 }]))
+      }
+      if (action === 'rival/list') return state.mai2Rivals
+      if (action === 'rival/add') {
+        const uname = params.get('username') || 'shiroko'
+        const entry = {
+          rivalId: ++state.nextId,
+          username: uname,
+          userName: uname.charAt(0).toUpperCase() + uname.slice(1),
+          playerRating: 15600,
+          highestRating: 15650,
+          iconId: 104,
+          plateId: 10,
+          titleId: 20,
+          lastPlayDate: new Date().toISOString(),
+        }
+        state.mai2Rivals.push(entry)
+        saveMockState()
+        return entry
+      }
+      if (action === 'rival/remove') {
+        const rid = Number(params.get('rivalId'))
+        state.mai2Rivals = state.mai2Rivals.filter((r) => r.rivalId !== rid)
+        saveMockState()
+        return null
+      }
+      if (action === 'rival/music') {
+        const rid = Number(params.get('rivalId'))
+        const rival = state.mai2Rivals.find((r) => r.rivalId === rid) ?? state.mai2Rivals[0]
+        return {
+          rival,
+          wins: 3,
+          losses: 2,
+          draws: 1,
+          rows: state.mai2Music.map((m, idx) => ({
+            musicId: m.musicId,
+            level: m.level,
+            mine: { achievement: m.achievement, deluxscoreMax: m.deluxscoreMax, comboStatus: m.comboStatus, syncStatus: m.syncStatus, scoreRank: m.scoreRank, playCount: m.playCount },
+            rival: { achievement: m.achievement + (idx % 2 === 0 ? -1200 : 800), deluxscoreMax: m.deluxscoreMax - 20, comboStatus: 1, syncStatus: 0, scoreRank: m.scoreRank, playCount: m.playCount + 2 },
+            result: idx % 2 === 0 ? 'win' : 'lose',
+          })),
+        }
+      }
+      if (action === 'friend-battle') return state.mai2FriendBattle
+      if (action === 'friend-battle-set') {
+        if (typeof payload.classRank === 'number') state.mai2FriendBattle.classRank = payload.classRank
+        state.mai2FriendBattle.udemae = { ...state.mai2FriendBattle.udemae, ...payload }
+        saveMockState()
+        return state.mai2FriendBattle
+      }
+      if (action === 'friend-season') return state.mai2FriendSeasons
+      if (action === 'friend-season-set') {
+        const sid = Number(payload.seasonId ?? 42)
+        const existing = state.mai2FriendSeasons.find((x) => x.seasonId === sid)
+        const updated = {
+          seasonId: sid,
+          point: Number(payload.point ?? existing?.point ?? 1000),
+          rank: Number(payload.rank ?? existing?.rank ?? 1),
+          rewardGet: Boolean(payload.rewardGet ?? true),
+          userName: state.me.displayName,
+          recordDate: new Date().toISOString(),
+        }
+        if (existing) Object.assign(existing, updated)
+        else state.mai2FriendSeasons.unshift(updated)
+        saveMockState()
+        return updated
+      }
+      if (action === 'circle' || action === 'circle-detail') return state.mai2Circle
+      if (action === 'circle-ranking') return state.mai2CircleRanking
+      if (action === 'circle-requests') return state.mai2CircleRequests
+      if (action === 'circle-update' || action === 'circle-create') {
+        const name = params.get('circleName')
+        if (name) state.mai2Circle.circleName = name
+        saveMockState()
+        return state.mai2Circle
+      }
+      if (action === 'circle-class-set') {
+        const cls = Number(params.get('circleClass') ?? -1)
+        state.mai2Circle.classOverride = cls < 0 ? null : (cls as typeof state.mai2Circle.circleClass)
+        saveMockState()
+        return state.mai2Circle
+      }
+      if (action === 'circle-request-approve' || action === 'circle-request-reject') {
+        const reqId = Number(params.get('requestId'))
+        state.mai2CircleRequests.incoming = state.mai2CircleRequests.incoming.filter((r) => r.id !== reqId)
+        saveMockState()
+        return action === 'circle-request-approve' ? state.mai2Circle : { status: 'rejected' }
+      }
+      if (action === 'circle-leave' || action === 'circle-disband' || action === 'circle-request-cancel') {
+        return { status: 'ok' }
+      }
+    }
+
+    // chu3 specific
+    if (game === 'chu3') {
+      if (action === 'rival/list') return state.chu3Rivals
+      if (action === 'rival/add') {
+        const uname = params.get('username') || 'arisu'
+        const entry = { ...state.chu3Rivals[0], rivalExtId: ++state.nextId, userName: uname, addedAt: new Date().toISOString() }
+        state.chu3Rivals.push(entry)
+        saveMockState()
+        return entry
+      }
+      if (action === 'rival/remove') {
+        const id = Number(params.get('rivalExtId'))
+        state.chu3Rivals = state.chu3Rivals.filter((r) => r.rivalExtId !== id)
+        saveMockState()
+        return null
+      }
+      if (action === 'rival/favorite-add' || action === 'rival/favorite-remove') {
+        const id = Number(params.get('rivalExtId'))
+        const item = state.chu3Rivals.find((r) => r.rivalExtId === id)
+        if (item) item.isFavorite = action === 'rival/favorite-add'
+        saveMockState()
+        return item ?? null
+      }
+      if (action === 'favorite/list') return state.chu3Favorites
+      if (action === 'favorite/add') {
+        const kind = Number(params.get('kind'))
+        const id = Number(params.get('id'))
+        const target = kind === 3 ? state.chu3Favorites.character : state.chu3Favorites.music
+        if (!target.includes(id)) target.push(id)
+        saveMockState()
+        return state.chu3Favorites
+      }
+      if (action === 'favorite/remove') {
+        const kind = Number(params.get('kind'))
+        const id = Number(params.get('id'))
+        if (kind === 3) state.chu3Favorites.character = state.chu3Favorites.character.filter((x) => x !== id)
+        else state.chu3Favorites.music = state.chu3Favorites.music.filter((x) => x !== id)
+        saveMockState()
+        return state.chu3Favorites
+      }
+      if (action === 'team' || action === 'team-detail' || action === 'team-set') return state.chu3Team
+      if (action === 'team-update' || action === 'team-create') {
+        const name = params.get('teamName')
+        if (name) state.chu3Team.teamName = name
+        saveMockState()
+        return state.chu3Team
+      }
+      if (action === 'team-ranking') return state.chu3TeamRanking
+      if (action === 'team-requests') return state.chu3TeamRequests
+      if (action === 'import-lxns') {
+        return {
+          playerName: state.me.displayName,
+          createdLocalProfile: false,
+          scoresFetched: 42,
+          scoresInserted: 4,
+          scoresUpdated: 8,
+          scoresUnchanged: 30,
+          recentsFetched: 10,
+          recentsInserted: 2,
+          recentsSkipped: 8,
+          currentRating: 1684,
+          highestRating: 1692,
+          lastPlayDate: new Date().toISOString(),
+          warnings: [],
+        }
+      }
+      if (action === 'user-character-unlock') {
+        return { characterId: Number(params.get('characterId') ?? 101), level: Number(params.get('level') ?? 1), isNewUnlock: true }
+      }
+    }
+
+    // ongeki specific
+    if (game === 'ongeki') {
+      if (action === 'rival/list') return state.ongekiRivals
+      if (action === 'rival/add') {
+        const uname = params.get('username') || 'arisu'
+        const entry = { ...state.ongekiRivals[0], rivalExtId: ++state.nextId, userName: uname }
+        state.ongekiRivals.push(entry)
+        saveMockState()
+        return entry
+      }
+      if (action === 'rival/remove') {
+        const id = Number(params.get('rivalExtId'))
+        state.ongekiRivals = state.ongekiRivals.filter((r) => r.rivalExtId !== id)
+        saveMockState()
+        return null
+      }
+      if (action === 'user-progress') return state.ongekiProgress
+      if (action === 'user-chapter-set') {
+        const chapterId = Number(params.get('chapterId'))
+        const row = {
+          chapterId,
+          jewelCount: Number(params.get('jewelCount') ?? 0),
+          isStoryWatched: params.get('isStoryWatched') === '1',
+          isClear: params.get('isClear') === '1',
+        }
+        const idx = state.ongekiProgress.chapters.findIndex((c) => c.chapterId === chapterId)
+        if (idx >= 0) state.ongekiProgress.chapters[idx] = row
+        else state.ongekiProgress.chapters.push(row)
+        saveMockState()
+        return row
+      }
+      if (action.startsWith('user-')) return { ok: true }
+    }
+
+    return { ok: true }
+  }
+
+  // ── 4. Settings (/api/v2/settings/*) ───────────────────────────────────────
+  if (pathname === '/api/v2/settings/get') return state.settings
+  if (pathname === '/api/v2/settings/set') {
+    const key = params.get('key')
+    const raw = params.get('value')
+    const item = state.settings.find((x) => x.key === key)
+    if (item && raw != null) {
+      item.value = item.type === 'boolean' ? raw === 'true' : item.type === 'number' ? Number(raw) : raw
+      saveMockState()
+    }
+    return { ok: true }
+  }
+
+  // ── 5. SorutoDX Places & Moderation (/api/sdx/*) ───────────────────────────
+  if (pathname === '/api/sdx/allnet/regions') return state.regions
+  if (pathname === '/api/sdx/arcade/mine') return { arcades: state.arcades }
+  if (pathname === '/api/sdx/arcade' && m === 'POST') {
+    const created = {
+      id: ++state.nextId,
+      placeId: String(state.arcades.length + 1).padStart(4, '0'),
+      name: String(payload.name || 'New Arcade'),
+      nickname: String(payload.nickname || payload.name || 'NEW'),
+      country: String(payload.country || 'JPN'),
+      regionId: Number(payload.regionId ?? 13),
+      regionName0: String(payload.regionName0 || 'Tokyo'),
+      timezone: String(payload.timezone || 'Asia/Tokyo'),
+      ip: String(payload.ip || ''),
+      role: 'owner',
+      machineCount: 0,
+      machines: [],
+      members: [{ arcadeId: state.nextId, auId: 1001, username: 'sora', displayName: 'Sora', role: 'owner' }],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    state.arcades.push(created)
+    saveMockState()
+    return created
+  }
+  const arcadeMatch = pathname.match(/^\/api\/sdx\/arcade\/(\d+)(\/.*)?$/)
+  if (arcadeMatch) {
+    const id = Number(arcadeMatch[1])
+    const sub = arcadeMatch[2] || ''
+    const arcade = state.arcades.find((a) => a.id === id) ?? state.arcades[0]
+    if (!sub) {
+      if (m === 'GET') return arcade
+      if (m === 'PUT') {
+        Object.assign(arcade, payload, { updatedAt: new Date().toISOString() })
+        saveMockState()
+        return arcade
+      }
+      if (m === 'DELETE') {
+        state.arcades = state.arcades.filter((a) => a.id !== id)
+        saveMockState()
+        return { deleted: true, id }
+      }
+    }
+    if (sub === '/public') {
+      const machines = arcade.machines ?? []
+      return {
+        id: arcade.id,
+        placeId: arcade.placeId,
+        name: arcade.name,
+        nickname: arcade.nickname,
+        country: arcade.country,
+        regionId: arcade.regionId,
+        regionName0: arcade.regionName0,
+        timezone: arcade.timezone,
+        machineCount: machines.length,
+        onlineCount: machines.filter((x) => x.online).length,
+        machines: machines.map((x) => ({ id: x.id, gameId: x.gameId ?? 'SDEZ', board: x.board, online: x.online, lastSeen: x.lastSeen })),
+      }
+    }
+    if (sub === '/machines') {
+      if (m === 'GET') return { machines: arcade.machines ?? [] }
+      if (m === 'POST') {
+        const created = {
+          id: ++state.nextId,
+          serial: String(payload.serial || `A63E-01X${state.nextId}`),
+          arcadeId: arcade.id,
+          gameId: String(payload.gameId || 'SDEZ'),
+          board: String(payload.board || 'ALLS UX'),
+          country: arcade.country,
+          timezone: arcade.timezone,
+          otaEnable: Boolean(payload.otaEnable ?? true),
+          enabled: Boolean(payload.enabled ?? true),
+          memo: String(payload.memo || ''),
+          online: false,
+          lastSeen: null,
+        }
+        arcade.machines = [...(arcade.machines ?? []), created]
+        arcade.machineCount = arcade.machines.length
+        saveMockState()
+        return created
+      }
+    }
+    const machMatch = sub.match(/^\/machines\/(\d+)$/)
+    if (machMatch) {
+      const mid = Number(machMatch[1])
+      if (m === 'PATCH') {
+        const mach = (arcade.machines ?? []).find((x) => x.id === mid)
+        if (mach) Object.assign(mach, payload)
+        saveMockState()
+        return mach ?? { ok: true }
+      }
+      if (m === 'DELETE') {
+        arcade.machines = (arcade.machines ?? []).filter((x) => x.id !== mid)
+        arcade.machineCount = arcade.machines.length
+        saveMockState()
+        return { deleted: true }
+      }
+    }
+    if (sub === '/members') {
+      if (m === 'GET') return { members: arcade.members ?? [] }
+      if (m === 'POST') {
+        const uname = String(payload.username || 'arisu')
+        const member = { arcadeId: arcade.id, auId: Number(payload.auId ?? ++state.nextId), username: uname, displayName: uname, role: String(payload.role || 'viewer') }
+        arcade.members = [...(arcade.members ?? []), member]
+        saveMockState()
+        return member
+      }
+    }
+    const memMatch = sub.match(/^\/members\/(\d+)$/)
+    if (memMatch && m === 'DELETE') {
+      const auId = Number(memMatch[1])
+      arcade.members = (arcade.members ?? []).filter((x) => x.auId !== auId)
+      saveMockState()
+      return { removed: true, arcadeId: arcade.id, auId }
+    }
+  }
+
+  if (pathname === '/api/sdx/report') {
+    const id = ++state.nextId
+    state.moderationItems.unshift({
+      id,
+      kind: String(payload.kind || 'user_name'),
+      targetId: String(payload.targetId || '0'),
+      content: String(payload.content || ''),
+      provider: 'user_report',
+      reason: String(payload.reason || ''),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      reportCount: 1,
+    })
+    saveMockState()
+    return { status: 'queued', reportId: id, reportCount: 1, threshold: 3, queued: true, autoHidden: false, itemId: id }
+  }
+  if (pathname === '/api/sdx/appeal') {
+    const id = ++state.nextId
+    const appeal = {
+      id,
+      sanctionId: Number(payload.sanctionId ?? 501),
+      auId: state.me.auId ?? 1001,
+      reason: String(payload.reason || ''),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    state.appeals.unshift(appeal)
+    saveMockState()
+    return { status: 'submitted', appeal }
+  }
+
+  // ── 6A. Legacy AquaDX Admin (/api/v2/admin/*) ──────────────────────────────
+  if (pathname === '/api/v2/admin/status') return { isAdmin: true, username: state.me.username }
+  if (pathname === '/api/v2/admin/config/reload') {
+    addAudit('config.reload', 'system', 'legacy')
+    saveMockState()
+    return { status: 'ok', sourcePath: 'sorutodx.toml', reloadedPrefixes: ['chusan', 'censor'] }
+  }
+  if (pathname === '/api/v2/admin/user/list') {
+    const page = Number(params.get('page') ?? 0)
+    const size = Number(params.get('size') ?? 20)
+    const rows = state.adminUsers.map((u) => ({ id: u.auId, username: u.username, displayName: u.displayName, email: u.email, lastLogin: u.lastLogin, regTime: u.regTime, cardCount: u.cardCount }))
+    return paginateV2(rows, page, size)
+  }
+  if (pathname === '/api/v2/admin/user/search') {
+    const q = (params.get('q') || '').toLowerCase()
+    return state.adminUsers
+      .filter((u) => u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q))
+      .map((u) => ({ id: u.auId, username: u.username, displayName: u.displayName, email: u.email, lastLogin: u.lastLogin, regTime: u.regTime, cardCount: u.cardCount }))
+  }
+  if (pathname === '/api/v2/admin/allnet/title-tls') {
+    if (m === 'POST' && payload.gameId) {
+      state.titleTls[String(payload.gameId)] = Boolean(payload.enabled)
+      saveMockState()
+    }
+    return { games: state.titleTls }
+  }
+  if (pathname === '/api/v2/admin/allnet/download-order/ini') {
+    if (m === 'GET') return state.downloadInis
+    const created = {
+      id: ++state.nextId,
+      fileName: String(payload.fileName || 'opt.ini'),
+      title: String(payload.title || 'New Option'),
+      gameId: String(payload.gameId || 'SDEZ'),
+      optVersion: String(payload.optVersion || '1.00.00'),
+      gameDesc: String(payload.gameDesc || ''),
+      partSize: String(payload.partSize || '1048576'),
+      imageUrl: String(payload.imageUrl || ''),
+      reportUrl: String(payload.reportUrl || ''),
+      reportInterval: Number(payload.reportInterval ?? 300),
+      releaseType: Number(payload.releaseType ?? 1),
+      immediatelyRelease: Number(payload.immediatelyRelease ?? 1),
+      content: `[OPTION]\nGAME_ID=${String(payload.gameId || 'SDEZ')}\n`,
+      createdAt: Math.floor(Date.now() / 1000),
+      updatedAt: Math.floor(Date.now() / 1000),
+    }
+    state.downloadInis.unshift(created)
+    saveMockState()
+    return created
+  }
+  if (pathname === '/api/v2/admin/allnet/download-order/ini/preview') {
+    return { content: `[OPTION]\nGAME_ID=${String(payload.gameId || 'SDEZ')}\nVERSION=${String(payload.optVersion || '1.00.00')}\n` }
+  }
+  const iniDelMatch = pathname.match(/^\/api\/v2\/admin\/allnet\/download-order\/ini\/(\d+)(\/delete)?$/)
+  if (iniDelMatch && (m === 'DELETE' || iniDelMatch[2])) {
+    const id = Number(iniDelMatch[1])
+    state.downloadInis = state.downloadInis.filter((x) => x.id !== id)
+    saveMockState()
+    return { status: 'deleted', id }
+  }
+  if (pathname === '/api/v2/admin/allnet/download-order/assignment') {
+    if (m === 'GET') return state.downloadAssignments
+    const ini = state.downloadInis.find((i) => i.id === Number(payload.iniId)) ?? state.downloadInis[0]
+    const created = {
+      id: ++state.nextId,
+      serial: String(payload.serial || ''),
+      gameId: String(payload.gameId || 'SDEZ'),
+      version: String(payload.version || '1.45'),
+      iniId: ini?.id ?? 1,
+      iniFileName: ini?.fileName ?? 'opt.ini',
+      iniTitle: ini?.title ?? 'Option',
+      enabled: Boolean(payload.enabled ?? true),
+      createdAt: Math.floor(Date.now() / 1000),
+      updatedAt: Math.floor(Date.now() / 1000),
+    }
+    state.downloadAssignments.unshift(created)
+    saveMockState()
+    return created
+  }
+  const assignDelMatch = pathname.match(/^\/api\/v2\/admin\/allnet\/download-order\/assignment\/(\d+)(\/delete)?$/)
+  if (assignDelMatch && (m === 'DELETE' || assignDelMatch[2])) {
+    const id = Number(assignDelMatch[1])
+    state.downloadAssignments = state.downloadAssignments.filter((x) => x.id !== id)
+    saveMockState()
+    return { status: 'deleted', id }
+  }
+  if (pathname === '/api/v2/admin/allnet/download-order/report') return state.downloadReports
+  if (pathname === '/api/v2/admin/allnet/download-order/loader-state') return state.loaderStates
+
+  // Chusan legacy admin
+  if (pathname === '/api/v2/admin/chusan/login-bonus/presets') {
+    if (m === 'GET') return state.loginBonusPresets
+    const created = { id: ++state.nextId, version: 225, presetName: String(payload.presetName || 'Preset'), isEnabled: Boolean(payload.isEnabled ?? true) }
+    state.loginBonusPresets.push(created)
+    saveMockState()
+    return created
+  }
+  const presetEntriesMatch = pathname.match(/^\/api\/v2\/admin\/chusan\/login-bonus\/presets\/(\d+)\/entries$/)
+  if (presetEntriesMatch) {
+    const pid = Number(presetEntriesMatch[1])
+    if (m === 'GET') return state.loginBonusEntries.filter((e) => e.presetId === pid)
+    const created = {
+      id: ++state.nextId,
+      presetId: pid,
+      loginBonusName: String(payload.loginBonusName || 'Day Bonus'),
+      presentId: Number(payload.presentId ?? 1001),
+      presentName: String(payload.presentName || 'Item'),
+      itemNum: Number(payload.itemNum ?? 1),
+      needLoginDayCount: Number(payload.needLoginDayCount ?? 1),
+      loginBonusCategoryType: Number(payload.loginBonusCategoryType ?? 1),
+    }
+    state.loginBonusEntries.push(created)
+    saveMockState()
+    return created
+  }
+  if (pathname === '/api/v2/admin/chusan/unlock-challenge') {
+    if (m === 'GET') return state.unlockChallenges
+    const created = {
+      id: ++state.nextId,
+      unlockChallengeId: Number(payload.unlockChallengeId ?? 102),
+      challengeName: String(payload.challengeName || 'Challenge'),
+      courseId1: Number(payload.courseId1 ?? 1),
+      courseId2: Number(payload.courseId2 ?? 0),
+      courseId3: Number(payload.courseId3 ?? 0),
+      courseId4: Number(payload.courseId4 ?? 0),
+      courseId5: Number(payload.courseId5 ?? 0),
+      borderScore: Number(payload.borderScore ?? 975000),
+      rewardId: Number(payload.rewardId ?? 2041),
+      rewardType: Number(payload.rewardType ?? 1),
+      version: Number(payload.version ?? 225),
+    }
+    state.unlockChallenges.push(created)
+    saveMockState()
+    return created
+  }
+  const ucDelMatch = pathname.match(/^\/api\/v2\/admin\/chusan\/unlock-challenge\/(\d+)$/)
+  if (ucDelMatch && m === 'DELETE') {
+    const id = Number(ucDelMatch[1])
+    state.unlockChallenges = state.unlockChallenges.filter((x) => x.id !== id)
+    saveMockState()
+    return { status: 'deleted', id }
+  }
+  if (pathname === '/api/v2/admin/chusan/music-ranking') {
+    if (m === 'GET') return state.chu3Rankings
+    const created = {
+      id: ++state.nextId,
+      musicId: Number(payload.musicId ?? 2041),
+      point: Number(payload.point ?? 100),
+      type: Number(payload.type ?? 1),
+      sortOrder: Number(payload.sortOrder ?? state.chu3Rankings.length + 1),
+      enable: Boolean(payload.enable ?? true),
+    }
+    state.chu3Rankings.push(created)
+    saveMockState()
+    return created
+  }
+  const chu3RankDel = pathname.match(/^\/api\/v2\/admin\/chusan\/music-ranking\/(\d+)(\/delete)?$/)
+  if (chu3RankDel && (m === 'DELETE' || chu3RankDel[2])) {
+    const id = Number(chu3RankDel[1])
+    state.chu3Rankings = state.chu3Rankings.filter((x) => x.id !== id)
+    saveMockState()
+    return { status: 'deleted', id }
+  }
+  if (pathname === '/api/v2/admin/chusan/music-ranking/clear-all') {
+    state.chu3Rankings = []
+    saveMockState()
+    return { status: 'cleared' }
+  }
+
+  // Ongeki legacy admin
+  if (pathname === '/api/v2/admin/ongeki/events') {
+    if (m === 'GET') return state.ongekiEvents
+    const created = {
+      id: Number(payload.id ?? ++state.nextId),
+      type: Number(payload.type ?? 1),
+      startDate: String(payload.startDate || '2026-01-01 00:00:00'),
+      endDate: String(payload.endDate || '2026-12-31 23:59:59'),
+      enable: Boolean(payload.enable ?? true),
+    }
+    state.ongekiEvents.push(created)
+    saveMockState()
+    return created
+  }
+  if (pathname === '/api/v2/admin/ongeki/events/unscheduled-ids') return [1003, 1004, 1005]
+  const ongekiEvDel = pathname.match(/^\/api\/v2\/admin\/ongeki\/events\/(\d+)$/)
+  if (ongekiEvDel && m === 'DELETE') {
+    const id = Number(ongekiEvDel[1])
+    state.ongekiEvents = state.ongekiEvents.filter((x) => x.id !== id)
+    saveMockState()
+    return { status: 'deleted', id }
+  }
+  if (pathname === '/api/v2/admin/ongeki/music-ranking') {
+    if (m === 'GET') return state.ongekiRankings
+    const created = {
+      id: ++state.nextId,
+      musicId: Number(payload.musicId ?? 3045),
+      point: Number(payload.point ?? 100),
+      userName: payload.userName ? String(payload.userName) : null,
+      type: Number(payload.type ?? 1),
+      sortOrder: Number(payload.sortOrder ?? state.ongekiRankings.length + 1),
+      enable: Boolean(payload.enable ?? true),
+    }
+    state.ongekiRankings.push(created)
+    saveMockState()
+    return created
+  }
+  const ongekiRankDel = pathname.match(/^\/api\/v2\/admin\/ongeki\/music-ranking\/(\d+)(\/delete)?$/)
+  if (ongekiRankDel && (m === 'DELETE' || ongekiRankDel[2])) {
+    const id = Number(ongekiRankDel[1])
+    state.ongekiRankings = state.ongekiRankings.filter((x) => x.id !== id)
+    saveMockState()
+    return { status: 'deleted', id }
+  }
+
+  // ── 6B. SorutoDX Admin (/api/sdx/admin/*) ──────────────────────────────────
+  if (pathname === '/api/sdx/admin/me') {
+    return {
+      auId: state.me.auId ?? 1001,
+      username: state.me.username,
+      displayName: state.me.displayName,
+      role: 'super_admin',
+      permissions: ['*'],
+    }
+  }
+  if (pathname === '/api/sdx/admin/confirm') {
+    return {
+      confirmToken: `cfm-${Date.now().toString(36)}`,
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      ttlSeconds: 300,
+    }
+  }
+  if (pathname === '/api/sdx/admin/dashboard') {
+    return {
+      service: {
+        name: 'sorutodx',
+        startedAt: new Date(Date.now() - 86_400_000 * 6).toISOString(),
+        uptimeSeconds: 86_400 * 6 + 4320,
+        goVersion: 'go1.24.2',
+        goroutines: 48,
+      },
+      database: {
+        healthy: true,
+        pool: {
+          maxOpenConnections: 50,
+          openConnections: 12,
+          inUse: 3,
+          idle: 9,
+          waitCount: 0,
+          waitDurationMs: 0,
+          maxIdleClosed: 4,
+          maxIdleTimeClosed: 12,
+          maxLifetimeClosed: 2,
+        },
+      },
+      counts: {
+        users: state.adminUsers.length,
+        cards: state.adminCards.length,
+        sessions: state.adminSessions.length,
+        arcades: state.arcades.length,
+        pendingModeration: state.moderationItems.filter((i) => i.status === 'pending').length,
+      },
+      games: [
+        { module: 'mai2', calls: 18420, errors: 2, apis: [{ api: 'UpsertUserAllApi', calls: 4210, errors: 1, p50_ms: 14, p99_ms: 48 }] },
+        { module: 'chu3', calls: 12910, errors: 0, apis: [{ api: 'UpsertUserAllApi', calls: 3180, errors: 0, p50_ms: 11, p99_ms: 36 }] },
+        { module: 'ongeki', calls: 5410, errors: 0, apis: [] },
+        { module: 'wacca', calls: 2180, errors: 0, apis: [] },
+      ],
+      recentAudit: state.adminAudit.slice(0, 8),
+      recentErrors: [{ module: 'mai2', api: 'UploadUserPhotoApi', errors: 2, calls: 612, p99Ms: 92 }],
+      metricsPath: '/metrics',
+    }
+  }
+  if (pathname === '/api/sdx/admin/config/reload') {
+    addAudit('config.reload', 'system', 'sorutodx', String(payload.reason || ''))
+    saveMockState()
+    return { status: 'ok', reloadedAt: new Date().toISOString() }
+  }
+  if (pathname === '/api/sdx/admin/audit') {
+    const qAction = (params.get('action') || '').toLowerCase()
+    const qActor = (params.get('actor') || '').toLowerCase()
+    const filtered = state.adminAudit.filter(
+      (a) =>
+        (!qAction || a.action.toLowerCase().includes(qAction)) &&
+        (!qActor || a.actorName.toLowerCase().includes(qActor)),
+    )
+    return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+  }
+  if (pathname === '/api/sdx/admin/roles') {
+    if (m === 'GET') {
+      return {
+        roles: state.adminRoles,
+        presets: {
+          super_admin: ['*'],
+          admin: ['users:read', 'users:write', 'cards:read', 'cards:write', 'arcades:write', 'moderation:write'],
+          moderator: ['moderation:read', 'moderation:write', 'users:read'],
+          viewer: ['users:read', 'audit:read'],
+        },
+        permissions: ['users:read', 'users:write', 'cards:read', 'cards:write', 'sessions:write', 'keychips:write', 'arcades:write', 'moderation:read', 'moderation:write', 'audit:read', 'roles:write'],
+      }
+    }
+    if (m === 'POST') {
+      const uname = String(payload.username || 'arisu')
+      const user = state.adminUsers.find((u) => u.username === uname || u.auId === Number(payload.auId))
+      const entry = {
+        auId: user?.auId ?? ++state.nextId,
+        username: user?.username ?? uname,
+        displayName: user?.displayName ?? uname,
+        role: String(payload.role || 'moderator'),
+        permissions: ['moderation:read', 'moderation:write'],
+        grantedBy: 1001,
+        grantedByName: 'sora',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+      state.adminRoles = [...state.adminRoles.filter((r) => r.auId !== entry.auId), entry]
+      addAudit('role.grant', 'user', String(entry.auId), entry.role)
+      saveMockState()
+      return entry
+    }
+  }
+  const roleIdMatch = pathname.match(/^\/api\/sdx\/admin\/roles\/(\d+)$/)
+  if (roleIdMatch) {
+    const auId = Number(roleIdMatch[1])
+    if (m === 'PUT') {
+      const existing = state.adminRoles.find((r) => r.auId === auId)
+      if (existing) {
+        existing.role = String(payload.role || existing.role)
+        existing.updatedAt = new Date().toISOString()
+      }
+      saveMockState()
+      return existing ?? { ok: true }
+    }
+    if (m === 'DELETE') {
+      state.adminRoles = state.adminRoles.filter((r) => r.auId !== auId)
+      addAudit('role.revoke', 'user', String(auId))
+      saveMockState()
+      return { ok: true }
+    }
+  }
+
+  // Admin Users
+  if (pathname === '/api/sdx/admin/users') {
+    const q = (params.get('q') || '').toLowerCase()
+    const filtered = state.adminUsers.filter(
+      (u) => !q || u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q),
+    )
+    return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+  }
+  const adminUserMatch = pathname.match(/^\/api\/sdx\/admin\/users\/(\d+)(\/.*)?$/)
+  if (adminUserMatch) {
+    const auId = Number(adminUserMatch[1])
+    const sub = adminUserMatch[2] || ''
+    const summary = state.adminUsers.find((u) => u.auId === auId)
+    const detail = state.adminUserDetails[auId]
+    if (!sub && m === 'GET') return detail ?? Object.values(state.adminUserDetails)[0]
+    if (!sub && m === 'DELETE') {
+      state.adminUsers = state.adminUsers.filter((u) => u.auId !== auId)
+      addAudit('user.delete', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return { ok: true }
+    }
+    if (sub === '/ban') {
+      if (summary) {
+        summary.banned = true
+        summary.banReason = String(payload.reason || 'Banned')
+      }
+      if (detail) {
+        detail.user.banned = true
+        detail.user.banReason = String(payload.reason || 'Banned')
+      }
+      addAudit('user.ban', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return { ok: true }
+    }
+    if (sub === '/unban') {
+      if (summary) {
+        summary.banned = false
+        summary.banReason = undefined
+      }
+      if (detail) {
+        detail.user.banned = false
+        detail.user.banReason = undefined
+      }
+      addAudit('user.unban', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return { ok: true }
+    }
+    if (sub === '/kick') {
+      state.adminSessions = state.adminSessions.filter((s) => s.auId !== auId)
+      addAudit('user.kick', 'user', String(auId), String(payload.reason || ''))
+      saveMockState()
+      return { ok: true }
+    }
+  }
+  if (pathname === '/api/sdx/admin/users/mass-ban' || pathname === '/api/sdx/admin/users/mass-kick') {
+    addAudit(pathname.endsWith('ban') ? 'user.mass_ban' : 'user.mass_kick', 'user', 'batch', String(payload.reason || ''))
+    saveMockState()
+    return { ok: true }
+  }
+
+  // Admin Cards
+  if (pathname === '/api/sdx/admin/cards') {
+    const q = (params.get('q') || '').toLowerCase()
+    const filtered = state.adminCards.filter((c) => !q || c.luid.includes(q) || c.username.toLowerCase().includes(q))
+    return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+  }
+  const adminCardMatch = pathname.match(/^\/api\/sdx\/admin\/cards\/(\d+)(\/.*)?$/)
+  if (adminCardMatch) {
+    const cardId = Number(adminCardMatch[1])
+    const sub = adminCardMatch[2] || ''
+    const card = state.adminCards.find((c) => c.id === cardId) ?? state.adminCards[0]
+    if (!sub && m === 'GET') {
+      return {
+        card,
+        meta: { accessCode: card.luid, portalState: 1, companyCode: 1, relationId1: 0, relationId2: 0, hasAuthKey: true, isOfficialCode: false, updatedAt: new Date().toISOString() },
+        aliases: [],
+        timestamps: [
+          { game: 'mai2', updatedAt: new Date().toISOString() },
+          { game: 'chu3', updatedAt: new Date().toISOString() },
+        ],
+      }
+    }
+    if (sub === '/ban') {
+      card.rankingBanned = Boolean(payload.rankingBanned)
+      addAudit('card.ban', 'card', String(cardId), String(payload.reason || ''))
+      saveMockState()
+      return card
+    }
+    if (sub === '/unbind') {
+      card.netUserId = null
+      card.username = ''
+      addAudit('card.unbind', 'card', String(cardId), String(payload.reason || ''))
+      saveMockState()
+      return card
+    }
+    if (sub === '/rebind') {
+      card.username = String(payload.username || 'sora')
+      addAudit('card.rebind', 'card', String(cardId), String(payload.reason || ''))
+      saveMockState()
+      return card
+    }
+    if (sub === '/status') {
+      if (payload.status != null) card.status = Number(payload.status)
+      if (payload.isGhost != null) card.isGhost = Boolean(payload.isGhost)
+      saveMockState()
+      return card
+    }
+  }
+
+  // Sessions & Keychips
+  if (pathname === '/api/sdx/admin/sessions') {
+    const q = (params.get('q') || '').toLowerCase()
+    const filtered = state.adminSessions.filter((s) => !q || (s.username ?? '').toLowerCase().includes(q) || (s.gameId ?? '').toLowerCase().includes(q))
+    return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+  }
+  if (pathname === '/api/sdx/admin/sessions/mass-kick') {
+    state.adminSessions = []
+    addAudit('session.mass_kick', 'session', 'all', String(payload.reason || ''))
+    saveMockState()
+    return { ok: true }
+  }
+  const sessMatch = pathname.match(/^\/api\/sdx\/admin\/sessions\/(.+)$/)
+  if (sessMatch && m === 'DELETE') {
+    const tok = decodeURIComponent(sessMatch[1])
+    state.adminSessions = state.adminSessions.filter((s) => s.token !== tok)
+    addAudit('session.kick', 'session', tok, String(payload.reason || ''))
+    saveMockState()
+    return { ok: true }
+  }
+  if (pathname === '/api/sdx/admin/keychips') {
+    if (m === 'GET') {
+      const q = (params.get('q') || '').toLowerCase()
+      const filtered = state.adminKeychips.filter((k) => !q || k.keychipId.toLowerCase().includes(q) || k.username.toLowerCase().includes(q))
+      return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+    }
+    if (m === 'POST') {
+      const created = {
+        id: ++state.nextId,
+        auId: Number(payload.auId ?? 1001),
+        username: String(payload.username || 'sora'),
+        keychipId: String(payload.keychipId || `A63E-01K${state.nextId}`),
+        online: false,
+        enabled: true,
+        otaEnable: false,
+      }
+      state.adminKeychips.unshift(created)
+      addAudit('keychip.create', 'keychip', created.keychipId, String(payload.reason || ''))
+      saveMockState()
+      return created
+    }
+  }
+  const kcMatch = pathname.match(/^\/api\/sdx\/admin\/keychips\/(\d+)$/)
+  if (kcMatch && m === 'DELETE') {
+    const id = Number(kcMatch[1])
+    state.adminKeychips = state.adminKeychips.filter((k) => k.id !== id)
+    addAudit('keychip.delete', 'keychip', String(id), String(payload.reason || ''))
+    saveMockState()
+    return { ok: true }
+  }
+
+  // Admin Arcades & Policies
+  if (pathname === '/api/sdx/admin/arcade/conflicts') return state.adminConflicts
+  if (pathname === '/api/sdx/admin/arcade/policies') {
+    if (m === 'PUT') {
+      state.adminPolicies.policy = {
+        requireMachine: Boolean(payload.requireMachine ?? state.adminPolicies.policy.requireMachine),
+        checkIp: Boolean(payload.checkIp ?? state.adminPolicies.policy.checkIp),
+        strictIp: Boolean(payload.strictIp ?? state.adminPolicies.policy.strictIp),
+      }
+      addAudit('arcade.policies', 'system', 'place_policy', String(payload.reason || ''))
+      saveMockState()
+    }
+    return state.adminPolicies
+  }
+  if (pathname === '/api/sdx/admin/arcade/import') {
+    return { dryRun: Boolean(payload.dryRun), fromKeychips: Boolean(payload.fromKeychips), createdArcades: 0, createdMachines: 0 }
+  }
+  if (pathname === '/api/sdx/admin/arcade') {
+    if (m === 'GET') {
+      const q = (params.get('q') || '').toLowerCase()
+      const filtered = state.arcades
+        .filter((a) => !q || a.name.toLowerCase().includes(q) || a.placeId.includes(q))
+        .map((a) => ({ ...a, machineCount: a.machines?.length ?? a.machineCount ?? 0, memberCount: a.members?.length ?? 0 }))
+      return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+    }
+    if (m === 'POST') return mockDispatch('POST', '/api/sdx/arcade', body)
+  }
+  const adminArcadeMatch = pathname.match(/^\/api\/sdx\/admin\/arcade\/(\d+)(\/.*)?$/)
+  if (adminArcadeMatch) {
+    const id = Number(adminArcadeMatch[1])
+    const sub = adminArcadeMatch[2] || ''
+    const arcade = state.arcades.find((a) => a.id === id) ?? state.arcades[0]
+    if (!sub && m === 'GET') return arcade
+    if (!sub && m === 'PUT') {
+      Object.assign(arcade, payload, { updatedAt: new Date().toISOString() })
+      saveMockState()
+      return arcade
+    }
+    if (!sub && m === 'DELETE') {
+      state.arcades = state.arcades.filter((a) => a.id !== id)
+      saveMockState()
+      return { deleted: true }
+    }
+    if (sub === '/place-id') {
+      arcade.placeIdOverride = String(payload.placeIdOverride || '')
+      if (arcade.placeIdOverride) arcade.placeId = arcade.placeIdOverride
+      saveMockState()
+      return arcade
+    }
+  }
+
+  // Moderation Admin
+  if (pathname === '/api/sdx/admin/moderation/queue') {
+    const status = params.get('status') || ''
+    const kind = params.get('kind') || ''
+    const filtered = state.moderationItems.filter((i) => (!status || i.status === status) && (!kind || i.kind === kind))
+    return paginate(filtered, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+  }
+  const modItemMatch = pathname.match(/^\/api\/sdx\/admin\/moderation\/items\/(\d+)(\/decide)?$/)
+  if (modItemMatch) {
+    const id = Number(modItemMatch[1])
+    const item = state.moderationItems.find((x) => x.id === id) ?? state.moderationItems[0]
+    if (!modItemMatch[2]) return { ...item, reports: state.moderationReports[id] ?? [] }
+    const action = String(payload.action || 'approve')
+    item.status = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : action === 'warn' ? 'warned' : 'banned'
+    item.reviewerAuId = state.me.auId ?? 1001
+    item.reviewedAt = new Date().toISOString()
+    item.updatedAt = new Date().toISOString()
+    addAudit('moderation.decide', 'moderation_item', String(id), `${action}: ${String(payload.reason || '')}`)
+    saveMockState()
+    return item
+  }
+  if (pathname === '/api/sdx/admin/moderation/reload') {
+    return { status: 'ok', keywordsCount: 142, providers: ['keyword', 'user_report'] }
+  }
+  if (pathname === '/api/sdx/admin/moderation/sanctions') {
+    if (m === 'GET') {
+      return paginate(state.sanctions, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+    }
+    if (m === 'POST') {
+      const created = {
+        id: ++state.nextId,
+        auId: Number(payload.auId ?? 1005),
+        kind: String(payload.kind || 'warn'),
+        reason: String(payload.reason || 'Policy violation'),
+        active: true,
+        appealed: false,
+        issuedBy: 1001,
+        issuerName: 'sora',
+        createdAt: new Date().toISOString(),
+      }
+      state.sanctions.unshift(created)
+      addAudit('sanction.create', 'user', String(created.auId), created.reason)
+      saveMockState()
+      return created
+    }
+  }
+  const sancDelMatch = pathname.match(/^\/api\/sdx\/admin\/moderation\/sanctions\/(\d+)$/)
+  if (sancDelMatch && m === 'DELETE') {
+    const id = Number(sancDelMatch[1])
+    const s = state.sanctions.find((x) => x.id === id)
+    if (s) {
+      s.active = false
+      s.revokedBy = 1001
+      s.revokedAt = new Date().toISOString()
+    }
+    addAudit('sanction.revoke', 'sanction', String(id), String(payload.reason || ''))
+    saveMockState()
+    return { ok: true }
+  }
+  if (pathname === '/api/sdx/admin/moderation/appeals') {
+    return paginate(state.appeals, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20))
+  }
+  const appealDecideMatch = pathname.match(/^\/api\/sdx\/admin\/moderation\/appeals\/(\d+)\/decide$/)
+  if (appealDecideMatch) {
+    const id = Number(appealDecideMatch[1])
+    const appeal = state.appeals.find((a) => a.id === id)
+    if (appeal) {
+      appeal.status = payload.action === 'approve' ? 'approved' : 'rejected'
+      appeal.updatedAt = new Date().toISOString()
+    }
+    addAudit('appeal.decide', 'appeal', String(id), String(payload.reason || ''))
+    saveMockState()
+    return appeal ?? { ok: true }
+  }
+
+  return { ok: true }
+}

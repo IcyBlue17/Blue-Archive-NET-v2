@@ -1,10 +1,11 @@
-import { apiUrl } from '@/lib/config'
-import { syncImgJwtCookie } from '@/lib/imgSign'
+import { API_HOST, IS_MOCK_DEMO } from '@/lib/config'
+import { mockDispatch } from '@/mock/router'
+import { getMockState, MOCK_TOKEN } from '@/mock/state'
 
-export const TOKEN_KEY = 'token'
+const TOKEN_STORAGE_KEY = 'banet-token'
 
 export class ApiError extends Error {
-  readonly status: number
+  status: number
   constructor(status: number, message: string) {
     super(message)
     this.name = 'ApiError'
@@ -13,289 +14,222 @@ export class ApiError extends Error {
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
-}
-
-export function setToken(token: string) {
-  localStorage.setItem(TOKEN_KEY, token)
-  syncImgJwtCookie(token)
-}
-
-export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY)
-  syncImgJwtCookie(null)
-}
-
-export function syncImageJwtCookie() {
-  syncImgJwtCookie(getToken())
-}
-
-export function isLoggedIn(): boolean {
-  return !!getToken()
-}
-
-function withTokenParams(params: Record<string, string>): Record<string, string> {
-  const token = getToken()
-  if (token && !('token' in params)) return { ...params, token }
-  return params
-}
-
-function handleInvalidToken(text: string) {
-  if (text === 'Invalid token') {
-    clearToken()
-    window.location.href = '/login'
+  if (typeof window === 'undefined') return null
+  const stored = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  if (stored) return stored
+  if (IS_MOCK_DEMO) {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, MOCK_TOKEN)
+    return MOCK_TOKEN
   }
+  return null
 }
 
-function parseError(status: number, text: string): ApiError {
-  try {
-    const j = JSON.parse(text) as { error?: string; message?: string }
-    const msg = (j.error || j.message || text).replace(/<[^>]*>/g, '').slice(0, 500)
-    return new ApiError(status, msg || `HTTP ${status}`)
-  } catch {
-    const msg = text.replace(/<[^>]*>/g, '').slice(0, 500)
-    return new ApiError(status, msg || `HTTP ${status}`)
-  }
+export function setStoredToken(token: string): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
 }
 
-export async function publicGet(path: string): Promise<unknown> {
-  const url = path.startsWith('http') ? path : apiUrl(path).toString()
-  const res = await fetch(url)
-  const text = await res.text()
-  if (!res.ok) throw parseError(res.status, text)
-  if (!text) return null
-  return JSON.parse(text) as unknown
+export function clearStoredToken(): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY)
 }
 
-export async function userGet(path: string, params: Record<string, string> = {}): Promise<unknown> {
-  const merged = withTokenParams(params)
-  const url = apiUrl(path)
-  url.search = new URLSearchParams(merged).toString()
-  const res = await fetch(url.toString())
-  const text = await res.text()
-  if (!res.ok) {
-    handleInvalidToken(text)
-    throw parseError(res.status, text)
-  }
-  if (!text) return null
-  return JSON.parse(text) as unknown
-}
+export type QueryParams = Record<string, string | number | boolean | undefined | null>
 
-export async function userPost(
-  path: string,
-  params: Record<string, string> = {},
-  init?: { json?: unknown },
-): Promise<unknown> {
-  const merged = withTokenParams(params)
-  const url = path.startsWith('http') ? new URL(path) : apiUrl(path)
-  url.search = new URLSearchParams(merged).toString()
-
-  const headers: HeadersInit = {}
-  let body: BodyInit | undefined
-  if (init?.json !== undefined) {
-    body = JSON.stringify(init.json)
-    headers['Content-Type'] = 'application/json'
-  }
-
-  const res = await fetch(url.toString(), { method: 'POST', headers, body })
-  const text = await res.text()
-
-  if (!res.ok) {
-    handleInvalidToken(text)
-    throw parseError(res.status, text)
-  }
-
-  if (!text) return null
-  return JSON.parse(text) as unknown
-}
-
-export async function userPostForm(path: string, formData: FormData) {
-  const token = getToken()
-  const url = apiUrl(path)
-  if (token) url.searchParams.set('token', token)
-
-  const res = await fetch(url.toString(), { method: 'POST', body: formData })
-  const text = await res.text()
-  if (!res.ok) {
-    handleInvalidToken(text)
-    throw parseError(res.status, text)
-  }
-  if (!text) return null
-  return JSON.parse(text) as unknown
-}
-
-export async function userPostStream(
-  path: string,
-  params: Record<string, string>,
-  onChunk: (data: unknown) => void,
-  init?: { json?: unknown },
-): Promise<void> {
-  const merged = withTokenParams(params)
-  const url = apiUrl(path)
-  url.search = new URLSearchParams(merged).toString()
-
-  const headers: HeadersInit = {}
-  let body: BodyInit | undefined
-  if (init?.json !== undefined) {
-    body = JSON.stringify(init.json)
-    headers['Content-Type'] = 'application/json'
-  }
-
-  const res = await fetch(url.toString(), { method: 'POST', headers, body })
-  if (!res.ok) {
-    const text = await res.text()
-    handleInvalidToken(text)
-    throw parseError(res.status, text)
-  }
-  if (!res.body) return
-
-  const reader = res.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-      for (const line of lines) {
-        if (!line.trim()) continue
-        onChunk(JSON.parse(line) as unknown)
+function buildUrl(path: string, query?: QueryParams, tokenInQuery?: string | null): string {
+  const params = new URLSearchParams()
+  if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== null && v !== '') {
+        params.set(k, String(v))
       }
     }
-    if (buffer.trim()) onChunk(JSON.parse(buffer.trim()) as unknown)
-  } finally {
-    reader.releaseLock()
+  }
+  if (tokenInQuery) {
+    params.set('token', tokenInQuery)
+  }
+  const qs = params.toString()
+  const base = path.startsWith('http') ? path : `${API_HOST}${path}`
+  return qs ? `${base}${base.includes('?') ? '&' : '?'}${qs}` : base
+}
+
+async function parseResponse<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    let message = text || res.statusText || `HTTP ${res.status}`
+    try {
+      const parsed = JSON.parse(text) as { error?: string; message?: string }
+      if (parsed.error) message = parsed.error
+      else if (parsed.message) message = parsed.message
+    } catch {
+      // plain text error (AquaDX convention)
+    }
+    if (message.trim() === 'Invalid token') {
+      clearStoredToken()
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login')
+      }
+    }
+    throw new ApiError(res.status, message)
+  }
+  if (res.status === 204) return undefined as T
+  const ct = res.headers.get('content-type') || ''
+  if (ct.includes('application/json')) {
+    return (await res.json()) as T
+  }
+  const text = await res.text()
+  if (!text) return undefined as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return text as unknown as T
   }
 }
 
-function adminHeaders(): HeadersInit {
-  return {
-    'Content-Type': 'application/json',
+export interface ApiV2Options {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  query?: QueryParams
+  body?: unknown
+  formData?: FormData
+  noAuth?: boolean
+  useBearer?: boolean
+}
+
+export async function apiV2<T>(path: string, opts: ApiV2Options = {}): Promise<T> {
+  const method = opts.method ?? 'POST'
+  const token = opts.noAuth ? null : getToken()
+  const url = buildUrl(path, opts.query, opts.useBearer ? null : token)
+
+  if (IS_MOCK_DEMO) {
+    const mockPath = url.startsWith(API_HOST) ? url.slice(API_HOST.length) : url
+    return (await mockDispatch(method, mockPath, opts.body)) as T
   }
+
+  const headers: Record<string, string> = {}
+  if (opts.useBearer && token) headers['Authorization'] = `Bearer ${token}`
+  let reqBody: BodyInit | undefined
+  if (opts.formData) {
+    reqBody = opts.formData
+  } else if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    reqBody = JSON.stringify(opts.body)
+  }
+
+  const res = await fetch(url, { method, headers, body: reqBody })
+  return parseResponse<T>(res)
 }
 
-function adminAuthHeaders(init?: HeadersInit): Headers {
-  const token = getToken()
-  if (!token) throw new ApiError(401, 'Not logged in')
-  const headers = new Headers(init)
-  headers.set('Authorization', `Bearer ${token}`)
-  return headers
+export async function apiV2Admin<T>(path: string, opts: ApiV2Options = {}): Promise<T> {
+  return apiV2<T>(path, { method: 'GET', ...opts })
 }
 
-function adminUrl(path: string): URL {
-  const token = getToken()
-  if (!token) throw new ApiError(401, 'Not logged in')
-  const url = apiUrl(path)
-  url.searchParams.set('token', token)
-  return url
-}
-
-export async function adminGet(path: string): Promise<unknown> {
-  const res = await fetch(adminUrl(path).toString())
-  const text = await res.text()
-  if (!res.ok) throw parseError(res.status, text)
-  if (!text) return null
-  return JSON.parse(text) as unknown
-}
-
-export async function adminJson(
-  method: 'POST' | 'PUT' | 'DELETE',
-  path: string,
-  body?: unknown,
-): Promise<unknown> {
-  const head = body !== undefined ? adminHeaders() : undefined
-  const res = await fetch(adminUrl(path).toString(), {
-    method,
-    headers: head,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-  const text = await res.text()
-  if (!res.ok) throw parseError(res.status, text)
-  if (!text) return null
-  return JSON.parse(text) as unknown
-}
-
-export async function adminAuthJson(
-  method: 'POST' | 'PUT' | 'DELETE',
-  path: string,
-  body?: unknown,
-): Promise<unknown> {
-  const headers =
-    body !== undefined ? adminAuthHeaders({ 'Content-Type': 'application/json' }) : adminAuthHeaders()
-  const res = await fetch(apiUrl(path).toString(), {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-  const text = await res.text()
-  if (!res.ok) throw parseError(res.status, text)
-  if (!text) return null
-  return JSON.parse(text) as unknown
-}
-
-export type SdxRequestOptions = {
-  params?: Record<string, string | number | boolean | undefined | null>
-  json?: unknown
+export interface ApiSdxOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  query?: QueryParams
+  body?: unknown
+  noAuth?: boolean
   reason?: string
   confirmToken?: string
-  auth?: boolean
 }
 
-export async function sdxRequest<T = unknown>(
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+export async function apiSdx<T>(path: string, opts: ApiSdxOptions = {}): Promise<T> {
+  const method = opts.method ?? 'GET'
+  const token = opts.noAuth ? null : getToken()
+  const url = buildUrl(path, opts.query)
+
+  if (IS_MOCK_DEMO) {
+    const mockPath = url.startsWith(API_HOST) ? url.slice(API_HOST.length) : url
+    return (await mockDispatch(method, mockPath, opts.body)) as T
+  }
+
+  const headers: Record<string, string> = {}
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  if (opts.reason) headers['X-SDX-Reason'] = opts.reason
+  if (opts.confirmToken) headers['X-SDX-Confirm-Token'] = opts.confirmToken
+  let reqBody: BodyInit | undefined
+  if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    reqBody = JSON.stringify(opts.body)
+  }
+
+  const res = await fetch(url, { method, headers, body: reqBody })
+  return parseResponse<T>(res)
+}
+
+export async function apiStatic<T>(path: string): Promise<T> {
+  if (IS_MOCK_DEMO) {
+    return (await mockDispatch('GET', path)) as T
+  }
+  const url = path.startsWith('http') ? path : `${API_HOST}${path}`
+  const res = await fetch(url)
+  return parseResponse<T>(res)
+}
+
+export function getPhotoUrl(fileName: string): string {
+  if (IS_MOCK_DEMO) {
+    const found = getMockState().mai2Photos.find((p) => p.fileName === fileName)
+    return found?.dataUri ?? ''
+  }
+  const token = getToken() ?? ''
+  return `${API_HOST}/api/v2/game/mai2/my-photo/${encodeURIComponent(fileName)}?token=${encodeURIComponent(token)}`
+}
+
+export function getPortraitUrl(version?: number): string {
+  if (IS_MOCK_DEMO) {
+    return getMockState().mai2Portrait.dataUri
+  }
+  const token = getToken() ?? ''
+  const v = version ? `&v=${version}` : ''
+  return `${API_HOST}/api/v2/game/mai2/my-portrait/image?token=${encodeURIComponent(token)}${v}`
+}
+
+export async function apiStreamNDJSON<T>(
   path: string,
-  opts: SdxRequestOptions = {},
-): Promise<T> {
-  const url = apiUrl(path)
-  if (opts.params) {
-    for (const [k, v] of Object.entries(opts.params)) {
-      if (v === undefined || v === null || v === '') continue
-      url.searchParams.set(k, String(v))
+  body: unknown,
+  onMessage: (msg: T) => void,
+): Promise<void> {
+  if (IS_MOCK_DEMO) {
+    const steps = [
+      { type: 'status', message: 'Connecting to remote ALL.Net server...' },
+      { type: 'status', message: 'Fetching user profile and playlogs...' },
+      { type: 'progress', message: 'Pulled 42 music records.' },
+      { type: 'done', message: 'Transfer pull complete.' },
+    ]
+    for (const step of steps) {
+      await new Promise((r) => setTimeout(r, 250))
+      onMessage(step as unknown as T)
+    }
+    return
+  }
+
+  const token = getToken()
+  const url = buildUrl(path, undefined, token)
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    throw new ApiError(res.status, await res.text())
+  }
+  const reader = res.body?.getReader()
+  if (!reader) return
+  const decoder = new TextDecoder()
+  let buffer = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      try {
+        onMessage(JSON.parse(trimmed) as T)
+      } catch {
+        onMessage({ type: 'log', message: trimmed } as unknown as T)
+      }
     }
   }
-
-  const headers = new Headers()
-  if (opts.auth !== false) {
-    const token = getToken()
-    if (!token) throw new ApiError(401, 'Not logged in')
-    headers.set('Authorization', `Bearer ${token}`)
-  }
-  if (opts.json !== undefined) {
-    headers.set('Content-Type', 'application/json')
-  }
-  if (opts.reason) {
-    headers.set('X-SDX-Reason', opts.reason)
-  }
-  if (opts.confirmToken) {
-    headers.set('X-SDX-Confirm-Token', opts.confirmToken)
-  }
-
-  const res = await fetch(url.toString(), {
-    method,
-    headers,
-    body: opts.json !== undefined ? JSON.stringify(opts.json) : undefined,
-  })
-  const text = await res.text()
-  if (!res.ok) {
-    handleInvalidToken(text)
-    throw parseError(res.status, text)
-  }
-  if (!text) return null as T
-  return JSON.parse(text) as T
-}
-
-export async function sdxGet<T = unknown>(
-  path: string,
-  params?: Record<string, string | number | boolean | undefined | null>,
-  auth = true,
-): Promise<T> {
-  return sdxRequest<T>('GET', path, { params, auth })
-}
-
-export async function publicFetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url)
-  if (!res.ok) throw new ApiError(res.status, await res.text())
-  return res.json() as Promise<unknown>
 }

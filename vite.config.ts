@@ -1,6 +1,5 @@
 import { defineConfig, loadEnv, type HtmlTagDescriptor } from 'vite'
 import react from '@vitejs/plugin-react'
-import Icons from 'unplugin-icons/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -85,11 +84,6 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      Icons({
-        autoInstall: false,
-        compiler: 'jsx',
-        jsx: 'react',
-      }),
       tailwindcss(),
       {
         name: 'banet-site-config-html',

@@ -1,22 +1,17 @@
 /// <reference types="vite/client" />
 
-interface ImportMetaEnv {
-  readonly VITE_OAUTH_HOST?: string
-  readonly [key: string]: string | boolean | undefined
-}
-
-interface Window {
-  __BANET_CONFIG__?: import('@/lib/siteConfig').PartialSiteConfig
-}
-
 declare const __BUILD_INFO__: {
-  readonly commit: string
-  readonly builtAt: string
-  readonly bunVersion: string
+  commit: string
+  builtAt: string
+  bunVersion: string
 }
 
-declare module '~icons/*' {
-  import type { ComponentType, SVGProps } from 'react'
-  const Icon: ComponentType<SVGProps<SVGSVGElement>>
-  export default Icon
+interface ImportMetaEnv {
+  readonly VITE_MOCK_DEMO?: string
+  readonly VITE_AQUA_HOST?: string
+  readonly VITE_DEV_PROXY_TARGET?: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
 }

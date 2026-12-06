@@ -1,80 +1,68 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
-import { Toaster } from 'sonner'
-import { siteConfig } from '@/lib/siteConfig'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { siteConfig } from './config'
 
-type Mode = 'light' | 'dark'
+export type ThemeMode = 'light' | 'dark' | 'system'
+export type ResolvedTheme = 'light' | 'dark'
 
-type ThemeContextValue = {
-  theme: Mode
-  setTheme: (t: Mode) => void
-  toggle: () => void
+interface ThemeContextValue {
+  theme: ThemeMode
+  resolved: ResolvedTheme
+  setTheme: (mode: ThemeMode) => void
+  cycleTheme: () => void
 }
+
+const STORAGE_KEY = 'banet-theme'
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-const STORAGE = 'aquanet-theme'
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === 'undefined') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
 
-function initialTheme(): Mode {
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(STORAGE) as Mode | null
-    if (saved === 'light' || saved === 'dark') return saved
-  }
-  const pref = siteConfig.app.defaultTheme
-  if (pref === 'light' || pref === 'dark') return pref
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark'
-  }
-  return 'light'
+function readInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return siteConfig.app?.defaultTheme ?? 'system'
+  const stored = window.localStorage.getItem(STORAGE_KEY)
+  if (stored === 'light' || stored === 'dark' || stored === 'system') return stored
+  return siteConfig.app?.defaultTheme ?? 'system'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Mode>(initialTheme)
+  const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme)
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme)
 
-  useLayoutEffect(() => {
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light')
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const resolved: ResolvedTheme = theme === 'system' ? systemTheme : theme
+
+  useEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('dark', theme === 'dark')
-    if (theme === 'dark') root.setAttribute('data-mode', 'dark')
-    else root.removeAttribute('data-mode')
-    root.style.colorScheme = theme
-    localStorage.setItem(STORAGE, theme)
-  }, [theme])
+    root.classList.toggle('dark', resolved === 'dark')
+    root.style.colorScheme = resolved
+  }, [resolved])
 
-  const setTheme = useCallback((t: Mode) => setThemeState(t), [])
-  const toggle = useCallback(() => setThemeState((t) => (t === 'dark' ? 'light' : 'dark')), [])
+  const value = useMemo<ThemeContextValue>(() => {
+    const setTheme = (mode: ThemeMode) => {
+      setThemeState(mode)
+      window.localStorage.setItem(STORAGE_KEY, mode)
+    }
+    const cycleTheme = () => {
+      const next: ThemeMode = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light'
+      setTheme(next)
+    }
+    return { theme, resolved, setTheme, cycleTheme }
+  }, [theme, resolved])
 
-  const value = useMemo(() => ({ theme, setTheme, toggle }), [theme, setTheme, toggle])
-
-  return (
-    <ThemeContext.Provider value={value}>
-      {children}
-      <Toaster
-        theme={theme}
-        position="top-right"
-        richColors
-        closeButton
-        toastOptions={{
-          classNames: {
-            toast:
-              'font-sans border border-app-line bg-app-elevated text-app-default shadow-md rounded-xl',
-            title: 'font-medium text-sm text-app-strong',
-            description: 'text-xs text-app-subtle',
-          },
-        }}
-      />
-    </ThemeContext.Provider>
-  )
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
-export function useTheme() {
+export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext)
-  if (!ctx) throw new Error('useTheme outside ThemeProvider')
+  if (!ctx) throw new Error('useTheme must be used inside ThemeProvider')
   return ctx
 }

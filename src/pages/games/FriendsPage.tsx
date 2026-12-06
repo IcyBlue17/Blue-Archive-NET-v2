@@ -1,0 +1,505 @@
+import { useMemo, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeftRight, Star, Trash2, UserPlus, Users } from 'lucide-react'
+import { apiV2 } from '@/api/client'
+import type {
+  Chu3RivalEntry,
+  Mai2RivalCompare,
+  Mai2RivalEntry,
+  OngekiRivalEntry,
+} from '@/api/types'
+import type { GameId } from '@/lib/config'
+import { useI18n } from '@/lib/i18n'
+import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
+import { avatarSvg } from '@/mock/art'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  PageSkeleton,
+  Select,
+  Sheet,
+  Skeleton,
+  Stat,
+  StatGrid,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  toast,
+} from '@/components/ui'
+import {
+  DifficultyBadge,
+  GameSwitcher,
+  MusicJacket,
+  getErrMessage,
+  getMusicMeta,
+  useMusicCatalog,
+} from './shared'
+
+type RivalGame = 'chu3' | 'mai2' | 'ongeki'
+
+function resolveRivalGame(paramGame?: string, pathname = ''): RivalGame {
+  if (paramGame === 'mai2' || paramGame === 'chu3' || paramGame === 'ongeki') return paramGame
+  if (pathname.includes('/mai2')) return 'mai2'
+  if (pathname.includes('/ongeki')) return 'ongeki'
+  return 'chu3'
+}
+
+export function FriendsPage() {
+  const params = useParams<{ game?: string }>()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const { bi, locale, t } = useI18n()
+
+  const derived = resolveRivalGame(params.game, location.pathname)
+  const [game, setGame] = useState<RivalGame>(derived)
+  const [prevDerived, setPrevDerived] = useState(derived)
+  if (derived !== prevDerived) {
+    setPrevDerived(derived)
+    setGame(derived)
+  }
+
+  const [addUsername, setAddUsername] = useState('')
+  const [compareRivalId, setCompareRivalId] = useState<number | null>(null)
+  const [compareFilter, setCompareFilter] = useState<'all' | 'win' | 'lose' | 'draw'>('all')
+
+  const mai2Catalog = useMusicCatalog('mai2')
+
+  const chu3Query = useQuery({
+    queryKey: ['rivals', 'chu3'],
+    queryFn: () => apiV2<Chu3RivalEntry[]>('/api/v2/game/chu3/rival/list'),
+    enabled: game === 'chu3',
+  })
+
+  const mai2Query = useQuery({
+    queryKey: ['rivals', 'mai2'],
+    queryFn: () => apiV2<Mai2RivalEntry[]>('/api/v2/game/mai2/rival/list'),
+    enabled: game === 'mai2',
+  })
+
+  const ongekiQuery = useQuery({
+    queryKey: ['rivals', 'ongeki'],
+    queryFn: () => apiV2<OngekiRivalEntry[]>('/api/v2/game/ongeki/rival/list'),
+    enabled: game === 'ongeki',
+  })
+
+  const compareQuery = useQuery({
+    queryKey: ['rivals', 'mai2', 'compare', compareRivalId],
+    queryFn: () =>
+      apiV2<Mai2RivalCompare>('/api/v2/game/mai2/rival/music', {
+        query: { rivalId: compareRivalId ?? 0 },
+      }),
+    enabled: game === 'mai2' && compareRivalId != null,
+  })
+
+  const addMut = useMutation({
+    mutationFn: (username: string) =>
+      apiV2(`/api/v2/game/${game}/rival/add`, { query: { username } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['rivals', game] })
+      setAddUsername('')
+      toast.success(bi('已添加劲敌', 'Rival added'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const removeMut = useMutation({
+    mutationFn: (id: number) =>
+      apiV2(`/api/v2/game/${game}/rival/remove`, {
+        query: game === 'mai2' ? { rivalId: id } : { rivalExtId: id },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['rivals', game] })
+      toast.success(bi('已移除劲敌', 'Rival removed'))
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const chu3FavMut = useMutation({
+    mutationFn: ({ rivalExtId, isFavorite }: { rivalExtId: number; isFavorite: boolean }) =>
+      apiV2(`/api/v2/game/chu3/rival/${isFavorite ? 'favorite-remove' : 'favorite-add'}`, {
+        query: { rivalExtId },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['rivals', 'chu3'] })
+    },
+    onError: (err) => toast.error(getErrMessage(err)),
+  })
+
+  const handleGameChange = (next: GameId) => {
+    if (next !== 'chu3' && next !== 'mai2' && next !== 'ongeki') return
+    setGame(next)
+    setCompareRivalId(null)
+    if (location.pathname.startsWith('/games/')) {
+      navigate(`/games/${next}/rivals`)
+    } else if (location.pathname.startsWith('/friends')) {
+      navigate(next === 'chu3' ? '/friends' : `/friends/${next}`)
+    }
+  }
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault()
+    const u = addUsername.trim()
+    if (!u) return
+    addMut.mutate(u)
+  }
+
+  const compareRows = useMemo(() => {
+    const list = compareQuery.data?.rows ?? []
+    if (compareFilter === 'all') return list
+    return list.filter((r) => r.result === compareFilter)
+  }, [compareQuery.data?.rows, compareFilter])
+
+  const isLoading =
+    (game === 'chu3' && chu3Query.isLoading) ||
+    (game === 'mai2' && mai2Query.isLoading) ||
+    (game === 'ongeki' && ongekiQuery.isLoading)
+
+  if (isLoading) return <PageSkeleton />
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={bi('劲敌与好友', 'Rivals & Friends')}
+        actions={
+          <GameSwitcher
+            value={game}
+            onChange={handleGameChange}
+            allowedGames={['chu3', 'mai2', 'ongeki']}
+          />
+        }
+      />
+
+      {/* Add Rival Bar */}
+      <Card padding="sm">
+        <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2">
+          <div className="flex-1 min-w-[200px]">
+            <Input
+              value={addUsername}
+              onChange={(e) => setAddUsername(e.target.value)}
+              leadingIcon={<UserPlus className="h-3.5 w-3.5" />}
+              placeholder={bi('输入对方用户名添加劲敌...', 'Enter username to add rival...')}
+            />
+          </div>
+          <Button type="submit" variant="primary" size="sm" loading={addMut.isPending} disabled={!addUsername.trim()}>
+            <UserPlus className="h-3.5 w-3.5" />
+            {bi('添加劲敌', 'Add Rival')}
+          </Button>
+        </form>
+      </Card>
+
+      {/* CHU3 Rivals */}
+      {game === 'chu3' ? (
+        (chu3Query.data ?? []).length === 0 ? (
+          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 CHUNITHM 劲敌', 'No CHUNITHM rivals')} />
+        ) : (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>{bi('玩家', 'Player')}</TableHeader>
+                <TableHeader>{bi('团队', 'Team')}</TableHeader>
+                <TableHeader className="text-right">Lv</TableHeader>
+                <TableHeader className="text-right">{t('metric.rating')}</TableHeader>
+                <TableHeader className="text-right">{bi('添加时间', 'Added')}</TableHeader>
+                <TableHeader className="text-right">{t('common.actions')}</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {(chu3Query.data ?? []).map((r) => (
+                <TableRow key={r.rivalExtId}>
+                  <TableCell>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={avatarSvg(r.rivalExtId, r.userName.slice(0, 2))}
+                        alt={r.userName}
+                        className="h-7 w-7 rounded-md border border-border shrink-0"
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        <div className="text-[11px] font-mono text-fg-subtle">#{r.rivalExtId}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs text-fg-muted">{r.teamName || '—'}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums text-fg-muted">{r.level}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    <div className="font-semibold text-fg">{fmtRating('chu3', r.playerRating)}</div>
+                    <div className="text-[11px] text-fg-subtle">{bi('最高', 'Peak')} {fmtRating('chu3', r.highestRating)}</div>
+                  </TableCell>
+                  <TableCell className="text-right text-xs text-fg-subtle tabular-nums">
+                    {fmtRelative(r.addedAt, locale)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title={bi('星标劲敌', 'Toggle favorite')}
+                        onClick={() =>
+                          chu3FavMut.mutate({ rivalExtId: r.rivalExtId, isFavorite: Boolean(r.isFavorite) })
+                        }
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${r.isFavorite ? 'fill-amber-400 text-amber-400' : 'text-fg-subtle'}`}
+                        />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => removeMut.mutate(r.rivalExtId)}
+                        disabled={removeMut.isPending}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-fg-muted hover:text-danger" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )
+      ) : null}
+
+      {/* MAI2 Rivals */}
+      {game === 'mai2' ? (
+        (mai2Query.data ?? []).length === 0 ? (
+          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 maimai DX 劲敌', 'No maimai DX rivals')} />
+        ) : (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>{bi('玩家', 'Player')}</TableHeader>
+                <TableHeader className="text-right">{t('metric.rating')}</TableHeader>
+                <TableHeader className="text-right">{t('metric.lastSeen')}</TableHeader>
+                <TableHeader className="text-right">{t('common.actions')}</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {(mai2Query.data ?? []).map((r) => (
+                <TableRow key={r.rivalId}>
+                  <TableCell>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={avatarSvg(r.rivalId, r.userName.slice(0, 2))}
+                        alt={r.userName}
+                        className="h-7 w-7 rounded-md border border-border shrink-0"
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        <div className="text-[11px] font-mono text-fg-subtle">@{r.username}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    <div className="font-semibold text-fg">{fmtRating('mai2', r.playerRating)}</div>
+                    <div className="text-[11px] text-fg-subtle">{bi('最高', 'Peak')} {fmtRating('mai2', r.highestRating)}</div>
+                  </TableCell>
+                  <TableCell className="text-right text-xs text-fg-subtle tabular-nums">
+                    {fmtRelative(r.lastPlayDate, locale)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          setCompareFilter('all')
+                          setCompareRivalId(r.rivalId)
+                        }}
+                      >
+                        <ArrowLeftRight className="h-3 w-3" />
+                        {bi('成绩对比', 'Compare')}
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => removeMut.mutate(r.rivalId)}
+                        disabled={removeMut.isPending}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-fg-muted hover:text-danger" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )
+      ) : null}
+
+      {/* ONGEKI Rivals */}
+      {game === 'ongeki' ? (
+        (ongekiQuery.data ?? []).length === 0 ? (
+          <EmptyState icon={<Users className="h-6 w-6" />} title={bi('暂无 O.N.G.E.K.I. 劲敌', 'No O.N.G.E.K.I. rivals')} />
+        ) : (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>{bi('玩家', 'Player')}</TableHeader>
+                <TableHeader className="text-right">Lv</TableHeader>
+                <TableHeader className="text-right">{t('metric.rating')}</TableHeader>
+                <TableHeader className="text-right">BP</TableHeader>
+                <TableHeader className="text-right">{t('common.actions')}</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {(ongekiQuery.data ?? []).map((r) => (
+                <TableRow key={r.rivalExtId}>
+                  <TableCell>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={avatarSvg(r.rivalExtId, r.userName.slice(0, 2))}
+                        alt={r.userName}
+                        className="h-7 w-7 rounded-md border border-border shrink-0"
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-fg">{r.userName}</div>
+                        <div className="text-[11px] font-mono text-fg-subtle">#{r.rivalExtId}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums text-fg-muted">{r.level}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums font-semibold">
+                    {fmtRating('ongeki', r.playerRating)}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums text-fg-muted">
+                    {fmtNumber(r.battlePoint)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => removeMut.mutate(r.rivalExtId)}
+                      disabled={removeMut.isPending}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-fg-muted hover:text-danger" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )
+      ) : null}
+
+      {/* mai2 Head-to-Head Compare Sheet */}
+      <Sheet
+        open={compareRivalId != null}
+        onClose={() => setCompareRivalId(null)}
+        title={
+          compareQuery.data?.rival
+            ? `${bi('成绩对比', 'Head-to-Head')} · ${compareQuery.data.rival.userName}`
+            : bi('成绩对比', 'Head-to-Head')
+        }
+        width="lg"
+      >
+        {compareQuery.isLoading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-64 w-full" />
+          </div>
+        ) : compareQuery.data ? (
+          <div className="space-y-4">
+            <StatGrid className="sm:grid-cols-3">
+              <Stat label={bi('胜', 'Wins')} value={fmtNumber(compareQuery.data.wins)} />
+              <Stat label={bi('负', 'Losses')} value={fmtNumber(compareQuery.data.losses)} />
+              <Stat label={bi('平', 'Draws')} value={fmtNumber(compareQuery.data.draws)} />
+            </StatGrid>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-fg-subtle tabular-nums">
+                {compareRows.length} {bi('首乐曲', 'songs')}
+              </span>
+              <div className="w-32">
+                <Select
+                  value={compareFilter}
+                  onChange={(e) => setCompareFilter(e.target.value as 'all' | 'win' | 'lose' | 'draw')}
+                >
+                  <option value="all">{t('common.all')}</option>
+                  <option value="win">{bi('胜', 'Win')}</option>
+                  <option value="lose">{bi('负', 'Lose')}</option>
+                  <option value="draw">{bi('平', 'Draw')}</option>
+                </Select>
+              </div>
+            </div>
+
+            {compareRows.length === 0 ? (
+              <EmptyState title={t('common.empty')} />
+            ) : (
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>{bi('乐曲', 'Song')}</TableHeader>
+                    <TableHeader className="text-right">{bi('我方', 'Mine')}</TableHeader>
+                    <TableHeader className="text-right">{bi('对方', 'Rival')}</TableHeader>
+                    <TableHeader className="text-right">{bi('结果', 'Result')}</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {compareRows.map((row) => {
+                    const m = getMusicMeta(mai2Catalog.data, row.musicId)
+                    const diff =
+                      row.mine && row.rival ? (row.mine.achievement - row.rival.achievement) / 10000 : null
+                    return (
+                      <TableRow key={`${row.musicId}-${row.level}`}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <MusicJacket musicId={row.musicId} game="mai2" meta={m} size="xs" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium text-fg truncate max-w-[160px]">
+                                {m?.name ?? `#${row.musicId}`}
+                              </div>
+                              <DifficultyBadge game="mai2" level={row.level} />
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-xs font-semibold">
+                          {row.mine ? fmtAccuracy('mai2', row.mine.achievement) : '—'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-xs text-fg-muted">
+                          {row.rival ? fmtAccuracy('mai2', row.rival.achievement) : '—'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex flex-col items-end gap-0.5">
+                            <Badge
+                              tone={
+                                row.result === 'win'
+                                  ? 'success'
+                                  : row.result === 'lose'
+                                    ? 'danger'
+                                    : 'neutral'
+                              }
+                              mono
+                            >
+                              {row.result?.toUpperCase() ?? '—'}
+                            </Badge>
+                            {diff != null ? (
+                              <span className="text-[10px] font-mono tabular-nums text-fg-subtle">
+                                {diff >= 0 ? '+' : ''}
+                                {diff.toFixed(4)}%
+                              </span>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        ) : (
+          <EmptyState title={t('common.empty')} />
+        )}
+      </Sheet>
+    </div>
+  )
+}

@@ -1,46 +1,32 @@
-import type { ReactNode } from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from '@/components/ui/cn'
+import type { HTMLAttributes } from 'react'
+import { cn } from '@/lib/cn'
 
-const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
-  {
-    variants: {
-      tone: {
-        neutral: 'border-app-line bg-app-recessed text-app-subtle',
-        accent: 'border-app-brand/25 bg-app-tint text-app-brand',
-        success: 'border-app-success/25 bg-app-success-tint text-app-success',
-        warning: 'border-app-warning/25 bg-app-warning-tint text-app-warning',
-        danger: 'border-app-danger/25 bg-app-danger-tint text-app-danger',
-        chu3: 'border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400',
-        mai2: 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400',
-        ongeki: 'border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400',
-        wacca: 'border-teal-500/25 bg-teal-500/10 text-teal-600 dark:text-teal-400',
-      },
-    },
-    defaultVariants: {
-      tone: 'neutral',
-    },
-  },
-)
+export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 
-export type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>['tone']>
-
-export function Badge({
-  tone = 'neutral',
-  dot = false,
-  className,
-  children,
-}: {
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone
-  dot?: boolean
-  className?: string
-  children: ReactNode
-}) {
+  mono?: boolean
+}
+
+const TONE_CLASSES: Record<BadgeTone, string> = {
+  neutral: 'bg-surface-subtle text-fg-muted border-border',
+  accent: 'bg-accent text-accent-fg border-transparent',
+  success: 'bg-success-subtle text-success border-success/20',
+  warning: 'bg-warning-subtle text-warning border-warning/20',
+  danger: 'bg-danger-subtle text-danger border-danger/20',
+  info: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+}
+
+export function Badge({ tone = 'neutral', mono = false, className, ...props }: BadgeProps) {
   return (
-    <span className={cn(badgeVariants({ tone }), className)}>
-      {dot ? <span aria-hidden className="size-1.5 rounded-full bg-current" /> : null}
-      {children}
-    </span>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium leading-4 border whitespace-nowrap',
+        TONE_CLASSES[tone],
+        mono && 'font-mono tabular-nums',
+        className,
+      )}
+      {...props}
+    />
   )
 }

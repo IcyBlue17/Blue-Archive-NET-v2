@@ -1,59 +1,38 @@
-import { Switch as ArkSwitch } from '@ark-ui/react/switch'
-import { cn } from '@/components/ui/cn'
+import { cn } from '@/lib/cn'
 
-export type SwitchProps = {
-  checked?: boolean
-  defaultChecked?: boolean
-  onChange?: (checked: boolean) => void
-  onCheckedChange?: (checked: boolean) => void
+export interface SwitchProps {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
   disabled?: boolean
-  size?: 'sm' | 'md'
+  label?: string
+  id?: string
   className?: string
-  'aria-label'?: string
 }
 
-export function Switch({
-  checked,
-  defaultChecked,
-  onChange,
-  onCheckedChange,
-  disabled = false,
-  size = 'md',
-  className,
-  'aria-label': ariaLabel,
-}: SwitchProps) {
-  const isSm = size === 'sm'
+export function Switch({ checked, onCheckedChange, disabled, label, id, className }: SwitchProps) {
   return (
-    <ArkSwitch.Root
-      checked={checked}
-      defaultChecked={defaultChecked}
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
       disabled={disabled}
-      aria-label={ariaLabel}
-      onCheckedChange={(details) => {
-        onChange?.(details.checked)
-        onCheckedChange?.(details.checked)
-      }}
+      onClick={() => onCheckedChange(!checked)}
       className={cn(
-        'inline-flex shrink-0 cursor-pointer items-center select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/20 focus-visible:ring-offset-1 focus-visible:ring-offset-bg',
+        'disabled:opacity-50 disabled:cursor-not-allowed',
+        checked ? 'bg-accent border-transparent' : 'bg-surface-subtle border-border-strong',
         className,
       )}
     >
-      <ArkSwitch.HiddenInput />
-      <ArkSwitch.Control
+      <span
         className={cn(
-          'bg-app-border data-[state=checked]:bg-app-brand relative inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors duration-150',
-          isSm ? 'h-4 w-7' : 'h-5 w-9',
+          'pointer-events-none block h-3.5 w-3.5 rounded-full transition-transform',
+          checked ? 'translate-x-4 bg-accent-fg' : 'translate-x-0.5 bg-fg-muted',
         )}
-      >
-        <ArkSwitch.Thumb
-          className={cn(
-            'block rounded-full bg-white shadow-xs transition-transform duration-150',
-            isSm
-              ? 'size-3 data-[state=checked]:translate-x-3'
-              : 'size-4 data-[state=checked]:translate-x-4',
-          )}
-        />
-      </ArkSwitch.Control>
-    </ArkSwitch.Root>
+      />
+    </button>
   )
 }
