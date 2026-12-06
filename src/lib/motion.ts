@@ -37,10 +37,17 @@ export function usePageEnter(
 /**
  * Crisp staggered reveal for matching descendant elements inside `ref`.
  */
+export interface StaggerRevealOptions {
+  y?: number
+  stagger?: number
+  duration?: number
+}
+
 export function useStaggerReveal(
   ref: RefObject<HTMLElement | null>,
   selector = '[data-animate]',
   deps: DependencyList = [],
+  options: StaggerRevealOptions = {},
 ): void {
   useLayoutEffect(() => {
     const el = ref.current
@@ -52,9 +59,9 @@ export function useStaggerReveal(
     const ctx = gsap.context(() => {
       gsap.from(targets, {
         opacity: 0,
-        y: 10,
-        duration: 0.35,
-        stagger: 0.045,
+        y: options.y ?? 10,
+        duration: options.duration ?? 0.35,
+        stagger: options.stagger ?? 0.045,
         ease: 'power2.out',
         clearProps: 'transform,opacity',
       })
@@ -63,6 +70,71 @@ export function useStaggerReveal(
     return () => ctx.revert()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
+}
+
+/**
+ * Unfolds a detail container when `key` changes. The first open grows from 0.
+ * Later keys collapse back to the first child's height (the header) and grow
+ * the rest open, so a same-sized panel still reads as an expand. Marked
+ * children rise in with a short stagger. Height and overflow are cleared on
+ * completion, interruption and unmount. Reduced motion leaves the final state.
+ */
+export function useDetailUnfold(
+  ref: RefObject<HTMLElement | null>,
+  key: string | number | null,
+  itemSelector = '[data-unfold]',
+): void {
+  const opened = useRef(false)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || key == null || prefersReducedMotion()) return
+
+    el.style.height = ''
+    el.style.overflow = ''
+    const target = el.offsetHeight
+    if (target <= 0) return
+
+    const items = [...el.querySelectorAll<HTMLElement>(itemSelector)]
+    const headerH = items[0]?.offsetHeight ?? 0
+    const first = !opened.current
+    opened.current = true
+    const from = first ? 0 : Math.min(headerH, target)
+    const rows = first ? items : items.slice(1)
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: 'power2.out' } })
+      if (target - from > 2) {
+        tl.fromTo(
+          el,
+          { height: from, overflow: 'hidden' },
+          { height: target, duration: 0.3, clearProps: 'height,overflow' },
+          0,
+        )
+      }
+      if (rows.length > 0) {
+        tl.fromTo(
+          rows,
+          { opacity: 0, y: 6 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.22,
+            stagger: 0.03,
+            clearProps: 'transform,opacity',
+          },
+          0.04,
+        )
+      }
+    }, ref)
+
+    return () => {
+      ctx.revert()
+      el.style.height = ''
+      el.style.overflow = ''
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
 }
 
 /**

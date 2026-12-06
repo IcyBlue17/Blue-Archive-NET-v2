@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, Star } from 'lucide-react'
 import { apiV2 } from '@/api/client'
@@ -7,6 +7,8 @@ import type { GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
 import { fmtAccuracy, fmtNumber, levelLabel } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
+import { useDetailUnfold, useStaggerReveal } from '@/lib/motion'
+import { gameGeneration, generationRank } from '@/lib/gameVersions'
 import { chusanRating, getMult, ongekiRating } from '@/lib/scoring'
 import { Badge, Button, Card, EmptyState, Input, Pagination, Select, Skeleton } from '@/components/ui'
 import { toast } from '@/components/ui'
@@ -69,9 +71,20 @@ function genreOf(meta: MusicMeta): string {
   return ''
 }
 
-function versionOf(meta: MusicMeta): string {
+function versionRaw(meta: MusicMeta): string {
   const extra = meta as { addVersion?: unknown; versionKey?: unknown; ver?: unknown }
-  return textOf(extra.addVersion) || textOf(extra.versionKey) || textOf(extra.ver)
+  for (const value of [extra.addVersion, extra.versionKey, extra.ver]) {
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+    const text = textOf(value)
+    if (text) return text
+  }
+  return ''
+}
+
+function versionLabel(game: GameId, meta: MusicMeta): string {
+  const raw = versionRaw(meta)
+  if (!raw) return ''
+  return gameGeneration(game, raw) ?? raw
 }
 
 function worldsEndTag(meta: MusicMeta): string {
@@ -243,7 +256,7 @@ export function MusicLibraryPanel({
       const resolved = meta ?? { id: musicId, name: `#${musicId}` }
       const best = bestBySong.get(musicId) ?? new Map<number, ChartBest>()
       const genreName = genreOf(resolved)
-      const versionName = versionOf(resolved)
+      const versionName = versionLabel(game, resolved)
       const playCount = [...best.values()].reduce((sum, chart) => sum + chart.playCount, 0)
       out.push({
         musicId,
@@ -253,7 +266,7 @@ export function MusicLibraryPanel({
         playCount,
         genre: genreName,
         version: versionName,
-        search: `${musicId} ${resolved.name} ${resolved.artist ?? ''} ${genreName} ${versionName}`.toLowerCase(),
+        search: `${musicId} ${resolved.name} ${resolved.artist ?? ''} ${genreName} ${versionName} ${versionRaw(resolved)}`.toLowerCase(),
       })
     }
 
@@ -275,8 +288,8 @@ export function MusicLibraryPanel({
   const versions = useMemo(() => {
     const set = new Set<string>()
     for (const song of songs) if (song.version) set.add(song.version)
-    return [...set].sort((a, b) => a.localeCompare(b))
-  }, [songs])
+    return [...set].sort((a, b) => generationRank(game, a) - generationRank(game, b) || a.localeCompare(b))
+  }, [game, songs])
 
   const diffOptions = useMemo(() => {
     const set = new Set<number>([0, 1, 2, 3, 4])
@@ -304,6 +317,18 @@ export function MusicLibraryPanel({
 
   const resetPage = () => setPage(0)
 
+  const listRef = useRef<HTMLDivElement>(null)
+  const detailRef = useRef<HTMLDivElement>(null)
+  const listReady = songs.length > 0
+  // Page and the discrete filters only. Typing in search should not replay the list.
+  const filterSig = `${genre}|${version}|${diff}|${onlyPlayed}|${onlyFavorite}`
+  useStaggerReveal(listRef, '[data-song]', [listReady, safePage, filterSig], {
+    y: 8,
+    stagger: 0.03,
+    duration: 0.28,
+  })
+  useDetailUnfold(detailRef, picked?.musicId ?? null)
+
   if (catalogLoading && songs.length === 0) {
     return (
       <div className="space-y-2">
@@ -321,7 +346,7 @@ export function MusicLibraryPanel({
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.85fr)]">
-      <div className="min-w-0 space-y-3">
+      <div ref={listRef} className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[200px] flex-1">
             <Input
@@ -444,7 +469,7 @@ export function MusicLibraryPanel({
             }
           />
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {pageRows.map((song) => {
               const active = song.musicId === picked?.musicId
               const fav = favSet.has(song.musicId)
@@ -452,6 +477,7 @@ export function MusicLibraryPanel({
               return (
                 <div
                   key={song.musicId}
+                  data-song
                   role="button"
                   tabIndex={0}
                   onClick={() => setPickId(song.musicId)}
@@ -462,19 +488,19 @@ export function MusicLibraryPanel({
                     }
                   }}
                   className={cn(
-                    'cursor-pointer rounded-lg border p-3 text-left transition-colors',
+                    'cursor-pointer rounded-lg border px-2.5 py-2 text-left transition-colors',
                     active ? 'border-fg/40 bg-surface-subtle' : 'border-border bg-surface hover:border-border-strong',
                   )}
                 >
-                  <div className="flex gap-3">
-                    <MusicJacket musicId={song.musicId} game={game} meta={song.meta} size="lg" />
+                  <div className="flex gap-2.5">
+                    <MusicJacket musicId={song.musicId} game={game} meta={song.meta} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[11px] text-fg-subtle">#{song.musicId}</span>
                         {song.playCount > 0 ? (
-                          <Badge tone="accent" mono>
-                            {fmtNumber(song.playCount)}
-                          </Badge>
+                          <span className="text-[11px] leading-4 text-fg-subtle tabular-nums">
+                            {bi(`游玩${fmtNumber(song.playCount)}次`, `${fmtNumber(song.playCount)} plays`, `${fmtNumber(song.playCount)}回`)}
+                          </span>
                         ) : null}
                         {canFavorite ? (
                           <button
@@ -496,16 +522,16 @@ export function MusicLibraryPanel({
                           </button>
                         ) : null}
                       </div>
-                      <div className="mt-0.5 truncate text-sm font-medium text-fg">{song.meta.name}</div>
+                      <div className="truncate text-sm font-medium leading-5 text-fg">{song.meta.name}</div>
                       <div className="truncate text-xs text-fg-subtle">
                         {song.meta.artist || bi('未知曲师', 'Unknown artist', '作曲者不明')}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-fg-subtle">
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-fg-subtle">
                         {song.version ? <span>{song.version}</span> : null}
                         {song.genre ? <span>{song.genre}</span> : null}
                         {song.meta.bpm ? <span className="tabular-nums">{song.meta.bpm} BPM</span> : null}
                       </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {song.levels.map((level) => (
                           <DifficultyBadge
                             key={`${song.musicId}-${level}`}
@@ -530,8 +556,8 @@ export function MusicLibraryPanel({
 
       <Card className="min-w-0 space-y-4 xl:sticky xl:top-4">
         {picked ? (
-          <>
-            <div className="flex gap-3">
+          <div ref={detailRef} className="space-y-4">
+            <div data-unfold className="flex gap-3">
               <MusicJacket musicId={picked.musicId} game={game} meta={picked.meta} size="lg" className="h-20 w-20" />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[11px] text-fg-subtle">#{picked.musicId}</div>
@@ -544,8 +570,8 @@ export function MusicLibraryPanel({
                   {picked.genre ? <span>{picked.genre}</span> : null}
                   {worldsEndTag(picked.meta) ? <span>{worldsEndTag(picked.meta)}</span> : null}
                 </div>
-                <p className="mt-2 text-xs text-fg-muted tabular-nums">
-                  {t('metric.plays')} {fmtNumber(picked.playCount)}
+                <p className="mt-2 text-[11px] leading-4 text-fg-subtle tabular-nums">
+                  {bi(`游玩${fmtNumber(picked.playCount)}次`, `${fmtNumber(picked.playCount)} plays`, `${fmtNumber(picked.playCount)}回`)}
                 </p>
               </div>
             </div>
@@ -559,7 +585,7 @@ export function MusicLibraryPanel({
                 const combo = game === 'mai2' && best ? mai2ComboLabel(best.comboStatus) : best?.isAp ? (game === 'chu3' ? 'AJ' : game === 'ongeki' ? 'AB' : 'AP') : best?.isFc ? 'FC' : null
                 const sync = game === 'mai2' && best ? mai2SyncLabel(best.syncStatus) : null
                 return (
-                  <div key={`${picked.musicId}-${level}`} className="rounded-lg border border-border p-3">
+                  <div key={`${picked.musicId}-${level}`} data-unfold className="rounded-lg border border-border p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-1">
                         <DifficultyBadge game={game} level={level} chartLv={lv} />
@@ -624,7 +650,7 @@ export function MusicLibraryPanel({
                 )
               })}
             </div>
-          </>
+          </div>
         ) : (
           <p className="text-sm text-fg-subtle">{bi('选择一首乐曲，查看各难度的最好成绩。', 'Select a song to see the best score on each chart.', '曲を選ぶと、各難易度のベストスコアを表示します。')}</p>
         )}

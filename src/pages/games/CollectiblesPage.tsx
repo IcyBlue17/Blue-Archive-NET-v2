@@ -23,7 +23,7 @@ import { ApiError, apiV2, getPortraitUrl } from '@/api/client'
 import { cn } from '@/lib/cn'
 import { type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
-import { usePageEnter } from '@/lib/motion'
+import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import {
   CHU3_APPEARANCE_FIELD_ORDER,
   CHU3_MATE_NONE_ID,
@@ -1948,8 +1948,10 @@ function LoadoutGrid({
   chu3Catalog: Chu3CollectibleCatalog | null
   onPick: (field: string) => void
 }) {
+  const bentoRef = useRef<HTMLDivElement>(null)
+  useStaggerReveal(bentoRef, ':scope > [data-area]', [game], { y: 8, stagger: 0.04 })
   return (
-    <div className={cn('loadout-bento', game === 'chu3' ? 'is-chu3' : game === 'mai2' ? 'is-mai2' : 'is-ongeki')}>
+    <div ref={bentoRef} className={cn('loadout-bento', game === 'chu3' ? 'is-chu3' : game === 'mai2' ? 'is-mai2' : 'is-ongeki')}>
       {fields.map((field) => {
         const currentId = Number(mergedUser[field] ?? 0) || 0
         const serverId = Number(serverUser[field] ?? 0) || 0
