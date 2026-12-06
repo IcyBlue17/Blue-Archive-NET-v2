@@ -186,7 +186,10 @@ export function ProfileTab() {
               onChange={(e) => {
                 const next = e.target.value
                 setCountry(next)
-                setRegionId('')
+                // The server has no "clear region" call, so pick the new country's first region
+                // rather than leaving the old country's region attached.
+                const first = regionsQuery.data?.regions?.[next]?.[0]
+                setRegionId(first ? String(first.id) : '')
               }}
               options={countryOptions}
             />
@@ -198,7 +201,7 @@ export function ProfileTab() {
                 value={regionId}
                 onChange={(e) => setRegionId(e.target.value)}
                 options={[
-                  { value: '', label: bi('未设置', 'Not set') },
+                  ...(regionId ? [] : [{ value: '', label: bi('未设置', 'Not set') }]),
                   ...regionList.map((r) => ({ value: String(r.id), label: r.name })),
                 ]}
               />

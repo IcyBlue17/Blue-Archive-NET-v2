@@ -65,18 +65,19 @@ export function syncImageCookie(token: string | null): void {
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>
 
-function toSearchParams(values?: QueryParams): URLSearchParams {
+function toSearchParams(values?: QueryParams, keepEmpty = false): URLSearchParams {
   const params = new URLSearchParams()
   if (values) {
     for (const [k, v] of Object.entries(values)) {
-      if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
+      // Form bodies keep '' so a setting can be cleared (e.g. value=); query strings drop it.
+      if (v !== undefined && v !== null && (keepEmpty || v !== '')) params.set(k, String(v))
     }
   }
   return params
 }
 
-function buildUrl(path: string, query?: QueryParams, tokenInQuery?: string | null, host = API_HOST): string {
-  const params = toSearchParams(query)
+function buildUrl(path: string, query?: QueryParams, tokenInQuery?: string | null, host = API_HOST, keepEmpty = false): string {
+  const params = toSearchParams(query, keepEmpty)
   if (tokenInQuery) params.set('token', tokenInQuery)
   const qs = params.toString()
   const base = path.startsWith('http') ? path : `${host}${path}`
@@ -144,7 +145,7 @@ export async function apiV2<T>(path: string, opts: ApiV2Options = {}): Promise<T
 
   if (IS_MOCK_DEMO) {
     // The mock router reads every parameter from the query string.
-    const mockUrl = opts.form ? buildUrl(stripHost(url), opts.form) : stripHost(url)
+    const mockUrl = opts.form ? buildUrl(stripHost(url), opts.form, undefined, API_HOST, true) : stripHost(url)
     return (await mock().dispatch(method, mockUrl, opts.formData ?? opts.body)) as T
   }
 
@@ -155,7 +156,7 @@ export async function apiV2<T>(path: string, opts: ApiV2Options = {}): Promise<T
     reqBody = opts.formData
   } else if (opts.form) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8'
-    reqBody = toSearchParams(opts.form)
+    reqBody = toSearchParams(opts.form, true)
   } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     reqBody = JSON.stringify(opts.body)
