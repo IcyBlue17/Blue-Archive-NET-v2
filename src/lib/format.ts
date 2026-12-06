@@ -54,7 +54,9 @@ export function fmtDateTime(input: string | number | Date | null | undefined): s
   return `${y}-${m}-${day} ${hh}:${mm}`
 }
 
-export function fmtRelative(input: string | number | Date | null | undefined, locale: 'zh' | 'en' = 'zh'): string {
+export type FmtLocale = 'zh' | 'en' | 'ja'
+
+export function fmtRelative(input: string | number | Date | null | undefined, locale: FmtLocale = 'zh'): string {
   if (input == null || input === '') return '—'
   const d =
     typeof input === 'number'
@@ -64,13 +66,18 @@ export function fmtRelative(input: string | number | Date | null | undefined, lo
         : new Date(input)
   if (Number.isNaN(d.getTime())) return String(input)
   const diffSec = Math.floor((Date.now() - d.getTime()) / 1000)
-  if (diffSec < 60) return locale === 'zh' ? '刚刚' : 'just now'
+  const words = {
+    zh: { now: '刚刚', m: (n: number) => `${n} 分钟前`, h: (n: number) => `${n} 小时前`, d: (n: number) => `${n} 天前` },
+    en: { now: 'just now', m: (n: number) => `${n}m ago`, h: (n: number) => `${n}h ago`, d: (n: number) => `${n}d ago` },
+    ja: { now: 'たった今', m: (n: number) => `${n}分前`, h: (n: number) => `${n}時間前`, d: (n: number) => `${n}日前` },
+  }[locale]
+  if (diffSec < 60) return words.now
   const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return locale === 'zh' ? `${diffMin}m 前` : `${diffMin}m ago`
+  if (diffMin < 60) return words.m(diffMin)
   const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return locale === 'zh' ? `${diffHr}h 前` : `${diffHr}h ago`
+  if (diffHr < 24) return words.h(diffHr)
   const diffDay = Math.floor(diffHr / 24)
-  if (diffDay < 30) return locale === 'zh' ? `${diffDay}d 前` : `${diffDay}d ago`
+  if (diffDay < 30) return words.d(diffDay)
   return fmtDate(d)
 }
 

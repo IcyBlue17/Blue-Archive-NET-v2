@@ -1,16 +1,20 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Crown, Search, Trophy } from 'lucide-react'
+import { Crown, LocateFixed, Search, Trophy } from 'lucide-react'
 import { apiV2 } from '@/api/client'
-import type { GenericRankingPlayer } from '@/api/types'
+import type { GenericGameSummary, GenericRankingPlayer } from '@/api/types'
 import { GAME_MAP, isGameId, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
+import { useAuth } from '@/lib/auth'
+import { cn } from '@/lib/cn'
+import { getLastGame, setLastGame } from '@/lib/games'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
 import {
   Badge,
+  Button,
   EmptyState,
   Input,
   PageHeader,
@@ -25,6 +29,8 @@ import {
 } from '@/components/ui'
 import { GameSwitcher } from './shared'
 
+const RANKING_PAGE_SIZE = 100
+
 export function RankingPage({
   embedded = false,
   game: propGame,
@@ -37,7 +43,8 @@ export function RankingPage({
   const navigate = useNavigate()
   const { bi, locale, t } = useI18n()
 
-  const derivedGame: GameId = propGame ?? (isGameId(params.game) ? params.game : 'mai2')
+  const { user } = useAuth()
+  const derivedGame: GameId = propGame ?? (isGameId(params.game) ? params.game : getLastGame() ?? 'mai2')
   const [game, setGame] = useState<GameId>(derivedGame)
   const [prevDerivedGame, setPrevDerivedGame] = useState(derivedGame)
   if (derivedGame !== prevDerivedGame) {
@@ -47,7 +54,25 @@ export function RankingPage({
 
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
+  const [focusMe, setFocusMe] = useState(false)
   const pageRef = useRef<HTMLDivElement>(null)
+  const meRowRef = useRef<HTMLTableRowElement>(null)
+
+  useEffect(() => {
+    if (!embedded) setLastGame(game)
+  }, [embedded, game])
+
+  // The signed-in user's own rank, to offer "jump to me".
+  const mySummaryQuery = useQuery({
+    queryKey: ['game', game, 'summary', user?.username],
+    queryFn: () =>
+      apiV2<GenericGameSummary>(`/api/v2/game/${game}/user-summary`, {
+        query: { username: user?.username },
+      }),
+    enabled: Boolean(user?.username),
+    retry: false,
+  })
+  const myRank = mySummaryQuery.data?.serverRank || 0
 
   const rankingQuery = useQuery({
     queryKey: ['game', game, 'ranking', page],
@@ -77,7 +102,23 @@ export function RankingPage({
   }, [rankingQuery.data, search])
 
   const meta = GAME_MAP[game]
-  const hasMore = (rankingQuery.data?.length ?? 0) >= 50
+  // SorutoDX / AquaDX return 100 players per page.
+  const hasMore = (rankingQuery.data?.length ?? 0) >= RANKING_PAGE_SIZE
+
+  const jumpToMe = () => {
+    if (!myRank) return
+    setSearch('')
+    setPage(Math.floor((myRank - 1) / RANKING_PAGE_SIZE))
+    setFocusMe(true)
+  }
+
+  useEffect(() => {
+    if (!focusMe || rankingQuery.isLoading) return
+    meRowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setFocusMe(false)
+  }, [focusMe, rankingQuery.isLoading, rankingQuery.data])
+
+  const isMe = (p: GenericRankingPlayer) => Boolean(user?.username) && p.username === user?.username
 
   usePageEnter(pageRef, [embedded ? 'embedded' : game])
 
@@ -107,8 +148,16 @@ export function RankingPage({
             placeholder={bi('筛选玩家名或用户名...', 'Filter player or username...')}
           />
         </div>
-        <div className="text-xs text-fg-subtle tabular-nums">
-          {rows.length} {bi('名玩家', 'players')}
+        <div className="flex items-center gap-3">
+          {myRank > 0 ? (
+            <Button variant="outline" size="xs" onClick={jumpToMe}>
+              <LocateFixed className="h-3 w-3" />
+              {bi('我的位置', 'Find me')} #{fmtNumber(myRank)}
+            </Button>
+          ) : null}
+          <span className="text-xs text-fg-subtle tabular-nums">
+            {rows.length} {bi('名玩家', 'players')}
+          </span>
         </div>
       </div>
 
@@ -144,7 +193,12 @@ export function RankingPage({
                         ? 'text-orange-500 font-semibold'
                         : 'text-fg-subtle'
                 return (
-                  <TableRow key={`${p.rank}-${p.username}`}>
+                  <TableRow
+                    key={`${p.rank}-${p.username}`}
+                    ref={isMe(p) ? meRowRef : undefined}
+                    className={cn(isMe(p) && 'bg-accent/10')}
+                    aria-current={isMe(p) ? 'true' : undefined}
+                  >
                     <TableCell className="font-mono tabular-nums">
                       <span className={`inline-flex items-center gap-1 ${rankCls}`}>
                         {isTop3 ? <Crown className="h-3.5 w-3.5" /> : null}
@@ -159,7 +213,7 @@ export function RankingPage({
                         <span className="text-sm font-medium text-fg group-hover:underline">
                           {p.name}
                         </span>
-                        <span className="text-xs font-mono text-fg-subtle">@{p.username}</span>
+                        <span className="text-xs text-fg-subtle">@{p.username}</span>
                       </Link>
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums font-semibold text-fg">

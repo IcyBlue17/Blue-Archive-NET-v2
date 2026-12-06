@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Avatar } from '@/components/Avatar'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Flag, Globe, MapPin, Trophy, Calendar } from 'lucide-react'
@@ -12,6 +13,7 @@ import type {
   ReportResponse,
 } from '@/api/types'
 import { GAMES, isGameId, type GameId } from '@/lib/config'
+import { playedGames } from '@/lib/games'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtDate, fmtNumber, fmtRating, fmtRelative, levelLabel } from '@/lib/format'
@@ -45,9 +47,7 @@ export function UserProfilePage() {
   const { bi, locale, t } = useI18n()
   const { isAuthenticated, user: me } = useAuth()
 
-  const activeGame: GameId = isGameId(rawGame) ? rawGame : 'mai2'
-  const [selectedGame, setSelectedGame] = useState<GameId>(activeGame)
-  const currentGame = isGameId(rawGame) ? rawGame : selectedGame
+  const [selectedGame, setSelectedGame] = useState<GameId | null>(null)
 
   const [reportOpen, setReportOpen] = useState(false)
   const [reportKind, setReportKind] = useState<ModerationKind>('user_name')
@@ -73,6 +73,11 @@ export function UserProfilePage() {
     enabled: Boolean(username),
   })
 
+  // Show the game this player played most recently unless the URL names one.
+  const played = playedGames(gamesQuery.data)
+  const currentGame: GameId = isGameId(rawGame) ? rawGame : (selectedGame ?? played[0] ?? 'mai2')
+  const hasSave = gamesQuery.isSuccess ? played.includes(currentGame) : true
+
   const summaryQuery = useQuery({
     queryKey: ['profile', 'game-summary', username, currentGame],
     queryFn: () =>
@@ -80,14 +85,14 @@ export function UserProfilePage() {
         query: { username },
         noAuth: !isAuthenticated,
       }),
-    enabled: Boolean(username),
+    enabled: Boolean(username) && gamesQuery.isFetched && hasSave,
   })
 
   const musicCatalogQuery = useQuery({
     queryKey: ['static', currentGame, 'all-music'],
     queryFn: () => apiStatic<Record<string, MusicMeta>>(`/d/${currentGame}/00/all-music.json`),
     staleTime: 600_000,
-    enabled: Boolean(username),
+    enabled: Boolean(username) && hasSave,
   })
 
   const reportMutation = useMutation({
@@ -135,23 +140,13 @@ export function UserProfilePage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-border">
         <div className="flex items-start gap-3.5 min-w-0">
-          {profile.profilePicture ? (
-            <img
-              src={profile.profilePicture}
-              alt={profile.displayName}
-              className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-subtle border border-border text-sm font-semibold uppercase text-fg shrink-0">
-              {profile.displayName.slice(0, 2)}
-            </span>
-          )}
+          <Avatar src={profile.profilePicture} name={profile.displayName || profile.username} size="lg" />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-fg truncate">
-                {profile.displayName}
+                {profile.displayName || profile.username}
               </h1>
-              <span className="text-xs font-mono text-fg-subtle">@{profile.username}</span>
+              <span className="text-xs text-fg-subtle">@{profile.username}</span>
               {profile.country ? <Badge tone="neutral">{profile.country}</Badge> : null}
             </div>
             {profile.profileBio ? (
@@ -217,10 +212,16 @@ export function UserProfilePage() {
       </Tabs>
 
       {/* Game Stats */}
-      {summaryQuery.isLoading ? (
+      {summaryQuery.isLoading || gamesQuery.isLoading ? (
         <PageSkeleton />
       ) : !gameSummary ? (
-        <EmptyState title={bi('暂无该游戏记录', 'No records for this game')} />
+        <EmptyState
+          title={
+            hasSave
+              ? bi('暂时无法读取这个游戏的记录', 'Could not load records for this game')
+              : bi(`${profile.displayName || profile.username} 还没玩过这个游戏`, `${profile.displayName || profile.username} has not played this game yet`, `${profile.displayName || profile.username} さんはまだこのゲームをプレイしていません`)
+          }
+        />
       ) : (
         <div className="space-y-6">
           <StatGrid>

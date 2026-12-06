@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Check, Copy, Download, Terminal } from 'lucide-react'
-import { apiV2 } from '@/api/client'
-import { siteConfig } from '@/lib/config'
+import { Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, Copy, Download, KeyRound, Terminal } from 'lucide-react'
+import { ApiError, apiV2 } from '@/api/client'
+import { defaultServerHost, siteConfig } from '@/lib/config'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { Badge, Button, Field, Input, PageHeader, Select, toast } from '@/components/ui'
@@ -10,6 +11,7 @@ import { Badge, Button, Field, Input, PageHeader, Select, toast } from '@/compon
 export function SetupPage() {
   const { bi, t } = useI18n()
   const { isAuthenticated, user } = useAuth()
+  const qc = useQueryClient()
 
   const keychipsQuery = useQuery({
     queryKey: ['settings', 'keychips'],
@@ -26,15 +28,27 @@ export function SetupPage() {
       list.push({ value: siteConfig.connection.accel, label: `Accel · ${siteConfig.connection.accel}` })
     }
     if (list.length === 0) {
-      list.push({ value: 'aqua.example.com', label: 'aqua.example.com' })
+      // No address configured: the game server is usually the same host as this site.
+      const host = defaultServerHost()
+      if (host) list.push({ value: host, label: host })
     }
     return list
   }, [])
 
   const keychips = keychipsQuery.data?.keychips ?? []
-  const defaultKeychip = keychips[0] || user?.keychip || siteConfig.connection?.sampleKeychip || 'A63E-01A88888888'
+  // Never fill in a made-up keychip: a wrong id just fails at ALL.Net auth.
+  const defaultKeychip = keychips[0] || user?.keychip || ''
 
-  const [server, setServer] = useState(servers[0].value)
+  const allocateMutation = useMutation({
+    mutationFn: () => apiV2<{ keychipId: string }>('/api/v2/user/keychip/allocate'),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
+      toast.success(`${bi('已分配', 'Allocated')}: ${res.keychipId}`)
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : bi('分配失败', 'Allocation failed')),
+  })
+
+  const [server, setServer] = useState(servers[0]?.value ?? '')
   const [keychip, setKeychip] = useState('')
   const [copied, setCopied] = useState(false)
 
@@ -48,12 +62,12 @@ export function SetupPage() {
         '',
         '[keychip]',
         'subnet=192.168.0.0',
-        `id=${activeKeychip}`,
+        activeKeychip ? `id=${activeKeychip}` : `; id=${bi('（先在上方分配 Keychip）', '(allocate a keychip above first)')}`,
         '',
         '[aime]',
         'enable=1',
       ].join('\n'),
-    [server, activeKeychip],
+    [server, activeKeychip, bi],
   )
 
   const handleCopy = async () => {
@@ -100,6 +114,45 @@ export function SetupPage() {
         }
       />
 
+      <p className="text-sm text-fg-muted">
+        {bi(
+          '把下面的内容合并进游戏目录里的 segatools.ini（覆盖同名的 [dns] / [keychip] 段），然后重启游戏。',
+          'Merge the lines below into segatools.ini in your game folder (replacing the existing [dns] / [keychip] sections), then restart the game.',
+        )}
+      </p>
+
+      {isAuthenticated && keychipsQuery.isSuccess && keychips.length === 0 && !user?.keychip ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-subtle/40 px-4 py-3">
+          <div className="flex items-start gap-2.5 text-xs">
+            <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <div>
+              <div className="font-medium text-fg">{bi('你还没有 Keychip', "You don't have a keychip yet")}</div>
+              <div className="text-fg-muted">
+                {bi('机台需要一个 Keychip ID 才能通过 ALL.Net 认证。', 'The cabinet needs a keychip ID to pass ALL.Net authentication.')}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link to="/settings/keychips">
+              <Button variant="ghost" size="sm">
+                {bi('手动添加', 'Add manually')}
+              </Button>
+            </Link>
+            <Button variant="primary" size="sm" loading={allocateMutation.isPending} onClick={() => allocateMutation.mutate()}>
+              {bi('分配一个', 'Allocate one')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {!isAuthenticated ? (
+        <div className="rounded-lg border border-border bg-surface-subtle/50 px-4 py-3 text-xs text-fg-muted">
+          <Link to="/login?redirect=%2Fsetup" className="text-accent hover:underline">
+            {t('auth.signIn')}
+          </Link>{' '}
+          {bi('后可以直接使用你账号下的 Keychip。', 'to use the keychips on your account.')}
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={bi('服务器地址', 'Server')} htmlFor="setup-server">
           <Select
@@ -124,7 +177,7 @@ export function SetupPage() {
               className="font-mono"
               value={activeKeychip}
               onChange={(e) => setKeychip(e.target.value)}
-              placeholder="A63E-01A88888888"
+              placeholder={siteConfig.connection?.sampleKeychip || 'A63E-01A88888888'}
             />
           )}
         </Field>

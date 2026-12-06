@@ -6,8 +6,8 @@
     "title": "Blue Archive NET",
     "description": "SorutoDX Arcade Network Portal",
     "favicon": "https://cdn.icyblue.ink/favicon.png",
-    "logoPath": "/blue-archive-logo.png",
-    "markPath": "/favicon.png",
+    "logoPath": "",
+    "markPath": "",
     "defaultLocale": "zh",
     "defaultTheme": "system"
   },
@@ -45,11 +45,8 @@
     "github": ""
   },
   "analytics": {
-    "sentryDsn": "",
-    "sentryTracesSampleRate": 1.0,
     "umamiScriptUrl": "",
-    "umamiWebsiteId": "",
-    "vercelAnalytics": false
+    "umamiWebsiteId": ""
   },
   "matching": {
     "chu3": [

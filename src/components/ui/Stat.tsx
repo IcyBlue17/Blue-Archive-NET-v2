@@ -83,7 +83,7 @@ export function PageHeader({ title, badge, actions, className }: PageHeaderProps
         <h1 className="text-lg font-semibold tracking-tight text-fg truncate">{title}</h1>
         {badge}
       </div>
-      {actions ? <div className="flex items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? <div className="flex min-w-0 max-w-full items-center gap-2">{actions}</div> : null}
     </div>
   )
 }

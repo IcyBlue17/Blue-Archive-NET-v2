@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
 interface TabsContextValue {
@@ -28,17 +28,62 @@ export function Tabs({ value, onValueChange, variant = 'underline', className, c
 export function TabList({ className, children }: { className?: string; children: ReactNode }) {
   const ctx = useContext(TabsContext)
   if (!ctx) throw new Error('TabList must be used inside Tabs')
+  const ref = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState({ left: false, right: false })
+
+  // Show edge fades when tabs overflow, so phones can tell there is more to scroll to.
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () =>
+      setFade({
+        left: el.scrollLeft > 2,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2,
+      })
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    ro?.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro?.disconnect()
+    }
+  }, [children])
+
+  // Arrow keys move between tabs, as in the WAI-ARIA tabs pattern.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    const tabs = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])
+    const idx = tabs.findIndex((t) => t === document.activeElement)
+    if (idx < 0) return
+    e.preventDefault()
+    const next = tabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
+    next.focus()
+    next.click()
+  }
+
   return (
-    <div
-      role="tablist"
-      className={cn(
-        ctx.variant === 'underline'
-          ? 'flex items-center gap-1 border-b border-border overflow-x-auto'
-          : 'inline-flex items-center gap-1 rounded-lg bg-surface-subtle p-1 border border-border overflow-x-auto',
-        className,
-      )}
-    >
-      {children}
+    <div className={cn('relative', ctx.variant === 'pill' ? 'inline-flex max-w-full' : 'w-full')}>
+      <div
+        ref={ref}
+        role="tablist"
+        onKeyDown={onKeyDown}
+        className={cn(
+          'scrollbar-none',
+          ctx.variant === 'underline'
+            ? 'flex items-center gap-1 border-b border-border overflow-x-auto'
+            : 'inline-flex max-w-full items-center gap-1 rounded-lg bg-surface-subtle p-1 border border-border overflow-x-auto',
+          className,
+        )}
+      >
+        {children}
+      </div>
+      {fade.left ? (
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-bg to-transparent" />
+      ) : null}
+      {fade.right ? (
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-bg to-transparent" />
+      ) : null}
     </div>
   )
 }
@@ -54,12 +99,20 @@ export function Tab({ value, className, children, badge }: TabProps) {
   const ctx = useContext(TabsContext)
   if (!ctx) throw new Error('Tab must be used inside Tabs')
   const active = ctx.value === value
+  const ref = useRef<HTMLButtonElement>(null)
+
+  // Keep the selected tab visible when the list scrolls horizontally.
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active])
 
   return (
     <button
+      ref={ref}
       type="button"
       role="tab"
       aria-selected={active}
+      tabIndex={active ? 0 : -1}
       onClick={() => ctx.onChange(value)}
       className={cn(
         'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium transition-colors cursor-pointer',

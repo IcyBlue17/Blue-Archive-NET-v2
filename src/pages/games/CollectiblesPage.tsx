@@ -19,7 +19,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
-import { apiV2, getPortraitUrl } from '@/api/client'
+import { ApiError, apiV2, getPortraitUrl } from '@/api/client'
 import { cn } from '@/lib/cn'
 import { type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
@@ -241,7 +241,6 @@ export function CollectiblesPage({
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { bi, locale, t } = useI18n()
-  const zh = locale === 'zh'
 
   const derivedGame: CollectibleGame = propGame ?? (isCollectibleGame(params.game) ? params.game : 'chu3')
   const [game, setGame] = useState<CollectibleGame>(derivedGame)
@@ -294,6 +293,7 @@ export function CollectiblesPage({
   const boxQuery = useQuery({
     queryKey: ['user-box', game],
     queryFn: () => apiV2<GenericUserBox>(`/api/v2/game/${game}/user-box`),
+    retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
   })
 
   const chu3CatalogQuery = useQuery({
@@ -499,8 +499,8 @@ export function CollectiblesPage({
       void qc.invalidateQueries({ queryKey: ['user-box', 'chu3'] })
       toast.success(
         res.isNewUnlock
-          ? bi(`已解锁角色 #${res.characterId} (Lv.${res.level})`, `Unlocked #${res.characterId} (Lv.${res.level})`)
-          : bi(`角色 #${res.characterId} 等级已设为 Lv.${res.level}`, `Updated #${res.characterId} to Lv.${res.level}`),
+          ? bi(`已解锁角色 #${res.characterId} (Lv.${res.level})`, `Unlocked #${res.characterId} (Lv.${res.level})`, `#${res.characterId} を解放しました（Lv.${res.level}）`)
+          : bi(`角色 #${res.characterId} 等级已设为 Lv.${res.level}`, `Updated #${res.characterId} to Lv.${res.level}`, `#${res.characterId} を Lv.${res.level} に変更しました`),
       )
     },
     onError: (err) => toast.error(getErrMessage(err)),
@@ -836,6 +836,31 @@ export function CollectiblesPage({
     return <PageSkeleton />
   }
 
+  // No save for this game: the editors would only fail on save, so explain instead.
+  if (boxQuery.isError) {
+    return (
+      <div className="space-y-5">
+        {!embedded ? (
+          <PageHeader
+            title={bi('收藏品与外观', 'Collectibles & Loadout')}
+            badge={<GameIcon game={game} size={20} />}
+            actions={<GameSwitcher value={game} onChange={handleGameChange} allowedGames={['chu3', 'mai2', 'ongeki']} />}
+          />
+        ) : null}
+        <EmptyState
+          title={bi('还没有可编辑的收藏品', 'Nothing to customise yet')}
+          description={
+            boxQuery.error instanceof ApiError && boxQuery.error.status === 404
+              ? bi('这个游戏还没有存档。先在机台上玩一局，存档建立后就能在这里换称号、头像和外观。', 'There is no save for this game yet. Play once on a cabinet and you can change titles, icons and loadout here.')
+              : boxQuery.error instanceof Error
+                ? boxQuery.error.message
+                : undefined
+          }
+        />
+      </div>
+    )
+  }
+
   const handleMaxOutCard = (cardId: number, currentSkillId?: number) => {
     on9CardTrainingMut.mutate({
       cardId,
@@ -940,7 +965,7 @@ export function CollectiblesPage({
               mergedUser={mergedUser}
               serverUser={serverUser}
               draft={draft}
-              zh={zh}
+              locale={locale}
               bi={bi}
               charLevelMap={charLevelMap}
               resolveName={resolveName}
@@ -1300,7 +1325,7 @@ export function CollectiblesPage({
             mergedUser={mergedUser}
             serverUser={serverUser}
             draft={draft}
-            zh={zh}
+            locale={locale}
             bi={bi}
             charLevelMap={charLevelMap}
             resolveName={resolveName}
@@ -1451,8 +1476,9 @@ export function CollectiblesPage({
         open={modalTarget != null}
         onClose={() => setModalTarget(null)}
         title={bi(
-          `选择${getCollectibleFieldLabel(modalLogicalField, true)}`,
-          `Select ${getCollectibleFieldLabel(modalLogicalField, false)}`,
+          `选择${getCollectibleFieldLabel(modalLogicalField, 'zh')}`,
+          `Select ${getCollectibleFieldLabel(modalLogicalField, 'en')}`,
+          `${getCollectibleFieldLabel(modalLogicalField, 'ja')}を選択`,
         )}
         size="xl"
         bodyClassName="flex flex-col gap-3 min-h-0 overflow-hidden"
@@ -1800,7 +1826,7 @@ export function CollectiblesPage({
                 onCheckedChange={(c) =>
                   setTrainingModal({ ...trainingModal, kaika: c ? 1 : 0 })
                 }
-              />
+              label={bi('解花 (Kaika)', 'Kaika')} />
               {bi('解花 (Kaika)', 'Kaika')}
             </label>
             <label className="flex items-center gap-2 text-xs text-fg cursor-pointer">
@@ -1809,7 +1835,7 @@ export function CollectiblesPage({
                 onCheckedChange={(c) =>
                   setTrainingModal({ ...trainingModal, choKaika: c ? 1 : 0, kaika: c ? 1 : trainingModal.kaika })
                 }
-              />
+              label={bi('超解花 (ChoKaika)', 'ChoKaika')} />
               {bi('超解花 (ChoKaika)', 'ChoKaika')}
             </label>
           </div>
@@ -1825,7 +1851,7 @@ function LoadoutGrid({
   mergedUser,
   serverUser,
   draft,
-  zh,
+  locale,
   bi,
   charLevelMap,
   resolveName,
@@ -1840,8 +1866,8 @@ function LoadoutGrid({
   mergedUser: Record<string, unknown>
   serverUser: Record<string, unknown>
   draft: Record<string, number>
-  zh: boolean
-  bi: (zh: string, en: string) => string
+  locale: 'zh' | 'en' | 'ja'
+  bi: (zh: string, en: string, ja?: string) => string
   charLevelMap: Map<number, { level: number }>
   resolveName: (field: string, itemId: number) => string
   resolveImage: (field: string, itemId: number) => string | null
@@ -1875,7 +1901,7 @@ function LoadoutGrid({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-fg-muted">
-                {getCollectibleFieldLabel(field, zh)}
+                {getCollectibleFieldLabel(field, locale)}
               </span>
               <div className="flex items-center gap-1">
                 {charLv != null ? (

@@ -1084,8 +1084,8 @@ export async function mockDispatch(
       auId: state.me.auId ?? 1001,
       username: state.me.username,
       displayName: state.me.displayName,
-      role: 'super_admin',
-      permissions: ['*'],
+      role: 'owner',
+      permissions: ['user.read', 'user.ban', 'user.delete', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'role.grant', 'system.read', 'arcade.read', 'arcade.edit'],
     }
   }
   if (pathname === '/api/sdx/admin/confirm') {
@@ -1156,12 +1156,15 @@ export async function mockDispatch(
       return {
         roles: state.adminRoles,
         presets: {
-          super_admin: ['*'],
-          admin: ['users:read', 'users:write', 'cards:read', 'cards:write', 'arcades:write', 'moderation:write'],
-          moderator: ['moderation:read', 'moderation:write', 'users:read'],
-          viewer: ['users:read', 'audit:read'],
+          // Same presets as SorutoDX internal/webapi/admin/sdx.go rolePerms.
+          owner: ['user.read', 'user.ban', 'user.delete', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'role.grant', 'system.read', 'arcade.read', 'arcade.edit'],
+          admin: ['user.read', 'user.ban', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'system.read', 'arcade.read', 'arcade.edit'],
+          moderator: ['user.read', 'user.ban', 'moderation.review'],
+          support: ['user.read', 'card.unbind', 'session.kick', 'arcade.read'],
+          operator: ['user.read', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'system.read', 'arcade.read', 'arcade.edit'],
+          viewer: ['user.read', 'audit.read', 'system.read', 'arcade.read'],
         },
-        permissions: ['users:read', 'users:write', 'cards:read', 'cards:write', 'sessions:write', 'keychips:write', 'arcades:write', 'moderation:read', 'moderation:write', 'audit:read', 'roles:write'],
+        permissions: ['user.read', 'user.ban', 'user.delete', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'role.grant', 'system.read', 'arcade.read', 'arcade.edit'],
       }
     }
     if (m === 'POST') {
@@ -1172,7 +1175,7 @@ export async function mockDispatch(
         username: user?.username ?? uname,
         displayName: user?.displayName ?? uname,
         role: String(payload.role || 'moderator'),
-        permissions: ['moderation:read', 'moderation:write'],
+        permissions: ['user.read', 'user.ban', 'moderation.review'],
         grantedBy: 1001,
         grantedByName: 'sora',
         createdAt: new Date().toISOString(),

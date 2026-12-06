@@ -105,7 +105,7 @@ export function AdminUsersPage() {
                       className="font-medium text-fg hover:underline inline-flex items-center gap-1"
                     >
                       <span>{u.displayName || u.username}</span>
-                      <span className="font-mono text-xs text-fg-subtle">@{u.username}</span>
+                      <span className="text-xs text-fg-subtle">@{u.username}</span>
                     </Link>
                   </TableCell>
                   <TableCell className="text-xs text-fg-muted">
@@ -193,13 +193,13 @@ export function AdminUsersPage() {
         onClose={() => setAction(null)}
         title={
           action?.type === 'ban'
-            ? bi(`封禁用户 @${action.user.username}`, `Ban @${action.user.username}`)
+            ? bi(`封禁用户 @${action.user.username}`, `Ban @${action.user.username}`, `@${action.user.username} を BAN`)
             : action?.type === 'unban'
-              ? bi(`解封用户 @${action.user.username}`, `Unban @${action.user.username}`)
+              ? bi(`解封用户 @${action.user.username}`, `Unban @${action.user.username}`, `@${action.user.username} の BAN を解除`)
               : action?.type === 'kick'
-                ? bi(`踢出用户 @${action.user.username}`, `Kick @${action.user.username}`)
+                ? bi(`踢出用户 @${action.user.username}`, `Kick @${action.user.username}`, `@${action.user.username} を切断`)
                 : action?.type === 'delete'
-                  ? bi(`软删除用户 @${action.user.username}`, `Soft-delete @${action.user.username}`)
+                  ? bi(`软删除用户 @${action.user.username}`, `Soft-delete @${action.user.username}`, `@${action.user.username} を論理削除`)
                   : ''
         }
         action={action ? `user.${action.type}` : 'user.action'}

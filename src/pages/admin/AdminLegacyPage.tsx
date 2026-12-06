@@ -396,7 +396,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                           {enabled ? 'HTTPS (TLS)' : 'HTTP'}
                         </span>
                       </div>
-                      <Switch checked={enabled} onCheckedChange={(v) => void handleToggleTls(gameId, v)} />
+                      <Switch checked={enabled} onCheckedChange={(v) => void handleToggleTls(gameId, v)} label={`${gameId} HTTPS`} />
                     </div>
                   ))}
                 </Card>
@@ -444,7 +444,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                             variant="ghost"
                             onClick={() =>
                               setPendingDel({
-                                title: bi(`删除 INI ${ini.fileName}`, `Delete INI ${ini.fileName}`),
+                                title: bi(`删除 INI ${ini.fileName}`, `Delete INI ${ini.fileName}`, `INI ${ini.fileName} を削除`),
                                 action: 'legacy.ini.delete',
                                 target: String(ini.id),
                                 run: async () => {
@@ -509,7 +509,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                             variant="ghost"
                             onClick={() =>
                               setPendingDel({
-                                title: bi(`删除分配 #${a.id}`, `Delete Assignment #${a.id}`),
+                                title: bi(`删除分配 #${a.id}`, `Delete Assignment #${a.id}`, `割り当て #${a.id} を削除`),
                                 action: 'legacy.assignment.delete',
                                 target: String(a.id),
                                 run: async () => {
@@ -711,7 +711,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                             variant="ghost"
                             onClick={() =>
                               setPendingDel({
-                                title: bi(`删除挑战 ${c.challengeName}`, `Delete Challenge ${c.challengeName}`),
+                                title: bi(`删除挑战 ${c.challengeName}`, `Delete Challenge ${c.challengeName}`, `チャレンジ ${c.challengeName} を削除`),
                                 action: 'legacy.challenge.delete',
                                 target: String(c.id),
                                 run: async () => {
@@ -786,7 +786,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                             variant="ghost"
                             onClick={() =>
                               setPendingDel({
-                                title: bi(`删除排行项 #${r.id}`, `Delete Ranking #${r.id}`),
+                                title: bi(`删除排行项 #${r.id}`, `Delete Ranking #${r.id}`, `ランキング項目 #${r.id} を削除`),
                                 action: 'legacy.chu3_ranking.delete',
                                 target: String(r.id),
                                 run: async () => {
@@ -871,7 +871,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                             variant="ghost"
                             onClick={() =>
                               setPendingDel({
-                                title: bi(`删除活动 #${ev.id}`, `Delete Event #${ev.id}`),
+                                title: bi(`删除活动 #${ev.id}`, `Delete Event #${ev.id}`, `イベント #${ev.id} を削除`),
                                 action: 'legacy.on9_event.delete',
                                 target: String(ev.id),
                                 run: async () => {
@@ -927,7 +927,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                             variant="ghost"
                             onClick={() =>
                               setPendingDel({
-                                title: bi(`删除排行项 #${r.id}`, `Delete Ranking #${r.id}`),
+                                title: bi(`删除排行项 #${r.id}`, `Delete Ranking #${r.id}`, `ランキング項目 #${r.id} を削除`),
                                 action: 'legacy.on9_ranking.delete',
                                 target: String(r.id),
                                 run: async () => {

@@ -361,7 +361,7 @@ export function AdminSessionsPage({ initialTab }: { initialTab?: 'sessions' | 'k
         target={gameFilter.trim() || 'all'}
         summary={
           gameFilter.trim()
-            ? bi(`仅踢出游戏 ${gameFilter.trim()} 的会话`, `Kick all sessions for ${gameFilter.trim()}`)
+            ? bi(`仅踢出游戏 ${gameFilter.trim()} 的会话`, `Kick all sessions for ${gameFilter.trim()}`, `${gameFilter.trim()} のセッションのみ切断`)
             : bi('将踢出当前所有在线游戏会话', 'Will disconnect all active game sessions')
         }
         confirmLabel={bi('确认批量踢出', 'Mass Kick')}
@@ -420,7 +420,7 @@ export function AdminSessionsPage({ initialTab }: { initialTab?: 'sessions' | 'k
       <DangerConfirm
         open={revokeKeychip !== null}
         onClose={() => setRevokeKeychip(null)}
-        title={bi(`吊销 Keychip ${revokeKeychip?.keychipId ?? ''}`, `Revoke Keychip ${revokeKeychip?.keychipId ?? ''}`)}
+        title={bi(`吊销 Keychip ${revokeKeychip?.keychipId ?? ''}`, `Revoke Keychip ${revokeKeychip?.keychipId ?? ''}`, `キーチップ ${revokeKeychip?.keychipId ?? ''} を失効`)}
         action="keychip.delete"
         target={revokeKeychip ? String(revokeKeychip.id) : undefined}
         onExecute={async ({ confirmToken, reason }) => {

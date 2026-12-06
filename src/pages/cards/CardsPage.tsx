@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type { Card, CardSummary, SdgbForward, SdgbStatus, Spad0ImportResult } from '@/api/types'
-import { GAMES, siteConfig } from '@/lib/config'
+import { GAMES, siteConfig, type GameId } from '@/lib/config'
+import { useUserGames } from '@/lib/useUserGames'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime, fmtRating, fmtRelative, formatCardLuid } from '@/lib/format'
@@ -49,7 +50,10 @@ export function CardsPage() {
   // Link card dialog
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkCardId, setLinkCardId] = useState('')
-  const [linkMigrate, setLinkMigrate] = useState(false)
+  // Games whose save on the card should move onto the account (AquaDX `migrate=chu3,mai2`).
+  const [linkMigrate, setLinkMigrate] = useState<GameId[] | null>(null)
+  const parsedCard = parseCardInput(linkCardId)
+  const userGames = useUserGames()
 
   // Unlink confirm
   const [unlinkTarget, setUnlinkTarget] = useState<Card | null>(null)
@@ -93,21 +97,42 @@ export function CardsPage() {
     retry: false,
   })
 
+  // Look the card up first so we can show which saves it carries.
+  const linkPreviewQuery = useQuery({
+    queryKey: ['card', 'summary', 'link', parsedCard.value],
+    queryFn: () =>
+      apiV2<{ card: Card; summary: CardSummary }>('/api/v2/card/summary', {
+        query: { cardId: parsedCard.value },
+      }),
+    enabled: linkOpen && parsedCard.valid,
+    retry: false,
+  })
+  const linkIsNewCard =
+    linkPreviewQuery.error instanceof ApiError && linkPreviewQuery.error.status === 404
+  const linkCardGames = GAMES.filter((g) => Boolean(linkPreviewQuery.data?.summary?.[g.id])).map((g) => g.id)
+  // Default: move a card save over unless the account already has one for that game.
+  const migrateSelection =
+    linkMigrate ?? linkCardGames.filter((g) => !userGames.data?.[g])
+
+  const closeLink = () => {
+    setLinkOpen(false)
+    setLinkCardId('')
+    setLinkMigrate(null)
+  }
+
   const linkMutation = useMutation({
     mutationFn: () =>
       apiV2('/api/v2/card/link', {
         query: {
-          cardId: linkCardId.replace(/\s+/g, ''),
-          migrate: linkMigrate ? 'true' : 'false',
+          cardId: parsedCard.value,
+          migrate: migrateSelection.join(','),
         },
       }),
     onSuccess: async () => {
       await refetchMe()
       void qc.invalidateQueries({ queryKey: ['home', 'user-games'] })
       toast.success(bi('卡片已绑定', 'Card linked'))
-      setLinkOpen(false)
-      setLinkCardId('')
-      setLinkMigrate(false)
+      closeLink()
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : bi('绑定失败', 'Link failed'))
@@ -170,7 +195,9 @@ export function CardsPage() {
 
   if (isLoading) return <PageSkeleton />
 
-  const cards = user?.cards ?? []
+  // Real cards first; the account's ghost card is listed last and not counted.
+  const cards = [...(user?.cards ?? [])].sort((a, b) => Number(Boolean(a.isGhost)) - Number(Boolean(b.isGhost)))
+  const realCardCount = cards.filter((c) => !c.isGhost).length
   const bridgeStatus = sdgbStatusQuery.data
   const forwards = sdgbForwardsQuery.data ?? []
   const bridgeUnavailable =
@@ -197,7 +224,7 @@ export function CardsPage() {
     <div className="space-y-8">
       <PageHeader
         title={t('nav.cards')}
-        badge={<Badge mono>{cards.length}</Badge>}
+        badge={<Badge mono>{realCardCount}</Badge>}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -221,12 +248,13 @@ export function CardsPage() {
 
       {/* Linked Cards */}
       <section className="space-y-3">
-        <SectionHeader title={bi('已绑定卡片', 'Linked Cards')} meta={cards.length} />
+        <SectionHeader title={bi('已绑定卡片', 'Linked Cards')} meta={realCardCount} />
 
-        {cards.length === 0 ? (
+        {realCardCount === 0 ? (
           <EmptyState
             icon={<CreditCard className="h-6 w-6" />}
             title={bi('尚未绑定卡片', 'No cards linked')}
+            description={bi('绑定后，用这张卡在机台上的成绩会显示在这个账号里。', 'Once linked, plays with the card show up on this account.')}
             action={
               <Button variant="primary" size="sm" onClick={() => setLinkOpen(true)}>
                 <Link2 className="h-3.5 w-3.5" />
@@ -258,6 +286,7 @@ export function CardsPage() {
                         onClick={() => void copyText(card.luid)}
                         className="rounded p-1 text-fg-subtle hover:bg-surface-subtle hover:text-fg cursor-pointer"
                         title={t('common.copy')}
+                        aria-label={`${t('common.copy')} ${formatCardLuid(card.luid)}`}
                       >
                         <Copy className="h-3 w-3" />
                       </button>
@@ -268,7 +297,13 @@ export function CardsPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1.5">
-                      {card.isGhost ? <Badge tone="info">Ghost</Badge> : null}
+                      {card.isGhost ? (
+                        <Badge tone="info">
+                          <span title={bi('账号自带的虚拟卡，用来存放网页端导入的存档，不能解绑。', 'Virtual card that comes with your account. It holds saves imported on the web and cannot be unlinked.')}>
+                            {bi('账号虚拟卡', 'Account card')}
+                          </span>
+                        </Badge>
+                      ) : null}
                       {card.rankingBanned ? (
                         <Badge tone="danger">{t('common.banned')}</Badge>
                       ) : (
@@ -289,15 +324,17 @@ export function CardsPage() {
                         <Eye className="h-3.5 w-3.5" />
                         {bi('摘要', 'Summary')}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        className="text-danger hover:text-danger"
-                        onClick={() => setUnlinkTarget(card)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {bi('解绑', 'Unlink')}
-                      </Button>
+                      {card.isGhost ? null : (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="text-danger hover:text-danger"
+                          onClick={() => setUnlinkTarget(card)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {bi('解绑', 'Unlink')}
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -305,6 +342,14 @@ export function CardsPage() {
             </TableBody>
           </Table>
         )}
+        {realCardCount > 0 && cards.some((c) => c.isGhost) ? (
+          <p className="text-xs text-fg-subtle">
+            {bi(
+              '“账号虚拟卡”是注册时自动生成的，用来存放网页端导入的存档，不能解绑，也不会算进卡片数量。',
+              'The "Account card" is created with your account to hold saves imported on the web. It cannot be unlinked and is not counted.',
+            )}
+          </p>
+        ) : null}
       </section>
 
       {/* SDGB Bridge */}
@@ -444,19 +489,19 @@ export function CardsPage() {
       {/* Link Card Dialog */}
       <Dialog
         open={linkOpen}
-        onClose={() => setLinkOpen(false)}
+        onClose={closeLink}
         title={bi('绑定 Aime / FeliCa 卡片', 'Link Card')}
         size="sm"
         footer={
           <>
-            <Button variant="ghost" size="sm" onClick={() => setLinkOpen(false)}>
+            <Button variant="ghost" size="sm" onClick={closeLink}>
               {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
               size="sm"
               loading={linkMutation.isPending}
-              disabled={linkCardId.replace(/\s+/g, '').length < 16}
+              disabled={!parsedCard.valid || linkPreviewQuery.isFetching}
               onClick={() => linkMutation.mutate()}
             >
               {bi('绑定', 'Link')}
@@ -464,23 +509,109 @@ export function CardsPage() {
           </>
         }
       >
-        <div className="space-y-4">
-          <Field label={bi('20 位卡号', '20-digit Access Code')} htmlFor="link-luid" required>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (parsedCard.valid && !linkPreviewQuery.isFetching) linkMutation.mutate()
+          }}
+        >
+          <Field
+            label={bi('卡号', 'Card number')}
+            htmlFor="link-luid"
+            required
+            hint={
+              linkCardId.trim() === ''
+                ? bi(
+                    '卡背面的 20 位 Access Code，或 Amusement IC / 手机的 16 位 FeliCa IDm。',
+                    '20-digit access code printed on the back, or the 16-character FeliCa IDm of an Amusement IC card / phone.',
+                  )
+                : parsedCard.valid
+                  ? parsedCard.kind === 'felica'
+                    ? bi(`FeliCa IDm：${parsedCard.value}`, `FeliCa IDm: ${parsedCard.value}`, `FeliCa IDm: ${parsedCard.value}`)
+                    : bi(`Access Code：${parsedCard.value}`, `Access code: ${parsedCard.value}`, `アクセスコード: ${parsedCard.value}`)
+                  : bi(
+                      `已输入 ${parsedCard.digits} 位，Access Code 需要 20 位数字，FeliCa IDm 需要 16 位十六进制。`,
+                      `${parsedCard.digits} characters so far. Access codes are 20 digits; FeliCa IDm is 16 hex characters.`,
+                      `${parsedCard.digits} 文字入力済み。アクセスコードは 20 桁の数字、FeliCa IDm は 16 桁の 16 進数です。`,
+                    )
+            }
+          >
             <Input
               id="link-luid"
               className="font-mono"
               value={linkCardId}
-              onChange={(e) => setLinkCardId(e.target.value)}
+              onChange={(e) => {
+                setLinkCardId(e.target.value)
+                setLinkMigrate(null)
+              }}
+              inputMode="text"
+              autoComplete="off"
+              spellCheck={false}
               placeholder="0000 0000 0000 0000 0000"
             />
           </Field>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-fg-muted">
-              {bi('迁移幽灵卡数据', 'Migrate ghost card data')}
-            </span>
-            <Switch checked={linkMigrate} onCheckedChange={setLinkMigrate} />
-          </div>
-        </div>
+
+          {parsedCard.valid ? (
+            linkPreviewQuery.isFetching ? (
+              <div className="text-xs text-fg-subtle">{bi('正在查询这张卡…', 'Looking up this card…')}</div>
+            ) : linkIsNewCard ? (
+              <div className="rounded-md bg-surface-subtle/60 px-3 py-2 text-xs text-fg-muted">
+                {bi('这是一张新卡，绑定后用它刷卡的成绩会记到你的账号上。', 'This card is new here. Plays with it will be saved to your account once linked.')}
+              </div>
+            ) : linkPreviewQuery.data ? (
+              linkCardGames.length === 0 ? (
+                <div className="rounded-md bg-surface-subtle/60 px-3 py-2 text-xs text-fg-muted">
+                  {bi('这张卡上还没有存档。', 'This card has no saves yet.')}
+                </div>
+              ) : (
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-medium text-fg-muted">
+                    {bi('把卡上的存档迁到账号', 'Move saves from this card to your account')}
+                  </legend>
+                  <p className="text-[11px] text-fg-subtle">
+                    {bi(
+                      '勾选的游戏会用卡上的存档；如果账号已有该游戏存档，账号原来的存档会被替换。不勾选则两边保持不变。',
+                      "Checked games use the card's save. If your account already has a save for that game, it gets replaced. Unchecked games stay as they are.",
+                    )}
+                  </p>
+                  {linkCardGames.map((g) => {
+                    const info = linkPreviewQuery.data?.summary?.[g]
+                    const conflict = Boolean(userGames.data?.[g])
+                    const checked = migrateSelection.includes(g)
+                    return (
+                      <label
+                        key={g}
+                        className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-xs"
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-medium text-fg">
+                            {GAMES.find((x) => x.id === g)?.name}
+                          </span>
+                          <span className="block text-fg-subtle truncate">
+                            {info?.name} · {fmtRating(g, info?.rating)}
+                            {conflict ? ` · ${bi('账号已有存档，会被替换', 'replaces your current save')}` : ''}
+                          </span>
+                        </span>
+                        <Switch
+                          checked={checked}
+                          onCheckedChange={(v) =>
+                            setLinkMigrate(v ? [...migrateSelection, g] : migrateSelection.filter((x) => x !== g))
+                          }
+                          label={GAMES.find((x) => x.id === g)?.name}
+                        />
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              )
+            ) : linkPreviewQuery.error instanceof Error ? (
+              <div role="alert" className="text-xs text-danger">
+                {linkPreviewQuery.error.message}
+              </div>
+            ) : null
+          ) : null}
+        </form>
       </Dialog>
 
       {/* Card Summary Preview Dialog */}
@@ -575,7 +706,7 @@ export function CardsPage() {
             <span className="text-xs font-medium text-fg-muted">
               {bi('自动绑定到当前账号', 'Bind to current account')}
             </span>
-            <Switch checked={bindToUser} onCheckedChange={setBindToUser} />
+            <Switch checked={bindToUser} onCheckedChange={setBindToUser} label={bi('自动绑定到当前账号', 'Bind to current account')} />
           </div>
 
           {spad0Result ? (
@@ -618,4 +749,20 @@ export function CardsPage() {
       </ConfirmDialog>
     </div>
   )
+}
+
+/**
+ * Normalise what the user typed into the format AquaDX / SorutoDX accept:
+ * 20-digit access codes as "xxxx xxxx xxxx xxxx xxxx", FeliCa IDm as "01:2e:…".
+ * Sending bare digits gets "Invalid card ID" for cards the server has not seen yet.
+ */
+function parseCardInput(raw: string): { valid: boolean; value: string; kind?: 'access' | 'felica'; digits: number } {
+  const compact = raw.replace(/[\s:-]/g, '')
+  if (/^\d{20}$/.test(compact)) {
+    return { valid: true, kind: 'access', value: compact.match(/.{4}/g)!.join(' '), digits: 20 }
+  }
+  if (/^[0-9a-fA-F]{16}$/.test(compact)) {
+    return { valid: true, kind: 'felica', value: compact.toLowerCase().match(/.{2}/g)!.join(':'), digits: 16 }
+  }
+  return { valid: false, value: '', digits: compact.length }
 }

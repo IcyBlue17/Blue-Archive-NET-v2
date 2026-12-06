@@ -527,6 +527,7 @@ export function MyArcadesPage() {
                                 onCheckedChange={(v) =>
                                   toggleMachineMutation.mutate({ mid: m.id, patch: { otaEnable: v } })
                                 }
+                                label={`OTA ${m.serial}`}
                               />
                             </TableCell>
                             <TableCell>
@@ -535,6 +536,7 @@ export function MyArcadesPage() {
                                 onCheckedChange={(v) =>
                                   toggleMachineMutation.mutate({ mid: m.id, patch: { enabled: v } })
                                 }
+                                label={`${t('common.enabled')} ${m.serial}`}
                               />
                             </TableCell>
                             <TableCell className="text-xs text-fg-subtle tabular-nums whitespace-nowrap">
@@ -925,6 +927,7 @@ export function MyArcadesPage() {
             <Switch
               checked={Boolean(machineForm.otaEnable)}
               onCheckedChange={(v) => setMachineForm((f) => ({ ...f, otaEnable: v }))}
+              label="OTA"
             />
           </div>
           <div className="flex items-center justify-between">
@@ -932,7 +935,7 @@ export function MyArcadesPage() {
             <Switch
               checked={Boolean(machineForm.enabled)}
               onCheckedChange={(v) => setMachineForm((f) => ({ ...f, enabled: v }))}
-            />
+            label={t('common.enabled')} />
           </div>
         </div>
       </Dialog>

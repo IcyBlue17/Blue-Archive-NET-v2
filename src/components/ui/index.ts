@@ -1,5 +1,5 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button'
-export { Input, Textarea, Field, type InputProps, type TextareaProps, type FieldProps } from './Input'
+export { Input, Textarea, Field, FormAlert, type InputProps, type TextareaProps, type FieldProps } from './Input'
 export { Select, type SelectProps, type SelectOption } from './Select'
 export { Switch, type SwitchProps } from './Switch'
 export { Tabs, TabList, Tab, TabPanel, type TabsProps, type TabProps } from './Tabs'

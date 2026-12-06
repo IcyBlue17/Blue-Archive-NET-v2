@@ -22,7 +22,7 @@ export function VerifyEmailPage() {
   useEffect(() => {
     if (!token || attempted.current) return
     attempted.current = true
-    apiV2('/api/v2/user/confirm-email', { query: { token }, noAuth: true })
+    apiV2('/api/v2/user/confirm-email', { form: { token }, noAuth: true })
       .then(() => {
         setStatus('success')
         void refetchMe()

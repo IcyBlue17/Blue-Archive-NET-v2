@@ -41,7 +41,7 @@ export function AdminRolesPage() {
     queryFn: () => apiSdx<SdxRolesResp>('/api/sdx/admin/roles'),
   })
 
-  const presetNames = Object.keys(data?.presets ?? { super_admin: [], admin: [], moderator: [], viewer: [] })
+  const presetNames = Object.keys(data?.presets ?? { owner: [], admin: [], moderator: [], support: [], operator: [], viewer: [] })
 
   const handleGrant = async () => {
     if (!username.trim()) {
@@ -107,7 +107,7 @@ export function AdminRolesPage() {
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(data.presets).map(([name, perms]) => (
               <div key={name} className="rounded-md border border-border bg-surface-subtle/40 p-2.5 space-y-1.5">
-                <Badge tone={name === 'super_admin' ? 'accent' : name === 'admin' ? 'info' : 'neutral'} mono>
+                <Badge tone={name === 'owner' ? 'accent' : name === 'admin' ? 'info' : 'neutral'} mono>
                   {name}
                 </Badge>
                 <div className="flex flex-wrap gap-1">
@@ -149,7 +149,7 @@ export function AdminRolesPage() {
                 <TableCell className="font-mono text-xs text-fg-subtle">#{r.auId}</TableCell>
                 <TableCell>
                   <div className="font-medium text-fg">{r.displayName || r.username}</div>
-                  <div className="font-mono text-xs text-fg-subtle">@{r.username}</div>
+                  <div className="text-xs text-fg-subtle">@{r.username}</div>
                 </TableCell>
                 <TableCell className="w-44">
                   <Select
@@ -219,7 +219,7 @@ export function AdminRolesPage() {
       <DangerConfirm
         open={revokeTarget !== null}
         onClose={() => setRevokeTarget(null)}
-        title={bi(`撤销 @${revokeTarget?.username ?? ''} 的角色`, `Revoke role from @${revokeTarget?.username ?? ''}`)}
+        title={bi(`撤销 @${revokeTarget?.username ?? ''} 的角色`, `Revoke role from @${revokeTarget?.username ?? ''}`, `@${revokeTarget?.username ?? ''} のロールを取り消し`)}
         action="role.revoke"
         target={revokeTarget ? String(revokeTarget.auId) : undefined}
         onExecute={async ({ confirmToken, reason }) => {

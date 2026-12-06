@@ -1,12 +1,54 @@
-import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type HTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from './Button'
 
+/**
+ * Wide tables scroll sideways on phones; edge shadows show there is more to see
+ * so columns past the fold (score, rating, time) are not silently hidden.
+ */
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const update = () => {
+      const left = el.scrollLeft > 2
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+      setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  }, [])
+
   return (
-    <div className="w-full overflow-x-auto rounded-lg border border-border bg-surface">
-      <table className={cn('w-full border-collapse text-left text-sm', className)} {...props} />
+    <div className="relative w-full rounded-lg border border-border bg-surface">
+      <div ref={scrollRef} className="w-full overflow-x-auto rounded-lg">
+        <table className={cn('w-full border-collapse text-left text-sm', className)} {...props} />
+      </div>
+      <div
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute inset-y-0 left-0 w-6 rounded-l-lg bg-gradient-to-r from-black/10 to-transparent transition-opacity dark:from-black/40',
+          edges.left ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+      <div
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute inset-y-0 right-0 w-6 rounded-r-lg bg-gradient-to-l from-black/10 to-transparent transition-opacity dark:from-black/40',
+          edges.right ? 'opacity-100' : 'opacity-0',
+        )}
+      />
     </div>
   )
 }
@@ -19,7 +61,7 @@ export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSecti
   return <tbody className={cn('divide-y divide-border', className)} {...props} />
 }
 
-export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
+export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
       className={cn('transition-colors hover:bg-surface-subtle/50', className)}

@@ -1,16 +1,25 @@
-import { API_HOST, IS_MOCK_DEMO } from '@/lib/config'
-import { mockDispatch } from '@/mock/router'
-import { getMockState, MOCK_TOKEN } from '@/mock/state'
+import { API_HOST, DATA_HOST, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
+import { getMockBridge } from '@/mock/bridge'
+import { translateServerError } from '@/lib/errors'
 
 const TOKEN_STORAGE_KEY = 'banet-token'
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** Untranslated server message, kept for logic that matches on it. */
+  raw: string
+  constructor(status: number, message: string, raw?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.raw = raw ?? message
   }
+}
+
+function mock() {
+  const m = getMockBridge()
+  if (!m) throw new Error('Demo mode is enabled but the mock backend was not installed')
+  return m
 }
 
 export function getToken(): string | null {
@@ -18,8 +27,9 @@ export function getToken(): string | null {
   const stored = window.localStorage.getItem(TOKEN_STORAGE_KEY)
   if (stored) return stored
   if (IS_MOCK_DEMO) {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, MOCK_TOKEN)
-    return MOCK_TOKEN
+    const token = mock().token
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
+    return token
   }
   return null
 }
@@ -27,30 +37,55 @@ export function getToken(): string | null {
 export function setStoredToken(token: string): void {
   if (typeof window === 'undefined') return
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
+  syncImageCookie(token)
 }
 
 export function clearStoredToken(): void {
   if (typeof window === 'undefined') return
   window.localStorage.removeItem(TOKEN_STORAGE_KEY)
+  syncImageCookie(null)
+}
+
+/**
+ * When `assets.imageAuth` is on, the image host checks a cookie instead of a
+ * query token (an <img> cannot send headers). Keep that cookie in step with the
+ * stored token.
+ */
+export function syncImageCookie(token: string | null): void {
+  const a = siteConfig.assets
+  if (typeof document === 'undefined' || !a?.imageAuth) return
+  const name = a.imageCookieName || 'aqua_jwt'
+  const parts = [`${name}=${token ? encodeURIComponent(token) : ''}`, `Path=${a.imageCookiePath || '/'}`]
+  if (a.imageCookieDomain) parts.push(`Domain=${a.imageCookieDomain}`)
+  parts.push(`SameSite=${a.imageCookieSameSite || 'Lax'}`)
+  if (a.imageCookieSecure !== false || a.imageCookieSameSite === 'None') parts.push('Secure')
+  parts.push(`Max-Age=${token ? (a.imageCookieMaxAge ?? 604800) : 0}`)
+  document.cookie = parts.join('; ')
 }
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>
 
-function buildUrl(path: string, query?: QueryParams, tokenInQuery?: string | null): string {
+function toSearchParams(values?: QueryParams, keepEmpty = false): URLSearchParams {
   const params = new URLSearchParams()
-  if (query) {
-    for (const [k, v] of Object.entries(query)) {
-      if (v !== undefined && v !== null && v !== '') {
-        params.set(k, String(v))
-      }
+  if (values) {
+    for (const [k, v] of Object.entries(values)) {
+      // Form bodies keep '' so a setting can be cleared (e.g. value=); query strings drop it.
+      if (v !== undefined && v !== null && (keepEmpty || v !== '')) params.set(k, String(v))
     }
   }
-  if (tokenInQuery) {
-    params.set('token', tokenInQuery)
-  }
+  return params
+}
+
+function buildUrl(path: string, query?: QueryParams, tokenInQuery?: string | null, host = API_HOST, keepEmpty = false): string {
+  const params = toSearchParams(query, keepEmpty)
+  if (tokenInQuery) params.set('token', tokenInQuery)
   const qs = params.toString()
-  const base = path.startsWith('http') ? path : `${API_HOST}${path}`
+  const base = path.startsWith('http') ? path : `${host}${path}`
   return qs ? `${base}${base.includes('?') ? '&' : '?'}${qs}` : base
+}
+
+function stripHost(url: string, host = API_HOST): string {
+  return host && url.startsWith(host) ? url.slice(host.length) : url
 }
 
 async function parseResponse<T>(res: Response): Promise<T> {
@@ -64,13 +99,14 @@ async function parseResponse<T>(res: Response): Promise<T> {
     } catch {
       // plain text error (AquaDX convention)
     }
-    if (message.trim() === 'Invalid token') {
+    message = message.trim()
+    if (message === 'Invalid token') {
       clearStoredToken()
       if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
         window.location.assign('/login')
       }
     }
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, translateServerError(message), message)
   }
   if (res.status === 204) return undefined as T
   const ct = res.headers.get('content-type') || ''
@@ -89,6 +125,13 @@ async function parseResponse<T>(res: Response): Promise<T> {
 export interface ApiV2Options {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   query?: QueryParams
+  /**
+   * Fields sent as an `application/x-www-form-urlencoded` body instead of the
+   * query string. Use it for anything sensitive (passwords, emails, reset
+   * tokens) so it never lands in access logs. AquaDX and SorutoDX read
+   * `@RequestParam` from the query and the form body alike.
+   */
+  form?: QueryParams
   body?: unknown
   formData?: FormData
   noAuth?: boolean
@@ -101,8 +144,9 @@ export async function apiV2<T>(path: string, opts: ApiV2Options = {}): Promise<T
   const url = buildUrl(path, opts.query, opts.useBearer ? null : token)
 
   if (IS_MOCK_DEMO) {
-    const mockPath = url.startsWith(API_HOST) ? url.slice(API_HOST.length) : url
-    return (await mockDispatch(method, mockPath, opts.formData ?? opts.body)) as T
+    // The mock router reads every parameter from the query string.
+    const mockUrl = opts.form ? buildUrl(stripHost(url), opts.form, undefined, API_HOST, true) : stripHost(url)
+    return (await mock().dispatch(method, mockUrl, opts.formData ?? opts.body)) as T
   }
 
   const headers: Record<string, string> = {}
@@ -110,6 +154,9 @@ export async function apiV2<T>(path: string, opts: ApiV2Options = {}): Promise<T
   let reqBody: BodyInit | undefined
   if (opts.formData) {
     reqBody = opts.formData
+  } else if (opts.form) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8'
+    reqBody = toSearchParams(opts.form, true)
   } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     reqBody = JSON.stringify(opts.body)
@@ -138,8 +185,7 @@ export async function apiSdx<T>(path: string, opts: ApiSdxOptions = {}): Promise
   const url = buildUrl(path, opts.query)
 
   if (IS_MOCK_DEMO) {
-    const mockPath = url.startsWith(API_HOST) ? url.slice(API_HOST.length) : url
-    return (await mockDispatch(method, mockPath, opts.body)) as T
+    return (await mock().dispatch(method, stripHost(url), opts.body)) as T
   }
 
   const headers: Record<string, string> = {}
@@ -156,28 +202,29 @@ export async function apiSdx<T>(path: string, opts: ApiSdxOptions = {}): Promise
   return parseResponse<T>(res)
 }
 
+/**
+ * Public static files. `/d/{game}/...` (music and item catalogs) come from
+ * `api.dataHost` because SorutoDX does not serve them; everything else from
+ * the API host.
+ */
 export async function apiStatic<T>(path: string): Promise<T> {
   if (IS_MOCK_DEMO) {
-    return (await mockDispatch('GET', path)) as T
+    return (await mock().dispatch('GET', path)) as T
   }
-  const url = path.startsWith('http') ? path : `${API_HOST}${path}`
+  const host = path.startsWith('/d/') ? DATA_HOST : API_HOST
+  const url = path.startsWith('http') ? path : `${host}${path}`
   const res = await fetch(url)
   return parseResponse<T>(res)
 }
 
 export function getPhotoUrl(fileName: string): string {
-  if (IS_MOCK_DEMO) {
-    const found = getMockState().mai2Photos.find((p) => p.fileName === fileName)
-    return found?.dataUri ?? ''
-  }
+  if (IS_MOCK_DEMO) return mock().photoUrl(fileName)
   const token = getToken() ?? ''
   return `${API_HOST}/api/v2/game/mai2/my-photo/${encodeURIComponent(fileName)}?token=${encodeURIComponent(token)}`
 }
 
 export function getPortraitUrl(version?: number): string {
-  if (IS_MOCK_DEMO) {
-    return getMockState().mai2Portrait.dataUri
-  }
+  if (IS_MOCK_DEMO) return mock().portraitUrl()
   const token = getToken() ?? ''
   const v = version ? `&v=${version}` : ''
   return `${API_HOST}/api/v2/game/mai2/my-portrait/image?token=${encodeURIComponent(token)}${v}`

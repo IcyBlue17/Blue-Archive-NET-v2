@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/query'
 import { ThemeProvider } from '@/lib/theme'
@@ -7,45 +7,48 @@ import { AuthProvider } from '@/lib/auth'
 import { Toaster } from '@/components/ui'
 import { AppShell } from '@/layouts/AppShell'
 import { AuthShell } from '@/layouts/AuthShell'
+import { Suspense } from 'react'
+import { lazyNamed } from '@/lib/lazy'
+import { PageSkeleton } from '@/components/ui'
 import {
-  ArcadePublicPage,
-  CardsPage,
   ChangePasswordPage,
   HomePage,
   LoginPage,
-  MyArcadesPage,
   OAuthCallbackPage,
   RegisterPage,
   ResetPasswordPage,
-  SettingsPage,
-  SetupPage,
-  UserProfilePage,
   VerifyEmailPage,
 } from '@/pages/core'
-import {
-  Chu3FavoritesPage,
-  CollectiblesPage,
-  FriendsPage,
-  GameDashboardPage,
-  Mai2RankPage,
-  MaiPhotoPage,
-  On9StoryPage,
-  RankingPage,
-  TeamCirclePage,
-} from '@/pages/games'
-import {
-  AdminArcadesPage,
-  AdminAuditPage,
-  AdminCardsPage,
-  AdminLayout,
-  AdminLegacyPage,
-  AdminModerationPage,
-  AdminOverviewPage,
-  AdminRolesPage,
-  AdminSessionsPage,
-  AdminUserDetailPage,
-  AdminUsersPage,
-} from '@/pages/admin'
+import { NotFoundPage } from '@/pages/misc/NotFoundPage'
+
+// Everything past the home page and sign-in is split into its own chunk so the
+// first load does not pull in the admin console or the collectibles editor.
+const CardsPage = lazyNamed(() => import('@/pages/cards/CardsPage'), 'CardsPage')
+const MyArcadesPage = lazyNamed(() => import('@/pages/arcades/MyArcadesPage'), 'MyArcadesPage')
+const ArcadePublicPage = lazyNamed(() => import('@/pages/arcades/ArcadePublicPage'), 'ArcadePublicPage')
+const UserProfilePage = lazyNamed(() => import('@/pages/profile/UserProfilePage'), 'UserProfilePage')
+const SettingsPage = lazyNamed(() => import('@/pages/settings/SettingsPage'), 'SettingsPage')
+const SetupPage = lazyNamed(() => import('@/pages/setup/SetupPage'), 'SetupPage')
+const GameDashboardPage = lazyNamed(() => import('@/pages/games/GameDashboardPage'), 'GameDashboardPage')
+const RankingPage = lazyNamed(() => import('@/pages/games/RankingPage'), 'RankingPage')
+const CollectiblesPage = lazyNamed(() => import('@/pages/games/CollectiblesPage'), 'CollectiblesPage')
+const Chu3FavoritesPage = lazyNamed(() => import('@/pages/games/Chu3FavoritesPage'), 'Chu3FavoritesPage')
+const FriendsPage = lazyNamed(() => import('@/pages/games/FriendsPage'), 'FriendsPage')
+const TeamCirclePage = lazyNamed(() => import('@/pages/games/TeamCirclePage'), 'TeamCirclePage')
+const Mai2RankPage = lazyNamed(() => import('@/pages/games/Mai2RankPage'), 'Mai2RankPage')
+const MaiPhotoPage = lazyNamed(() => import('@/pages/games/MaiPhotoPage'), 'MaiPhotoPage')
+const On9StoryPage = lazyNamed(() => import('@/pages/games/On9StoryPage'), 'On9StoryPage')
+const AdminLayout = lazyNamed(() => import('@/pages/admin/AdminLayout'), 'AdminLayout')
+const AdminOverviewPage = lazyNamed(() => import('@/pages/admin/AdminOverviewPage'), 'AdminOverviewPage')
+const AdminUsersPage = lazyNamed(() => import('@/pages/admin/AdminUsersPage'), 'AdminUsersPage')
+const AdminUserDetailPage = lazyNamed(() => import('@/pages/admin/AdminUserDetailPage'), 'AdminUserDetailPage')
+const AdminCardsPage = lazyNamed(() => import('@/pages/admin/AdminCardsPage'), 'AdminCardsPage')
+const AdminSessionsPage = lazyNamed(() => import('@/pages/admin/AdminSessionsPage'), 'AdminSessionsPage')
+const AdminArcadesPage = lazyNamed(() => import('@/pages/admin/AdminArcadesPage'), 'AdminArcadesPage')
+const AdminModerationPage = lazyNamed(() => import('@/pages/admin/AdminModerationPage'), 'AdminModerationPage')
+const AdminRolesPage = lazyNamed(() => import('@/pages/admin/AdminRolesPage'), 'AdminRolesPage')
+const AdminAuditPage = lazyNamed(() => import('@/pages/admin/AdminAuditPage'), 'AdminAuditPage')
+const AdminLegacyPage = lazyNamed(() => import('@/pages/admin/AdminLegacyPage'), 'AdminLegacyPage')
 
 export function App() {
   return (
@@ -54,6 +57,7 @@ export function App() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <BrowserRouter>
+              <Suspense fallback={<PageSkeleton />}>
               <Routes>
                 {/* Auth Routes */}
                 <Route element={<AuthShell />}>
@@ -114,9 +118,10 @@ export function App() {
                     <Route path="ongeki" element={<AdminLegacyPage />} />
                   </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
               </Routes>
+              </Suspense>
             </BrowserRouter>
             <Toaster />
           </AuthProvider>

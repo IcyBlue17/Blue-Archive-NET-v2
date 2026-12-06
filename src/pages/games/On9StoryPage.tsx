@@ -353,14 +353,14 @@ export function On9StoryPage({ embedded = false }: { embedded?: boolean } = {}) 
               <Switch
                 checked={chapterEdit.isStoryWatched}
                 onCheckedChange={(v) => setChapterEdit({ ...chapterEdit, isStoryWatched: v })}
-              />
+              label={bi('剧情已观看', 'Story Watched')} />
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-fg-muted">{bi('章节已通关', 'Chapter Clear')}</span>
               <Switch
                 checked={chapterEdit.isClear}
                 onCheckedChange={(v) => setChapterEdit({ ...chapterEdit, isClear: v })}
-              />
+              label={bi('章节已通关', 'Chapter Clear')} />
             </div>
           </div>
         ) : null}
@@ -490,7 +490,7 @@ export function On9StoryPage({ embedded = false }: { embedded?: boolean } = {}) 
                 <Switch
                   checked={memoryEdit[key]}
                   onCheckedChange={(v) => setMemoryEdit({ ...memoryEdit, [key]: v })}
-                />
+                label={label} />
               </div>
             ))}
           </div>

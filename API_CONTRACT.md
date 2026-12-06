@@ -106,7 +106,7 @@ type Spad0ImportResult = { accessCode: string; companyCode: number; idm: string;
 | Method | Path | Auth | Query / Body | Response |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/v2/card/summary` | Token | Query: `cardId` | `{ card: Card, summary: CardSummary }` |
-| `POST` | `/api/v2/card/link` | Token | Query: `cardId`, `migrate` (`"true"` / `"false"` or target card id) | `unknown` |
+| `POST` | `/api/v2/card/link` | Token | Query: `cardId` (`"xxxx xxxx xxxx xxxx xxxx"` or colon-hex FeliCa IDm), `migrate` (comma-separated games whose save on the card moves to the account, e.g. `mai2,chu3`; empty = none) | `unknown` |
 | `POST` | `/api/v2/card/unlink` | Token | Query: `cardId` | `unknown` |
 | `POST` | `/api/v2/card/user-games` | Optional | Query: `username` | `CardSummary` |
 | `POST` | `/api/v2/card/default-game` | Token | Query: `game` | `unknown` |

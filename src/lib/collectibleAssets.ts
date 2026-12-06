@@ -1,6 +1,7 @@
 import { apiStatic, getPortraitUrl } from '@/api/client'
 import { IS_MOCK_DEMO, siteConfig } from '@/lib/config'
 import { avatarSvg, bannerSvg, trophyFrameSvg } from '@/mock/art'
+import { JA_BY_EN } from '@/lib/i18n.ja'
 
 export interface CollectibleOption {
   itemId: number
@@ -1047,7 +1048,7 @@ export function buildOn9CatalogOptions(
   }
 }
 
-export function getCollectibleFieldLabel(field: string, zh: boolean): string {
+export function getCollectibleFieldLabel(field: string, locale: 'zh' | 'en' | 'ja'): string {
   const labels: Record<string, [string, string]> = {
     nameplateId: ['名牌', 'Nameplate'],
     plateId: ['名牌', 'Plate'],
@@ -1076,5 +1077,8 @@ export function getCollectibleFieldLabel(field: string, zh: boolean): string {
     systemVoiceId: ['系统语音', 'System Voice'],
   }
   const hit = labels[field]
-  return hit ? (zh ? hit[0] : hit[1]) : field
+  if (!hit) return field
+  if (locale === 'zh') return hit[0]
+  if (locale === 'ja') return JA_BY_EN[hit[1]] ?? hit[1]
+  return hit[1]
 }

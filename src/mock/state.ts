@@ -1516,7 +1516,7 @@ export function createInitialMockState(): MockState {
   ]
 
   const adminUsers: SdxAdminUserSummary[] = [
-    { auId: 1001, username: 'sora', email: 'sora@banet.demo', emailConfirmed: true, displayName: 'Sora', country: 'JP', region: 'Tokyo', lastLogin: nowSec - 900, regTime: nowSec - 86400 * 180, ghostCardId: 1, role: 'super_admin', banned: false, cardCount: 2 },
+    { auId: 1001, username: 'sora', email: 'sora@banet.demo', emailConfirmed: true, displayName: 'Sora', country: 'JP', region: 'Tokyo', lastLogin: nowSec - 900, regTime: nowSec - 86400 * 180, ghostCardId: 1, role: 'owner', banned: false, cardCount: 2 },
     { auId: 1002, username: 'hina', email: 'hina@banet.demo', emailConfirmed: true, displayName: 'Hina', country: 'JP', region: 'Tokyo', lastLogin: nowSec - 1800, regTime: nowSec - 86400 * 150, ghostCardId: 2, role: 'moderator', banned: false, cardCount: 1 },
     { auId: 1003, username: 'arisu', email: 'arisu@banet.demo', emailConfirmed: true, displayName: 'Arisu', country: 'JP', region: 'Osaka', lastLogin: nowSec - 7200, regTime: nowSec - 86400 * 120, ghostCardId: 3, banned: false, cardCount: 1 },
     { auId: 1004, username: 'shiroko', email: 'shiroko@banet.demo', emailConfirmed: true, displayName: 'Shiroko', country: 'CN', region: 'Shanghai', lastLogin: nowSec - 18000, regTime: nowSec - 86400 * 90, ghostCardId: 4, banned: false, cardCount: 1 },
@@ -1960,8 +1960,8 @@ export function createInitialMockState(): MockState {
       { id: 2, auId: 1001, username: 'sora', keychipId: 'A63E-01C22810944', online: true, machineId: 12, arcadeId: 1, arcadeName: 'Shibuya Arcade', enabled: true, otaEnable: false, lastSeen: hoursAgoIso(0.3), lastIp: '203.0.113.10', lastGame: 'SDHD', lastVer: '2.25' },
     ],
     adminRoles: [
-      { auId: 1001, username: 'sora', displayName: 'Sora', role: 'super_admin', permissions: ['*'], createdAt: daysAgoIso(180), updatedAt: daysAgoIso(180) },
-      { auId: 1002, username: 'hina', displayName: 'Hina', role: 'moderator', permissions: ['moderation:read', 'moderation:write', 'users:read'], grantedBy: 1001, grantedByName: 'sora', createdAt: daysAgoIso(60), updatedAt: daysAgoIso(10) },
+      { auId: 1001, username: 'sora', displayName: 'Sora', role: 'owner', permissions: ['user.read', 'user.ban', 'user.delete', 'card.unbind', 'keychip.edit', 'session.kick', 'game.config', 'moderation.review', 'audit.read', 'role.grant', 'system.read', 'arcade.read', 'arcade.edit'], createdAt: daysAgoIso(180), updatedAt: daysAgoIso(180) },
+      { auId: 1002, username: 'hina', displayName: 'Hina', role: 'moderator', permissions: ['user.read', 'user.ban', 'moderation.review'], grantedBy: 1001, grantedByName: 'sora', createdAt: daysAgoIso(60), updatedAt: daysAgoIso(10) },
     ],
     adminAudit: [
       { id: 1, actorAuId: 1001, actorName: 'sora', action: 'arcade.update', targetType: 'arcade', targetId: '1', reason: 'Updated IP allowlist', ip: '203.0.113.10', createdAt: hoursAgoIso(2) },

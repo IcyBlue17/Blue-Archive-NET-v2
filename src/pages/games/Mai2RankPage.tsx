@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Save, Swords, Trophy } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { Pencil, Plus, Save, Swords, Trophy } from 'lucide-react'
+import { ApiError, apiV2 } from '@/api/client'
 import type { Mai2FriendBattle, Mai2FriendSeasonRanking, Mai2UserUdemae } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
@@ -17,6 +17,8 @@ import {
   PageSkeleton,
   SectionHeader,
   Select,
+  Stat,
+  StatGrid,
   Switch,
   Tab,
   TabList,
@@ -45,10 +47,13 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
   const { bi, t } = useI18n()
   const qc = useQueryClient()
   const [tab, setTab] = useState<'udemae' | 'season'>('udemae')
+  // Raw save editing is an advanced, easy-to-break operation: hidden until asked for.
+  const [editing, setEditing] = useState(false)
 
   const battleQuery = useQuery({
     queryKey: ['mai2', 'friend-battle'],
     queryFn: () => apiV2<Mai2FriendBattle>('/api/v2/game/mai2/friend-battle'),
+    retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
   })
 
   const seasonsQuery = useQuery({
@@ -90,6 +95,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
       }),
     onSuccess: (res) => {
       qc.setQueryData(['mai2', 'friend-battle'], res)
+      setEditing(false)
       toast.success(bi('友人对战数据已保存', 'Friend battle saved'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
@@ -137,6 +143,24 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
 
   if (battleQuery.isLoading) return <PageSkeleton />
 
+  // No maimai save (or no friend battle row yet): nothing to edit, don't offer a form
+  // that would only fail on save.
+  if (battleQuery.isError) {
+    return (
+      <EmptyState
+        icon={<Swords className="h-6 w-6" />}
+        title={bi('还没有友人对战数据', 'No friend battle data yet')}
+        description={
+          battleQuery.error instanceof ApiError && battleQuery.error.status === 404
+            ? bi('先在机台上玩一次 maimai DX，存档建立后这里就能查看。', 'Play maimai DX once on a cabinet; this page works once your save exists.')
+            : battleQuery.error instanceof Error
+              ? battleQuery.error.message
+              : undefined
+        }
+      />
+    )
+  }
+
   return (
     <div className="space-y-5">
       {!embedded ? (
@@ -163,22 +187,57 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
         </TabList>
 
         <TabPanel value="udemae" className="space-y-4">
+          <StatGrid>
+            <Stat label={bi('段位', 'Class')} value={CLASS_RANK_LABELS[classRank] ?? `#${classRank}`} />
+            <Stat label="Rate" value={fmtNumber(udemae.rate)} meta={`${bi('最高', 'Max')} ${fmtNumber(udemae.maxRate)}`} />
+            <Stat
+              label={bi('胜 / 负', 'Wins / Losses')}
+              value={`${fmtNumber(udemae.totalWinNum)} / ${fmtNumber(udemae.totalLoseNum)}`}
+            />
+            <Stat label={bi('最长连胜', 'Best streak')} value={fmtNumber(udemae.maxWinNum)} />
+          </StatGrid>
+
           <Card className="space-y-4">
             <SectionHeader
-              title={bi('段位与战绩编辑', 'Class & Battle Stats')}
+              title={bi('高级：直接修改存档', 'Advanced: edit save values')}
               action={
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={saveBattleMut.isPending}
-                  onClick={() => saveBattleMut.mutate()}
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {t('common.save')}
-                </Button>
+                editing ? (
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => {
+                      setEditing(false)
+                      if (battleQuery.data) {
+                        setClassRank(battleQuery.data.classRank)
+                        setUdemae(battleQuery.data.udemae)
+                      }
+                    }}>
+                      {t('common.cancel')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      loading={saveBattleMut.isPending}
+                      onClick={() => saveBattleMut.mutate()}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {t('common.save')}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                    {bi('编辑', 'Edit')}
+                  </Button>
+                )
               }
             />
+            <p className="text-xs text-fg-subtle">
+              {bi(
+                '这些是游戏存档里的原始数值，改错可能让游戏内段位显示异常。一般不需要修改。',
+                'These are raw values from your game save. Wrong values can break the in-game class display; most players never need this.',
+              )}
+            </p>
 
+            {editing ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label={bi('友人对战段位', 'Class Rank')}>
                 <Select
@@ -193,7 +252,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                 </Select>
               </Field>
 
-              <Field label="Class Value">
+              <Field label={bi('段位点数', 'Class value')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -201,7 +260,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                   onChange={(e) => updateField('classValue', e.target.value)}
                 />
               </Field>
-              <Field label="Max Class Value">
+              <Field label={bi('最高段位点数', 'Max class value')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -209,7 +268,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                   onChange={(e) => updateField('maxClassValue', e.target.value)}
                 />
               </Field>
-              <Field label="Rate">
+              <Field label={bi('Rate', 'Rate')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -217,7 +276,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                   onChange={(e) => updateField('rate', e.target.value)}
                 />
               </Field>
-              <Field label="Max Rate">
+              <Field label={bi('最高 Rate', 'Max rate')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -257,7 +316,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                   onChange={(e) => updateField('winNum', e.target.value)}
                 />
               </Field>
-              <Field label="NPC Total Wins">
+              <Field label={bi('NPC 总胜场', 'NPC total wins')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -265,7 +324,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                   onChange={(e) => updateField('npcTotalWinNum', e.target.value)}
                 />
               </Field>
-              <Field label="NPC Total Losses">
+              <Field label={bi('NPC 总负场', 'NPC total losses')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -273,7 +332,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                   onChange={(e) => updateField('npcTotalLoseNum', e.target.value)}
                 />
               </Field>
-              <Field label="NPC Max Streak">
+              <Field label={bi('NPC 最长连胜', 'NPC best streak')}>
                 <Input
                   type="number"
                   className="font-mono"
@@ -282,6 +341,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
                 />
               </Field>
             </div>
+            ) : null}
           </Card>
         </TabPanel>
 
@@ -388,7 +448,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
             <Switch
               checked={seasonForm.rewardGet}
               onCheckedChange={(v) => setSeasonForm((p) => ({ ...p, rewardGet: v }))}
-            />
+            label={bi('已领取奖励', 'Reward Claimed')} />
           </div>
         </div>
       </Dialog>

@@ -115,7 +115,7 @@ export function AdminModerationPage() {
         '/api/sdx/admin/moderation/reload',
         { method: 'POST' },
       )
-      toast.success(bi(`词库已重载 (${res.keywordsCount} 条)`, `Moderation reloaded (${res.keywordsCount} keywords)`))
+      toast.success(bi(`词库已重载 (${res.keywordsCount} 条)`, `Moderation reloaded (${res.keywordsCount} keywords)`, `フィルターを再読み込みしました（${res.keywordsCount} 件）`))
     } catch (err) {
       toast.error(errMsg(err))
     } finally {
@@ -460,7 +460,7 @@ export function AdminModerationPage() {
         onClose={() => setQueueDecision(null)}
         title={
           queueDecision
-            ? bi(`审核 #${queueDecision.item.id}: ${queueDecision.action}`, `Decide #${queueDecision.item.id}: ${queueDecision.action}`)
+            ? bi(`审核 #${queueDecision.item.id}: ${queueDecision.action}`, `Decide #${queueDecision.item.id}: ${queueDecision.action}`, `審査 #${queueDecision.item.id}: ${queueDecision.action}`)
             : ''
         }
         action={`moderation.${queueDecision?.action ?? 'decide'}`}
@@ -485,7 +485,7 @@ export function AdminModerationPage() {
       <DangerConfirm
         open={liftTarget !== null}
         onClose={() => setLiftTarget(null)}
-        title={bi(`撤销处罚 #${liftTarget?.id ?? ''}`, `Lift Sanction #${liftTarget?.id ?? ''}`)}
+        title={bi(`撤销处罚 #${liftTarget?.id ?? ''}`, `Lift Sanction #${liftTarget?.id ?? ''}`, `処分を解除 #${liftTarget?.id ?? ''}`)}
         action="sanction.revoke"
         target={liftTarget ? String(liftTarget.id) : undefined}
         danger={false}
@@ -508,8 +508,8 @@ export function AdminModerationPage() {
         onClose={() => setAppealDecision(null)}
         title={
           appealDecision?.action === 'approve'
-            ? bi(`通过申诉 #${appealDecision.appeal.id}`, `Approve Appeal #${appealDecision.appeal.id}`)
-            : bi(`驳回申诉 #${appealDecision?.appeal.id ?? ''}`, `Reject Appeal #${appealDecision?.appeal.id ?? ''}`)
+            ? bi(`通过申诉 #${appealDecision.appeal.id}`, `Approve Appeal #${appealDecision.appeal.id}`, `異議申し立てを承認 #${appealDecision.appeal.id}`)
+            : bi(`驳回申诉 #${appealDecision?.appeal.id ?? ''}`, `Reject Appeal #${appealDecision?.appeal.id ?? ''}`, `異議申し立てを却下 #${appealDecision?.appeal.id ?? ''}`)
         }
         action={`appeal.${appealDecision?.action ?? 'decide'}`}
         target={appealDecision ? String(appealDecision.appeal.id) : undefined}

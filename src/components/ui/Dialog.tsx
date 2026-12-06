@@ -83,6 +83,8 @@ export function Dialog({
 }
 
 export interface ConfirmDialogProps {
+  /** Keep the confirm button disabled, e.g. until the user types a confirmation. */
+  confirmDisabled?: boolean
   open: boolean
   onClose: () => void
   onConfirm: () => void | Promise<void>
@@ -103,6 +105,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   danger = false,
   loading = false,
+  confirmDisabled = false,
   children,
 }: ConfirmDialogProps) {
   return (
@@ -120,6 +123,7 @@ export function ConfirmDialog({
             variant={danger ? 'danger' : 'primary'}
             size="sm"
             loading={loading}
+            disabled={confirmDisabled}
             onClick={() => void onConfirm()}
           >
             {confirmLabel}
