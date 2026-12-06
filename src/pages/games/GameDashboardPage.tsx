@@ -46,6 +46,7 @@ import {
 } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
+import { GameNameButton } from '@/components/GameNameDialog'
 import {
   Badge,
   Button,
@@ -393,11 +394,12 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       <PageHeader
         title={meta.name}
         badge={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <GameIcon game={game} size={22} />
             <Badge tone="neutral" mono>
               {meta.code}
             </Badge>
+            <GameNameButton game={game} currentName={summary?.name} />
           </div>
         }
         actions={<GameSwitcher value={game} onChange={handleGameChange} />}
