@@ -505,7 +505,14 @@ export function ActivityHeatmap({
             </>
           ) : (
             <>
-              {fmtNumber(totalPlays)} {bi('次游玩', 'plays')} · {activeDays} {bi('天活跃', 'active days')}
+              <span className="inline-flex items-center gap-2">
+                <span>
+                  {fmtNumber(totalPlays)} {bi('次游玩', 'plays')}
+                </span>
+                <span>
+                  {activeDays} {bi('天活跃', 'active days')}
+                </span>
+              </span>
             </>
           )}
         </span>

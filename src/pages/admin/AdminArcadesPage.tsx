@@ -388,7 +388,7 @@ export function AdminArcadesPage() {
                       </TableCell>
                       <TableCell className="text-xs text-fg-muted">
                         <div>
-                          {a.country} · {a.regionName0 || `#${a.regionId}`}
+                          {a.country} {a.regionName0 || `#${a.regionId}`}
                         </div>
                         <div className="font-mono text-[11px] text-fg-subtle">{a.timezone}</div>
                       </TableCell>
@@ -620,7 +620,7 @@ export function AdminArcadesPage() {
                           <TableCell className="font-mono text-xs">{m.serial}</TableCell>
                           <TableCell className="text-xs">{m.arcadeName}</TableCell>
                           <TableCell className="font-mono text-xs text-fg-muted">
-                            {m.gameId} → {m.lastGame} · {m.lastIp}
+                            {m.gameId} → {m.lastGame} {m.lastIp}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
@@ -716,7 +716,7 @@ export function AdminArcadesPage() {
       <Dialog
         open={machinesArcadeId !== null}
         onClose={() => setMachinesArcadeId(null)}
-        title={arcadeDetailQuery.data ? `${arcadeDetailQuery.data.name} · ${bi('机台', 'Machines')}` : bi('机台', 'Machines')}
+        title={arcadeDetailQuery.data ? `${arcadeDetailQuery.data.name} ${bi('机台', 'Machines')}` : bi('机台', 'Machines')}
         size="lg"
       >
         <div className="space-y-4">
@@ -797,7 +797,7 @@ export function AdminArcadesPage() {
         onClose={() => setMembersArcadeId(null)}
         title={
           arcadeDetailQuery.data
-            ? `${arcadeDetailQuery.data.name} · ${bi('分配用户', 'Assign Users')}`
+            ? `${arcadeDetailQuery.data.name} ${bi('分配用户', 'Assign Users')}`
             : bi('分配用户', 'Assign Users')
         }
         size="lg"
@@ -813,7 +813,7 @@ export function AdminArcadesPage() {
                     { value: '', label: bi('选择用户...', 'Select user...') },
                     ...adminUsersQuery.data.items.map((u) => ({
                       value: String(u.auId),
-                      label: `${u.displayName || u.username} (@${u.username} · #${u.auId})`,
+                      label: `${u.displayName || u.username} (@${u.username} #${u.auId})`,
                     })),
                   ]}
                 />

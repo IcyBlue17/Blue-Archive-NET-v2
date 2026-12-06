@@ -408,7 +408,7 @@ export function AdminModerationPage() {
                     <TableRow key={a.id}>
                       <TableCell className="font-mono text-xs text-fg-subtle">#{a.id}</TableCell>
                       <TableCell className="font-mono text-xs">
-                        u#{a.auId} · s#{a.sanctionId}
+                        u#{a.auId} s#{a.sanctionId}
                       </TableCell>
                       <TableCell className="text-xs max-w-[300px] truncate">{a.reason}</TableCell>
                       <TableCell>

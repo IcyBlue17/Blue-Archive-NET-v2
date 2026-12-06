@@ -229,7 +229,7 @@ export function AdminCardsPage() {
                 <dt className="text-fg-subtle">Portal State</dt>
                 <dd className="mt-0.5 font-mono">
                   {detailQuery.data.meta
-                    ? `state=${detailQuery.data.meta.portalState} · company=${detailQuery.data.meta.companyCode}`
+                    ? `state=${detailQuery.data.meta.portalState} company=${detailQuery.data.meta.companyCode}`
                     : '—'}
                 </dd>
               </div>

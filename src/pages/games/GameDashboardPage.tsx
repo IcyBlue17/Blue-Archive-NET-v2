@@ -607,13 +607,25 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                 <Stat
                   label={t('metric.plays')}
                   value={fmtNumber(summary.plays)}
-                  meta={`${fmtDuration(summary.totalPlayTime)} · ${fmtRelative(summary.lastSeen, locale)}`}
+                  meta={
+                    <span className="inline-flex items-center gap-2">
+                      <span>{fmtDuration(summary.totalPlayTime)}</span>
+                      <span>{fmtRelative(summary.lastSeen, locale)}</span>
+                    </span>
+                  }
                   icon={<Disc3 className="h-4 w-4" />}
                 />
                 <Stat
                   label={game === 'mai2' ? t('metric.accuracy') : bi('平均分', 'Avg Score')}
                   value={fmtAccuracy(game, summary.accuracy)}
-                  meta={`FC ${fmtNumber(summary.fullCombo)} · ${game === 'chu3' ? 'AJ' : 'AP'} ${fmtNumber(summary.allPerfect)}`}
+                  meta={
+                    <span className="inline-flex items-center gap-2">
+                      <span>FC {fmtNumber(summary.fullCombo)}</span>
+                      <span>
+                        {game === 'chu3' ? 'AJ' : 'AP'} {fmtNumber(summary.allPerfect)}
+                      </span>
+                    </span>
+                  }
                   icon={<Award className="h-4 w-4" />}
                 />
               </StatGrid>
@@ -670,12 +682,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
 
               {/* Rating Composition — blocks and order straight from the game's ratingComposition */}
               <div className="space-y-4">
+                <SectionHeader title={bi('Rating 构成', 'Rating Composition')} />
                 {ratingGroups.map((group) => (
                   <Card key={group.key} className="space-y-3">
-                    <SectionHeader
-                      title={`${bi('Rating 构成', 'Rating Composition')} · ${group.label}`}
-                      meta={fmtCompositionAverage(game, group.items)}
-                    />
+                    <SectionHeader title={group.label} meta={fmtCompositionAverage(game, group.items)} />
                     {group.items.length === 0 ? (
                       <div className="text-xs text-fg-subtle">{t('common.empty')}</div>
                     ) : (

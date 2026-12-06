@@ -1072,7 +1072,7 @@ export function PlaylogDetailSheet({
             </div>
             <div className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-fg truncate">
               {log.romVersion ? `v${log.romVersion}` : '—'}
-              {log.track != null ? ` · T${log.track}` : ''}
+              {log.track != null ? <span className="ml-2">T{log.track}</span> : null}
             </div>
           </div>
         </div>

@@ -275,7 +275,12 @@ export function UserProfilePage() {
             <Stat
               label={t('metric.plays')}
               value={fmtNumber(gameSummary.plays)}
-              meta={`FC ${fmtNumber(gameSummary.fullCombo)} · AP ${fmtNumber(gameSummary.allPerfect)}`}
+              meta={
+                <span className="inline-flex items-center gap-2">
+                  <span>FC {fmtNumber(gameSummary.fullCombo)}</span>
+                  <span>AP {fmtNumber(gameSummary.allPerfect)}</span>
+                </span>
+              }
             />
             <Stat
               label={t('metric.lastSeen')}

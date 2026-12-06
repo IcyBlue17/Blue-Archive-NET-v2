@@ -23,10 +23,10 @@ export function SetupPage() {
   const servers = useMemo(() => {
     const list: Array<{ value: string; label: string }> = []
     if (siteConfig.connection?.primary) {
-      list.push({ value: siteConfig.connection.primary, label: `Primary · ${siteConfig.connection.primary}` })
+      list.push({ value: siteConfig.connection.primary, label: `${bi('主线路', 'Primary', 'メイン')} ${siteConfig.connection.primary}` })
     }
     if (siteConfig.connection?.accel) {
-      list.push({ value: siteConfig.connection.accel, label: `Accel · ${siteConfig.connection.accel}` })
+      list.push({ value: siteConfig.connection.accel, label: `${bi('加速线路', 'Accel', '加速')} ${siteConfig.connection.accel}` })
     }
     if (list.length === 0) {
       // No address configured: the game server is usually the same host as this site.
@@ -34,7 +34,7 @@ export function SetupPage() {
       if (host) list.push({ value: host, label: host })
     }
     return list
-  }, [])
+  }, [bi])
 
   const keychips = useMemo(
     () => (keychipsQuery.data?.keychips ?? []).map(formatKeychip),

@@ -1126,7 +1126,6 @@ export function CollectiblesPage({
                               <span>
                                 Lv.{owned.level ?? 1}/{owned.maxLevel ?? 70}
                               </span>
-                              <span>·</span>
                               <span>Stock {owned.digitalStock ?? 0}</span>
                               {isChoKaika ? (
                                 <Badge tone="warning">{bi('超Kaika', 'ChoKaika')}</Badge>

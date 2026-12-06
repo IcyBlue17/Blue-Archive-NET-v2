@@ -143,7 +143,7 @@ export function HomePage() {
   if (!isAuthenticated || !user) {
     const features = [
       { icon: <Trophy className="h-4 w-4" />, title: bi('成绩与 Rating', 'Scores & rating'), body: bi('B35 / B30 构成、Rating 趋势、每首歌的最佳成绩。', 'Rating breakdown, trend chart and your best on every chart.') },
-      { icon: <Gamepad2 className="h-4 w-4" />, title: bi('四款游戏', 'Four games'), body: GAMES.map((g) => g.name).join(' · ') },
+      { icon: <Gamepad2 className="h-4 w-4" />, title: bi('四款游戏', 'Four games'), body: GAMES.map((g) => g.name).join(locale === 'en' ? ', ' : '、') },
       { icon: <CreditCard className="h-4 w-4" />, title: bi('卡片与存档', 'Cards & saves'), body: bi('绑卡、导入导出存档、自定义收藏品。', 'Link cards, import / export saves, edit collectibles.') },
     ]
     return (
@@ -311,11 +311,16 @@ export function HomePage() {
             label={bi('最近游戏总游玩', 'Plays (latest game)')}
             value={primaryPlays != null ? fmtNumber(Math.round(animatedPlays)) : '—'}
             meta={
-              primarySummaryQuery.data?.serverRank
-                ? `${GAMES.find((g) => g.id === primaryGame)?.name} · ${bi('全服', 'Server', 'サーバー')} #${fmtNumber(primarySummaryQuery.data.serverRank)}`
-                : hasAnySave
-                  ? GAMES.find((g) => g.id === primaryGame)?.name
-                  : undefined
+              primarySummaryQuery.data?.serverRank ? (
+                <span className="inline-flex items-center gap-2">
+                  <span>{GAMES.find((g) => g.id === primaryGame)?.name}</span>
+                  <span>
+                    {bi('全服', 'Server', 'サーバー')} #{fmtNumber(primarySummaryQuery.data.serverRank)}
+                  </span>
+                </span>
+              ) : hasAnySave ? (
+                GAMES.find((g) => g.id === primaryGame)?.name
+              ) : undefined
             }
             icon={<Trophy className="h-3.5 w-3.5" />}
           />

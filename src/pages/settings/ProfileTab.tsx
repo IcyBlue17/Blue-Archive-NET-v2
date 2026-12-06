@@ -130,7 +130,7 @@ export function ProfileTab() {
           <div>
             <div className="text-sm font-medium text-fg">{bi('头像', 'Avatar')}</div>
             <div className="text-xs text-fg-subtle">
-              {bi('PNG / JPG / WebP · 或从游戏角色挑选', 'PNG / JPG / WebP · or pick a game character')}
+              {bi('PNG / JPG / WebP，或从游戏角色挑选', 'PNG / JPG / WebP, or pick a game character', 'PNG / JPG / WebP、またはゲーム内キャラクターから選択')}
             </div>
           </div>
         </div>

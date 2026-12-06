@@ -222,17 +222,36 @@ export function DataTab() {
         </form>
         {lxnsResult ? (
           <div className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-fg-muted space-y-1">
-            <div>
-              {bi('玩家', 'Player')}: <span className="text-fg">{lxnsResult.playerName ?? '-'}</span>
-              {lxnsResult.createdLocalProfile ? ` · ${bi('已新建本地存档', 'created a local profile')}` : ''}
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <span>
+                {bi('玩家', 'Player')}: <span className="text-fg">{lxnsResult.playerName ?? '-'}</span>
+              </span>
+              {lxnsResult.createdLocalProfile ? <span>{bi('已新建本地存档', 'created a local profile')}</span> : null}
             </div>
-            <div>
-              {bi('成绩', 'Scores')}: {lxnsResult.scoresFetched} · {bi('新增', 'new')} {lxnsResult.scoresInserted} ·{' '}
-              {bi('更新', 'updated')} {lxnsResult.scoresUpdated} · {bi('未变', 'unchanged')} {lxnsResult.scoresUnchanged}
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <span>
+                {bi('成绩', 'Scores')}: {lxnsResult.scoresFetched}
+              </span>
+              <span>
+                {bi('新增', 'new')} {lxnsResult.scoresInserted}
+              </span>
+              <span>
+                {bi('更新', 'updated')} {lxnsResult.scoresUpdated}
+              </span>
+              <span>
+                {bi('未变', 'unchanged')} {lxnsResult.scoresUnchanged}
+              </span>
             </div>
-            <div>
-              {bi('最近游玩', 'Recent')}: {lxnsResult.recentsFetched} · {bi('新增', 'new')} {lxnsResult.recentsInserted} ·{' '}
-              {bi('跳过', 'skipped')} {lxnsResult.recentsSkipped}
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <span>
+                {bi('最近游玩', 'Recent')}: {lxnsResult.recentsFetched}
+              </span>
+              <span>
+                {bi('新增', 'new')} {lxnsResult.recentsInserted}
+              </span>
+              <span>
+                {bi('跳过', 'skipped')} {lxnsResult.recentsSkipped}
+              </span>
             </div>
             <div>
               Rating: {(lxnsResult.currentRating / 100).toFixed(2)} / {bi('最高', 'max')} {(lxnsResult.highestRating / 100).toFixed(2)}

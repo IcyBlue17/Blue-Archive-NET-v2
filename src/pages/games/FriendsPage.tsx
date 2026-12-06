@@ -455,7 +455,7 @@ export function FriendsPage({
         onClose={() => setCompareRivalId(null)}
         title={
           compareQuery.data?.rival
-            ? `${bi('成绩对比', 'Head-to-Head')} · ${compareQuery.data.rival.userName}`
+            ? compareQuery.data.rival.userName
             : bi('成绩对比', 'Head-to-Head')
         }
         width="lg"
@@ -482,8 +482,10 @@ export function FriendsPage({
                     {compareQuery.data.rival.userName}
                   </div>
                   <div className="text-xs text-fg-subtle truncate">
-                    {compareQuery.data.rival.username ? `@${compareQuery.data.rival.username} · ` : ''}
-                    Rating {fmtRating('mai2', compareQuery.data.rival.playerRating)}
+                    {compareQuery.data.rival.username ? (
+                      <span className="mr-2">@{compareQuery.data.rival.username}</span>
+                    ) : null}
+                    <span>Rating {fmtRating('mai2', compareQuery.data.rival.playerRating)}</span>
                   </div>
                 </div>
               </div>

@@ -492,7 +492,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                       <TableRow key={a.id}>
                         <TableCell className="font-mono text-xs">{a.serial}</TableCell>
                         <TableCell className="font-mono text-xs">
-                          {a.gameId} · {a.version}
+                          {a.gameId} {a.version}
                         </TableCell>
                         <TableCell className="text-xs">
                           <span className="font-medium">{a.iniTitle}</span>{' '}

@@ -352,7 +352,7 @@ export function AdminSessionsPage({ initialTab }: { initialTab?: 'sessions' | 'k
         title={bi('踢出在线会话', 'Kick Session')}
         action="session.kick"
         target={kickSession?.token}
-        summary={kickSession ? `${kickSession.username ?? ''} · ${kickSession.gameId ?? ''}` : undefined}
+        summary={kickSession ? `${kickSession.username ?? ''} ${kickSession.gameId ?? ''}`.trim() : undefined}
         onExecute={async ({ confirmToken, reason }) => {
           if (!kickSession) return
           await apiSdx(`/api/sdx/admin/sessions/${encodeURIComponent(kickSession.token)}`, {
