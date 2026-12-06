@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
@@ -11,6 +11,7 @@ import {
   Clock,
   Disc3,
   Flame,
+  Gamepad2,
   Heart,
   Layers,
   ListMusic,
@@ -20,7 +21,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { ApiError, apiV2 } from '@/api/client'
 import type {
   Chu3UserMusicDetail,
   GenericGamePlaylog,
@@ -33,6 +34,8 @@ import type {
 } from '@/api/types'
 import { GAME_MAP, isGameId, type GameId } from '@/lib/config'
 import { useAuth } from '@/lib/auth'
+import { pickDefaultGame, setLastGame } from '@/lib/games'
+import { useUserGames } from '@/lib/useUserGames'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/cn'
 import {
@@ -91,14 +94,17 @@ import {
   PlaylogStatusBadges,
   fmtRatingDelta,
 } from './PlaylogDetailSheet'
-import { CollectiblesPage } from './CollectiblesPage'
-import { FriendsPage } from './FriendsPage'
-import { TeamCirclePage } from './TeamCirclePage'
-import { Chu3FavoritesPage } from './Chu3FavoritesPage'
-import { Mai2RankPage } from './Mai2RankPage'
-import { MaiPhotoPage } from './MaiPhotoPage'
-import { On9StoryPage } from './On9StoryPage'
 import { RankingPage } from './RankingPage'
+import { lazyNamed } from '@/lib/lazy'
+
+// Heavy per-game tabs load on first open.
+const CollectiblesPage = lazyNamed(() => import('./CollectiblesPage'), 'CollectiblesPage')
+const FriendsPage = lazyNamed(() => import('./FriendsPage'), 'FriendsPage')
+const TeamCirclePage = lazyNamed(() => import('./TeamCirclePage'), 'TeamCirclePage')
+const Chu3FavoritesPage = lazyNamed(() => import('./Chu3FavoritesPage'), 'Chu3FavoritesPage')
+const Mai2RankPage = lazyNamed(() => import('./Mai2RankPage'), 'Mai2RankPage')
+const MaiPhotoPage = lazyNamed(() => import('./MaiPhotoPage'), 'MaiPhotoPage')
+const On9StoryPage = lazyNamed(() => import('./On9StoryPage'), 'On9StoryPage')
 
 type SectionTab =
   | 'overview'
@@ -123,6 +129,8 @@ function getAllowedSections(game: GameId): SectionTab[] {
   tabs.push('ranking')
   return tabs
 }
+
+const PLAYLOG_PAGE = 30
 
 interface RatingEntry {
   musicId: number
@@ -188,9 +196,14 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const { user } = useAuth()
   const { bi, locale, t } = useI18n()
 
-  const game: GameId = isGameId(params.game) ? params.game : 'mai2'
+  const userGames = useUserGames()
+  const game: GameId = isGameId(params.game) ? params.game : pickDefaultGame(userGames.data)
   const meta = GAME_MAP[game]
   const username = user?.username
+
+  useEffect(() => {
+    setLastGame(game)
+  }, [game])
 
   const derivedTab = useMemo<SectionTab>(() => {
     const allowed = getAllowedSections(game)
@@ -215,7 +228,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     return candidate && allowed.includes(candidate) ? candidate : 'overview'
   }, [defaultSection, game, params.section, location.pathname])
 
-  const [tab, setTab] = useState<SectionTab>(derivedTab)
+  const [tabState, setTab] = useState<SectionTab>(derivedTab)
   const [prevDerived, setPrevDerived] = useState<SectionTab>(derivedTab)
   if (derivedTab !== prevDerived) {
     setPrevDerived(derivedTab)
@@ -232,6 +245,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const [playlogSearch, setPlaylogSearch] = useState('')
   const [playlogFilter, setPlaylogFilter] = useState<'all' | 'fc' | 'new'>('all')
   const [selectedLog, setSelectedLog] = useState<GenericGamePlaylog | null>(null)
+  const [playlogLimit, setPlaylogLimit] = useState(PLAYLOG_PAGE)
 
   const pageRef = useRef<HTMLDivElement>(null)
 
@@ -242,27 +256,51 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     queryKey: ['game', game, 'summary', username],
     queryFn: () =>
       apiV2<GenericGameSummary>(`/api/v2/game/${game}/user-summary`, {
-        query: username ? { username } : undefined,
+        query: { username },
       }),
+    // Skip the request when the card summary already says there is no save.
+    enabled: Boolean(username) && !(userGames.isSuccess && !userGames.data?.[game]),
+    retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
   })
+
+  // The card summary already tells us which games have a save; a 404 from user-summary means the same.
+  const noSave =
+    (userGames.isSuccess && !userGames.data?.[game]) ||
+    (summaryQuery.error instanceof ApiError && summaryQuery.error.status === 404)
+  const hasData = Boolean(username) && !noSave
+  // Without a save only the overview (with a how-to) and the public ranking make sense.
+  const tab: SectionTab = noSave && tabState !== 'ranking' ? 'overview' : tabState
 
   const trendQuery = useQuery({
     queryKey: ['game', game, 'trend', username],
     queryFn: () =>
       apiV2<TrendEntry[]>(`/api/v2/game/${game}/trend`, {
-        query: username ? { username } : undefined,
+        query: { username },
       }),
+    enabled: hasData,
   })
 
   const recentQuery = useQuery({
     queryKey: ['game', game, 'recent', username],
     queryFn: () =>
       apiV2<GenericGamePlaylog[]>(`/api/v2/game/${game}/recent`, {
-        query: username ? { username } : undefined,
+        query: { username },
       }),
+    enabled: hasData,
   })
 
-  const musicIds = useMemo(() => Object.keys(catalog ?? {}).map(Number).filter(Boolean), [catalog])
+  // Ask for every song in the catalog; if the catalog could not be loaded (e.g. the
+  // static data host is down), fall back to the songs seen in recent plays so the
+  // Songs tab is not silently empty.
+  const musicIds = useMemo(() => {
+    const fromCatalog = Object.keys(catalog ?? {}).map(Number).filter(Boolean)
+    if (fromCatalog.length > 0) return fromCatalog
+    const seen = new Set<number>()
+    for (const log of recentQuery.data ?? summaryQuery.data?.recent ?? []) {
+      if (log.musicId) seen.add(log.musicId)
+    }
+    return [...seen]
+  }, [catalog, recentQuery.data, summaryQuery.data?.recent])
 
   const musicQuery = useQuery({
     queryKey: ['game', game, 'music', username, musicIds.length],
@@ -270,11 +308,11 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       apiV2<Array<Mai2UserMusicDetail | Chu3UserMusicDetail | OngekiUserMusicDetail | Record<string, unknown>>>(
         `/api/v2/game/${game}/user-music-from-list`,
         {
-          query: username ? { username } : undefined,
+          query: { username },
           body: musicIds,
         },
       ),
-    enabled: catalogQuery.isFetched,
+    enabled: hasData && catalogQuery.isFetched && (musicIds.length > 0 || recentQuery.isFetched),
   })
 
   const mai2StatsSummaryQuery = useQuery({
@@ -409,11 +447,13 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <Activity className="h-3.5 w-3.5" />
             {bi('概览', 'Overview')}
           </Tab>
+          {noSave ? null : (
+          <>
           <Tab value="songs" badge={normalizedMusic.length}>
             <ListMusic className="h-3.5 w-3.5" />
             {bi('乐曲成绩', 'Songs')}
           </Tab>
-          <Tab value="playlogs" badge={(recentQuery.data ?? summary?.recent ?? []).length}>
+          <Tab value="playlogs" badge={allPlaylogs.length}>
             <Clock className="h-3.5 w-3.5" />
             {bi('最近游玩', 'Playlogs')}
           </Tab>
@@ -459,6 +499,8 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               {bi('章节进度', 'Story')}
             </Tab>
           ) : null}
+          </>
+          )}
           <Tab value="ranking">
             <Trophy className="h-3.5 w-3.5" />
             {bi('排行榜', 'Ranking')}
@@ -467,7 +509,35 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
 
         {/* ── OVERVIEW TAB ── */}
         <TabPanel value="overview" className="space-y-5">
-          {summaryQuery.isLoading ? (
+          {noSave ? (
+            <EmptyState
+              icon={<Gamepad2 className="h-7 w-7" />}
+              title={bi(`还没有 ${meta.name} 的存档`, `No ${meta.name} save yet`, `${meta.name} のセーブデータはまだありません`)}
+              description={bi(
+                '用绑定到这个账号的卡在机台上玩一局，成绩、曲目和收藏品就会出现在这里。如果你在别的服务器有存档，可以先导入。',
+                'Play one credit with a card linked to this account and your scores, songs and collectibles will show up here. Have a save on another server? Import it first.',
+              )}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Link to="/setup">
+                    <Button variant="primary" size="sm">
+                      {bi('查看接入配置', 'Connection setup')}
+                    </Button>
+                  </Link>
+                  <Link to="/cards">
+                    <Button variant="outline" size="sm">
+                      {bi('绑定卡片', 'Link a card')}
+                    </Button>
+                  </Link>
+                  <Link to="/transfer">
+                    <Button variant="ghost" size="sm">
+                      {bi('导入存档', 'Import save')}
+                    </Button>
+                  </Link>
+                </div>
+              }
+            />
+          ) : summaryQuery.isLoading || !username ? (
             <PageSkeleton />
           ) : summary ? (
             <>
@@ -480,7 +550,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                 />
                 <Stat
                   label={bi('全服排名', 'Server Rank')}
-                  value={`#${fmtNumber(summary.serverRank)}`}
+                  value={summary.serverRank ? `#${fmtNumber(summary.serverRank)}` : '—'}
                   meta={summary.lastVersion ? `v${summary.lastVersion}` : undefined}
                   icon={<Trophy className="h-4 w-4" />}
                 />
@@ -600,7 +670,15 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               </div>
             </>
           ) : (
-            <EmptyState title={bi('暂无该游戏存档数据', 'No profile data for this game')} />
+            <EmptyState
+              title={bi('读取存档失败', 'Could not load this save')}
+              description={summaryQuery.error instanceof Error ? summaryQuery.error.message : undefined}
+              action={
+                <Button variant="outline" size="sm" onClick={() => void summaryQuery.refetch()}>
+                  {bi('重试', 'Retry')}
+                </Button>
+              }
+            />
           )}
         </TabPanel>
 
@@ -634,8 +712,35 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             </div>
           </div>
 
-          {filteredSongs.length === 0 ? (
-            <EmptyState title={bi('没有匹配的乐曲记录', 'No matching music records')} />
+          {musicQuery.isLoading || (musicQuery.isPending && hasData) ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : filteredSongs.length === 0 ? (
+            normalizedMusic.length === 0 ? (
+              <EmptyState
+                title={bi('还没有乐曲成绩', 'No song scores yet')}
+                description={bi('打完一首歌后，这里会列出每个谱面的最佳成绩。', 'Your best score on each chart shows up here after you play.')}
+              />
+            ) : (
+              <EmptyState
+                title={bi('没有匹配的乐曲', 'No matching songs')}
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSongSearch('')
+                      setDiffFilter('all')
+                    }}
+                  >
+                    {bi('清除筛选', 'Clear filters')}
+                  </Button>
+                }
+              />
+            )
           ) : (
             <Table>
               <TableHead>
@@ -736,7 +841,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             <div className="flex-1 min-w-[200px]">
               <Input
                 value={playlogSearch}
-                onChange={(e) => setPlaylogSearch(e.target.value)}
+                onChange={(e) => {
+                  setPlaylogSearch(e.target.value)
+                  setPlaylogLimit(PLAYLOG_PAGE)
+                }}
                 leadingIcon={<Search className="h-3.5 w-3.5" />}
                 placeholder={bi('搜索曲名、曲师或机厅...', 'Search song, artist, or arcade...')}
               />
@@ -755,7 +863,11 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setPlaylogFilter(f.id)}
+                  onClick={() => {
+                    setPlaylogFilter(f.id)
+                    setPlaylogLimit(PLAYLOG_PAGE)
+                  }}
+                  aria-pressed={playlogFilter === f.id}
                   className={cn(
                     'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                     playlogFilter === f.id
@@ -769,11 +881,34 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             </div>
           </div>
 
-          {filteredPlaylogs.length === 0 ? (
-            <EmptyState title={bi('暂无匹配的游玩记录', 'No matching playlogs')} />
+          {recentQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          ) : filteredPlaylogs.length === 0 ? (
+            allPlaylogs.length === 0 ? (
+              <EmptyState title={bi('还没有游玩记录', 'No plays yet')} />
+            ) : (
+              <EmptyState
+                title={bi('没有匹配的游玩记录', 'No matching plays')}
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setPlaylogSearch('')
+                      setPlaylogFilter('all')
+                    }}
+                  >
+                    {bi('清除筛选', 'Clear filters')}
+                  </Button>
+                }
+              />
+            )
           ) : (
             <div className="space-y-2.5">
-              {filteredPlaylogs.map((log, idx) => {
+              {filteredPlaylogs.slice(0, playlogLimit).map((log, idx) => {
                 const m = getMusicMeta(catalog, log.musicId)
                 const chartLv = m?.notes?.[log.level]?.lv
                 const delta = (log.afterRating ?? 0) - (log.beforeRating ?? 0)
@@ -845,10 +980,21 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                   </Card>
                 )
               })}
+              {filteredPlaylogs.length > playlogLimit ? (
+                <div className="flex flex-col items-center gap-1 pt-2">
+                  <Button variant="outline" size="sm" onClick={() => setPlaylogLimit((n) => n + PLAYLOG_PAGE)}>
+                    {bi('加载更多', 'Load more')}
+                  </Button>
+                  <span className="text-[11px] text-fg-subtle tabular-nums">
+                    {fmtNumber(Math.min(playlogLimit, filteredPlaylogs.length))} / {fmtNumber(filteredPlaylogs.length)}
+                  </span>
+                </div>
+              ) : null}
             </div>
           )}
         </TabPanel>
 
+        <Suspense fallback={<PageSkeleton />}>
         <TabPanel value="collection">
           {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
             <CollectiblesPage embedded game={game} />
@@ -882,6 +1028,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         <TabPanel value="story">
           {game === 'ongeki' ? <On9StoryPage embedded /> : null}
         </TabPanel>
+        </Suspense>
 
         <TabPanel value="ranking">
           <RankingPage embedded game={game} />

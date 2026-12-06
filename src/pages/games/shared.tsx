@@ -1,5 +1,5 @@
-/* eslint-disable react-refresh/only-export-components */
-import { useMemo, useState } from 'react'
+/* eslint-disable react-refresh/only-export-components -- shared hooks and helpers live next to the small components that use them */
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiStatic } from '@/api/client'
 import type { MusicMeta, TrendEntry } from '@/api/types'
@@ -16,8 +16,9 @@ export function getErrMessage(err: unknown, fallback = 'Request failed'): string
   return fallback
 }
 
-export function useMusicCatalog(game: GameId) {
+export function useMusicCatalog(game: GameId, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['static', 'music', game],
     queryFn: async () => {
       try {
@@ -156,7 +157,7 @@ export function GameSwitcher({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1 overflow-x-auto',
+        'inline-flex max-w-full items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1 overflow-x-auto scrollbar-none',
         className,
       )}
     >
@@ -166,6 +167,7 @@ export function GameSwitcher({
           <button
             key={g.id}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(g.id)}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer',
@@ -183,8 +185,24 @@ export function GameSwitcher({
   )
 }
 
+function useElementWidth<T extends HTMLElement>(fallback: number) {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(fallback)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width
+      if (w) setWidth(Math.round(w))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
 export function RatingTrendChart({
-  data,
+  data: rawData,
   game,
 }: {
   data: TrendEntry[]
@@ -193,16 +211,20 @@ export function RatingTrendChart({
   const { bi } = useI18n()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const accent = GAME_MAP[game]?.accent ?? '#0ea5e9'
+  // The SVG is drawn at its real pixel width so axis labels stay readable on phones.
+  const [boxRef, boxWidth] = useElementWidth<HTMLDivElement>(640)
+  // Days without a rating (0) are gaps in the data, not a real drop to zero.
+  const data = useMemo(() => (rawData ?? []).filter((d) => Number(d.rating) > 0), [rawData])
 
-  if (!data || data.length === 0) {
+  if (data.length === 0) {
     return (
-      <div className="flex h-44 items-center justify-center text-xs text-fg-subtle">
-        {bi('暂无趋势数据', 'No trend data')}
+      <div ref={boxRef} className="flex h-44 items-center justify-center text-xs text-fg-subtle">
+        {bi('暂无趋势数据', 'No trend data', '推移データがありません')}
       </div>
     )
   }
 
-  const width = 640
+  const width = Math.max(boxWidth, 280)
   const height = 180
   const padL = 48
   const padR = 14
@@ -215,7 +237,7 @@ export function RatingTrendChart({
   const minVal = Math.min(...ratings)
   const maxVal = Math.max(...ratings)
   const span = Math.max(maxVal - minVal, 1)
-  const yMin = minVal - span * 0.1
+  const yMin = Math.max(0, minVal - span * 0.1)
   const yMax = maxVal + span * 0.1
   const ySpan = Math.max(yMax - yMin, 1)
 
@@ -233,12 +255,12 @@ export function RatingTrendChart({
   const gradId = `trend-grad-${game}`
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-xs">
+    <div ref={boxRef} className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
         <div className="flex items-center gap-2 tabular-nums">
           <span className="font-mono font-semibold text-fg">{fmtRating(game, active.entry.rating)}</span>
           <span className="text-fg-subtle">{active.entry.date}</span>
-          {active.entry.plays != null ? (
+          {active.entry.plays != null && active.entry.plays > 0 ? (
             <Badge tone="neutral" mono>
               {active.entry.plays} {bi('次', 'plays')}
             </Badge>
@@ -252,6 +274,12 @@ export function RatingTrendChart({
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-44 select-none overflow-visible"
+        role="img"
+        aria-label={bi(
+          `Rating 趋势：${fmtRating(game, minVal)} 到 ${fmtRating(game, maxVal)}`,
+          `Rating trend from ${fmtRating(game, minVal)} to ${fmtRating(game, maxVal)}`,
+          `Rating 推移：${fmtRating(game, minVal)}〜${fmtRating(game, maxVal)}`,
+        )}
         onMouseLeave={() => setHoverIdx(null)}
       >
         <defs>
@@ -278,7 +306,7 @@ export function RatingTrendChart({
                 x={padL - 8}
                 y={y + 3.5}
                 textAnchor="end"
-                className="fill-fg-subtle text-[10px] font-mono tabular-nums"
+                className="fill-fg-subtle text-[11px] font-mono tabular-nums"
               >
                 {fmtRating(game, val)}
               </text>
@@ -320,6 +348,7 @@ export function RatingTrendChart({
                 fill="transparent"
                 className="cursor-crosshair"
                 onMouseEnter={() => setHoverIdx(i)}
+                onTouchStart={() => setHoverIdx(i)}
               />
             </g>
           )
@@ -327,7 +356,7 @@ export function RatingTrendChart({
 
         {points.length > 0 ? (
           <>
-            <text x={padL} y={height - 6} className="fill-fg-subtle text-[10px] font-mono">
+            <text x={padL} y={height - 6} className="fill-fg-subtle text-[11px] font-mono">
               {points[0].entry.date.slice(5)}
             </text>
             {points.length > 2 ? (
@@ -335,12 +364,12 @@ export function RatingTrendChart({
                 x={padL + plotW / 2}
                 y={height - 6}
                 textAnchor="middle"
-                className="fill-fg-subtle text-[10px] font-mono"
+                className="fill-fg-subtle text-[11px] font-mono"
               >
                 {points[Math.floor(points.length / 2)].entry.date.slice(5)}
               </text>
             ) : null}
-            <text x={width - padR} y={height - 6} textAnchor="end" className="fill-fg-subtle text-[10px] font-mono">
+            <text x={width - padR} y={height - 6} textAnchor="end" className="fill-fg-subtle text-[11px] font-mono">
               {points[points.length - 1].entry.date.slice(5)}
             </text>
           </>
@@ -440,6 +469,7 @@ export function ActivityHeatmap({
               key={cell.date}
               onMouseEnter={() => setHovered(cell)}
               title={`${cell.date}: ${cell.plays}`}
+              aria-label={`${cell.date}: ${cell.plays}`}
               className="h-3.5 w-3.5 rounded-[3px] border border-border/50 transition-transform hover:scale-110"
               style={{
                 backgroundColor: op === 0 ? 'var(--color-surface-subtle)' : accent,

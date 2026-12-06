@@ -1,10 +1,70 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { SlidersHorizontal } from 'lucide-react'
+import { ExternalLink, SlidersHorizontal } from 'lucide-react'
 import { apiV2, ApiError } from '@/api/client'
 import type { GameOption } from '@/api/types'
+import { siteConfig } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
-import { Badge, Button, EmptyState, Input, PageSkeleton, SectionHeader, Switch, toast } from '@/components/ui'
+import { Button, EmptyState, Input, PageSkeleton, SectionHeader, Select, Switch, toast } from '@/components/ui'
+
+type Bi = (zh: string, en: string, ja?: string) => string
+
+/** Readable names for the AquaDX `/settings/get` keys (SettingsApi.kt). Unknown keys fall back to the raw key. */
+function settingLabel(key: string, bi: Bi): { label: string; hint?: string } {
+  const m: Record<string, [string, string, string?, string?]> = {
+    mai2UnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
+    mai2UnlockChara: ['解锁全部旅行伙伴', 'Unlock all characters'],
+    mai2UnlockCharaMaxLevel: ['旅行伙伴满级', 'Max out character levels'],
+    mai2UnlockPartners: ['解锁全部搭档', 'Unlock all partners'],
+    mai2UnlockCollectables: ['解锁全部收藏品', 'Unlock all collectibles'],
+    mai2UnlockTickets: ['解锁全部功能票', 'Unlock all tickets'],
+    enableMusicRank: ['参与乐曲全国统计', 'Include me in per-song stats', '关闭后你的成绩不会出现在单曲排行里', 'When off, your scores are left out of per-song leaderboards'],
+    waccaUnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
+    waccaUnlockPlates: ['解锁全部名牌', 'Unlock all plates'],
+    waccaUnlockCollectables: ['解锁全部收藏品', 'Unlock all collectibles'],
+    waccaUnlockTickets: ['解锁全部功能票', 'Unlock all tickets'],
+    waccaInfiniteWp: ['无限 WP', 'Infinite WP'],
+    waccaAlwaysVip: ['始终 VIP', 'Always VIP'],
+    chusanTeamName: ['团队名称（覆盖）', 'Team name override', '留空则使用游戏内团队', 'Leave empty to use your in-game team'],
+    chusanUnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
+    chusanUnlockLvUlt: ['解锁 ULTIMA 难度', 'Unlock ULTIMA charts'],
+    chusanInfinitePenguins: ['无限企鹅', 'Infinite penguins'],
+    chusanLoginRewardItems: ['登录奖励物品', 'Login reward items'],
+    chusanMatchingServer: ['匹配服务器', 'Matching server'],
+    chusanMatchingReflector: ['匹配 Reflector', 'Matching reflector'],
+    chusanLvUnlockAll: ['LINKED VERSE 全部解锁', 'LINKED VERSE: unlock all'],
+    chusanLvDifficulty: ['LINKED VERSE 难度', 'LINKED VERSE difficulty'],
+    chusanSymbolChat1: ['匹配快捷聊天 1', 'Match quick chat 1'],
+    chusanSymbolChat2: ['匹配快捷聊天 2', 'Match quick chat 2'],
+    chusanSymbolChat3: ['匹配快捷聊天 3', 'Match quick chat 3'],
+    chusanSymbolChat4: ['匹配快捷聊天 4', 'Match quick chat 4'],
+    ongekiInfiniteKaika: ['无限开花', 'Infinite kaika'],
+    countryOverride: ['国家/地区覆盖', 'Country override', '在游戏内显示的国家/地区代码', 'Country code shown in game'],
+    chusanBanState: ['Ban 状态（娱乐功能）', 'Ban status (just for fun)'],
+  }
+  const e = m[key]
+  if (!e) return { label: key }
+  return { label: bi(e[0], e[1]), hint: e[2] ? bi(e[2], e[3] ?? e[2]) : undefined }
+}
+
+function groupLabel(group: string, bi: Bi): string {
+  const m: Record<string, string> = {
+    mai2: 'maimai DX',
+    chu3: 'CHUNITHM',
+    'chu3-matching': bi('CHUNITHM · 全国对战匹配', 'CHUNITHM · National matching'),
+    'chu3-matching-chat': bi('CHUNITHM · 匹配快捷聊天', 'CHUNITHM · Match chat'),
+    'chu3-linked-verse': 'CHUNITHM · LINKED VERSE',
+    'chu3-login-reward': bi('CHUNITHM · 登录奖励', 'CHUNITHM · Login rewards'),
+    ongeki: 'O.N.G.E.K.I.',
+    wacca: 'WACCA',
+    profile: bi('通用', 'General'),
+    general: bi('通用', 'General'),
+  }
+  return m[group] ?? group
+}
+
+const isBoolType = (opt: GameOption) => opt.type.toLowerCase() === 'boolean' || typeof opt.value === 'boolean'
+const isIntType = (opt: GameOption) => opt.type.toLowerCase() === 'int' || opt.type.toLowerCase() === 'number'
 
 export function GameSettingsTab() {
   const { bi, t } = useI18n()
@@ -17,10 +77,18 @@ export function GameSettingsTab() {
   })
 
   const setMutation = useMutation({
-    mutationFn: ({ key, value }: { key: string; value: string }) =>
-      apiV2('/api/v2/settings/set', { query: { key, value } }),
-    onSuccess: () => {
+    mutationFn: async (pairs: Array<{ key: string; value: string }>) => {
+      for (const { key, value } of pairs) {
+        await apiV2('/api/v2/settings/set', { form: { key, value } })
+      }
+    },
+    onSuccess: (_res, pairs) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'global-game'] })
+      setDrafts((prev) => {
+        const next = { ...prev }
+        for (const p of pairs) delete next[p.key]
+        return next
+      })
       toast.success(bi('已保存', 'Saved'))
     },
     onError: (err) => {
@@ -39,64 +107,127 @@ export function GameSettingsTab() {
     return Array.from(map.entries())
   }, [settingsQuery.data])
 
+  const presets = siteConfig.matching?.chu3 ?? []
+  const valueOf = (key: string) => String(settingsQuery.data?.find((o) => o.key === key)?.value ?? '')
+  const currentServer = valueOf('chusanMatchingServer')
+  const currentReflector = valueOf('chusanMatchingReflector')
+  const activePreset = presets.find((p) => p.matching === currentServer && p.reflector === currentReflector)
+
   if (settingsQuery.isLoading) return <PageSkeleton />
 
   if (grouped.length === 0) {
     return (
       <EmptyState
         icon={<SlidersHorizontal className="h-5 w-5" />}
-        title={t('common.empty')}
+        title={bi('没有可调整的游戏设置', 'No game settings available')}
       />
     )
   }
 
   return (
     <div className="space-y-6 max-w-2xl">
-      {grouped.map(([game, items]) => (
-        <section key={game} className="space-y-2.5">
-          <SectionHeader title={game.toUpperCase()} meta={items.length} />
+      <p className="text-xs text-fg-subtle">
+        {bi('这些设置在下次刷卡登录游戏时生效。', 'Changes apply the next time you log in on a cabinet.')}
+      </p>
+      {grouped.map(([group, items]) => (
+        <section key={group} className="space-y-2.5">
+          <SectionHeader title={groupLabel(group, bi)} />
+
+          {group === 'chu3-matching' && presets.length > 0 ? (
+            <div className="space-y-2 rounded-lg border border-border bg-surface px-4 py-3">
+              <label htmlFor="chu3-matching-preset" className="block text-xs font-medium text-fg">
+                {bi('选择匹配服务器', 'Pick a matching server')}
+              </label>
+              <Select
+                id="chu3-matching-preset"
+                value={activePreset?.id ?? (currentServer ? '__custom' : '')}
+                onChange={(e) => {
+                  const p = presets.find((x) => x.id === e.target.value)
+                  if (e.target.value === '') {
+                    setMutation.mutate([
+                      { key: 'chusanMatchingServer', value: '' },
+                      { key: 'chusanMatchingReflector', value: '' },
+                    ])
+                  } else if (p) {
+                    setMutation.mutate([
+                      { key: 'chusanMatchingServer', value: p.matching },
+                      { key: 'chusanMatchingReflector', value: p.reflector },
+                    ])
+                  }
+                }}
+                options={[
+                  { value: '', label: bi('不使用（默认）', 'None (default)') },
+                  ...presets.map((p) => ({ value: p.id, label: p.id })),
+                  ...(activePreset || !currentServer ? [] : [{ value: '__custom', label: bi('自定义', 'Custom') }]),
+                ]}
+              />
+              {activePreset ? (
+                <div className="flex flex-wrap gap-3 text-xs">
+                  <a href={activePreset.ui} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent hover:underline">
+                    {bi('房间列表', 'Room list')} <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a href={activePreset.guide} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent hover:underline">
+                    {bi('使用说明', 'Guide')} <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="divide-y divide-border rounded-lg border border-border bg-surface">
             {items.map((opt) => {
-              const isBool = opt.type === 'boolean' || typeof opt.value === 'boolean'
-              const currentDraft = drafts[opt.key] ?? String(opt.value ?? '')
+              const named = settingLabel(opt.key, bi)
+              const label = named.label === opt.key && opt.title ? opt.title : named.label
+              const hint = named.hint
+              const isBool = isBoolType(opt)
+              const saved = String(opt.value ?? '')
+              const currentDraft = drafts[opt.key] ?? saved
+              const dirty = currentDraft !== saved
+              const inputId = `gs-${opt.key}`
               return (
-                <div
-                  key={opt.key}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-xs text-fg truncate">{opt.key}</span>
-                    <Badge tone="neutral">{opt.type}</Badge>
-                  </div>
+                <div key={opt.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <label htmlFor={inputId} className="min-w-0 flex-1">
+                    <span className="block text-sm text-fg">{label}</span>
+                    {hint ? <span className="block text-xs text-fg-subtle">{hint}</span> : null}
+                  </label>
 
-                  {isBool ? (
+                  {opt.options && opt.options.length > 0 ? (
+                    <Select
+                      id={inputId}
+                      className="h-8 w-44 text-xs"
+                      value={saved}
+                      disabled={opt.locked || setMutation.isPending}
+                      onChange={(e) => setMutation.mutate([{ key: opt.key, value: e.target.value }])}
+                      options={opt.options.map((o) => ({ value: String(o), label: String(o) }))}
+                    />
+                  ) : isBool ? (
                     <Switch
-                      checked={Boolean(opt.value)}
-                      onCheckedChange={(v) =>
-                        setMutation.mutate({ key: opt.key, value: String(v) })
-                      }
+                      id={inputId}
+                      label={label}
+                      checked={opt.value === true || saved === 'true'}
+                      disabled={opt.locked || setMutation.isPending}
+                      onCheckedChange={(v) => setMutation.mutate([{ key: opt.key, value: String(v) }])}
                     />
                   ) : (
-                    <div className="flex items-center gap-1.5">
+                    <form
+                      className="flex items-center gap-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        if (dirty) setMutation.mutate([{ key: opt.key, value: currentDraft }])
+                      }}
+                    >
                       <Input
-                        className="h-8 w-36 font-mono text-xs"
-                        type={opt.type === 'number' ? 'number' : 'text'}
+                        id={inputId}
+                        className="h-8 w-44 font-mono text-xs"
+                        type={isIntType(opt) ? 'number' : 'text'}
+                        disabled={opt.locked}
                         value={currentDraft}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [opt.key]: e.target.value }))
-                        }
+                        onChange={(e) => setDrafts((prev) => ({ ...prev, [opt.key]: e.target.value }))}
                       />
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        loading={setMutation.isPending}
-                        onClick={() =>
-                          setMutation.mutate({ key: opt.key, value: currentDraft })
-                        }
-                      >
+                      <Button type="submit" variant={dirty ? 'primary' : 'outline'} size="xs" disabled={!dirty} loading={setMutation.isPending && dirty}>
                         {t('common.save')}
                       </Button>
-                    </div>
+                    </form>
                   )}
                 </div>
               )

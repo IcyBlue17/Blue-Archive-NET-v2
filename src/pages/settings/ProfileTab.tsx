@@ -6,6 +6,7 @@ import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type { AllNetRegionsResp } from '@/api/types'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
+import { Avatar } from '@/components/Avatar'
 import {
   Button,
   ConfirmDialog,
@@ -27,10 +28,12 @@ export function ProfileTab() {
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
   const [profileLocation, setProfileLocation] = useState(user?.profileLocation ?? '')
   const [profileBio, setProfileBio] = useState(user?.profileBio ?? '')
-  const [country, setCountry] = useState(user?.country ?? 'JPN')
-  const [regionId, setRegionId] = useState(user?.region ?? '13')
+  // Empty means "not set": don't pretend everyone lives in Tokyo.
+  const [country, setCountry] = useState(user?.country ?? '')
+  const [regionId, setRegionId] = useState(user?.region ?? '')
   const [optOut, setOptOut] = useState(Boolean(user?.optOutOfLeaderboard))
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
 
   const regionsQuery = useQuery({
     queryKey: ['allnet', 'regions'],
@@ -40,18 +43,20 @@ export function ProfileTab() {
 
   const saveProfileMutation = useMutation({
     mutationFn: async () => {
-      const updates: Array<[string, string]> = [
-        ['displayName', displayName.trim()],
-        ['profileLocation', profileLocation.trim()],
-        ['profileBio', profileBio.trim()],
-        ['country', country],
-        ['optOutOfLeaderboard', String(optOut)],
+      // Only send what changed; one request per field is what /user/setting accepts.
+      const updates: Array<[string, string, string]> = [
+        ['displayName', displayName.trim(), user?.displayName ?? ''],
+        ['profileLocation', profileLocation.trim(), user?.profileLocation ?? ''],
+        ['profileBio', profileBio.trim(), user?.profileBio ?? ''],
+        ['country', country, user?.country ?? ''],
+        ['optOutOfLeaderboard', String(optOut), String(Boolean(user?.optOutOfLeaderboard))],
       ]
-      for (const [key, value] of updates) {
-        await apiV2('/api/v2/user/setting', { query: { key, value } })
+      for (const [key, value, before] of updates) {
+        if (value === before) continue
+        await apiV2('/api/v2/user/setting', { form: { key, value } })
       }
-      if (regionId) {
-        await apiV2('/api/v2/user/change-region', { query: { regionId } })
+      if (regionId && regionId !== (user?.region ?? '')) {
+        await apiV2('/api/v2/user/change-region', { form: { regionId } })
       }
     },
     onSuccess: async () => {
@@ -102,9 +107,13 @@ export function ProfileTab() {
     saveProfileMutation.mutate()
   }
 
-  const countryOptions = (regionsQuery.data?.countries ?? [{ code: 'JPN', name: 'Japan' }]).map(
-    (c) => ({ value: c.code, label: `${c.code} · ${c.name}` }),
-  )
+  const countryOptions = [
+    { value: '', label: bi('未设置', 'Not set') },
+    ...(regionsQuery.data?.countries ?? []).map((c) => ({ value: c.code, label: `${c.name} (${c.code})` })),
+  ]
+  if (country && !countryOptions.some((o) => o.value === country)) {
+    countryOptions.push({ value: country, label: country })
+  }
   const regionList = regionsQuery.data?.regions?.[country] ?? []
 
   return (
@@ -112,17 +121,7 @@ export function ProfileTab() {
       {/* Avatar */}
       <section className="flex items-center justify-between gap-4 pb-6 border-b border-border">
         <div className="flex items-center gap-3.5">
-          {user?.profilePicture ? (
-            <img
-              src={user.profilePicture}
-              alt={user.displayName}
-              className="h-12 w-12 rounded-full object-cover border border-border"
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-subtle border border-border text-sm font-semibold uppercase">
-              {(user?.displayName ?? 'U').slice(0, 2)}
-            </span>
-          )}
+          <Avatar src={user?.profilePicture} name={user?.displayName || user?.username} size="lg" />
           <div>
             <div className="text-sm font-medium text-fg">{bi('头像', 'Avatar')}</div>
             <div className="text-xs text-fg-subtle">PNG / JPG / WebP</div>
@@ -132,8 +131,9 @@ export function ProfileTab() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp"
             className="hidden"
+            aria-label={bi('选择头像图片', 'Choose avatar image')}
             onChange={handleFileChange}
           />
           <Button
@@ -186,8 +186,7 @@ export function ProfileTab() {
               onChange={(e) => {
                 const next = e.target.value
                 setCountry(next)
-                const first = regionsQuery.data?.regions?.[next]?.[0]
-                if (first) setRegionId(String(first.id))
+                setRegionId('')
               }}
               options={countryOptions}
             />
@@ -198,13 +197,26 @@ export function ProfileTab() {
                 id="prof-region"
                 value={regionId}
                 onChange={(e) => setRegionId(e.target.value)}
-                options={regionList.map((r) => ({ value: String(r.id), label: r.name }))}
+                options={[
+                  { value: '', label: bi('未设置', 'Not set') },
+                  ...regionList.map((r) => ({ value: String(r.id), label: r.name })),
+                ]}
               />
             ) : (
-              <Input
+              <Select
                 id="prof-region"
-                value={regionId}
-                onChange={(e) => setRegionId(e.target.value)}
+                value=""
+                disabled
+                options={[
+                  {
+                    value: '',
+                    label: regionsQuery.isLoading
+                      ? t('common.loading')
+                      : country
+                        ? bi('该国家/地区没有可选地区', 'No regions for this country')
+                        : bi('请先选择国家/地区', 'Pick a country first'),
+                  },
+                ]}
               />
             )}
           </Field>
@@ -213,8 +225,11 @@ export function ProfileTab() {
         <div className="flex items-center justify-between gap-3 py-2">
           <span className="text-xs font-medium text-fg-muted">
             {bi('隐藏排行榜排名', 'Opt out of leaderboards')}
+            <span className="block font-normal text-fg-subtle">
+              {bi('开启后你不会出现在全服排行榜里。', 'You will not appear on the server leaderboards.')}
+            </span>
           </span>
-          <Switch checked={optOut} onCheckedChange={setOptOut} />
+          <Switch checked={optOut} onCheckedChange={setOptOut} label={bi('隐藏排行榜排名', 'Opt out of leaderboards')} />
         </div>
 
         <div className="flex justify-end pt-2">
@@ -240,17 +255,38 @@ export function ProfileTab() {
 
       <ConfirmDialog
         open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
+        onClose={() => {
+          setDeleteOpen(false)
+          setDeleteConfirm('')
+        }}
         onConfirm={() => deleteAccountMutation.mutate()}
+        confirmDisabled={deleteConfirm.trim() !== user?.username}
         title={bi('确认删除账号', 'Delete Account')}
         confirmLabel={t('common.delete')}
         cancelLabel={t('common.cancel')}
         danger
         loading={deleteAccountMutation.isPending}
       >
-        <p className="text-xs text-fg-muted">
-          {bi('此操作不可撤销。', 'This action cannot be undone.')}
-        </p>
+        <div className="space-y-3">
+          <p className="text-xs text-fg-muted">
+            {bi(
+              '账号、已绑定的卡片和所有游戏存档都会被永久删除，无法恢复。',
+              'Your account, linked cards and every game save will be permanently deleted. This cannot be undone.',
+            )}
+          </p>
+          <Field
+            label={bi(`输入你的用户名 ${user?.username ?? ''} 以确认`, `Type your username ${user?.username ?? ''} to confirm`, `確認のためユーザー名 ${user?.username ?? ''} を入力してください`)}
+            htmlFor="delete-confirm"
+          >
+            <Input
+              id="delete-confirm"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </Field>
+        </div>
       </ConfirmDialog>
     </div>
   )

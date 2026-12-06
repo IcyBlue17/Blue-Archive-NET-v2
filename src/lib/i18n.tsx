@@ -1,7 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { siteConfig } from './config'
+import { setErrorLocale } from './errors'
+import { JA_BY_EN } from './i18n.ja'
 
-export type Locale = 'zh' | 'en'
+export type Locale = 'zh' | 'en' | 'ja'
+
+export const LOCALES: { id: Locale; label: string; short: string }[] = [
+  { id: 'zh', label: '简体中文', short: '中' },
+  { id: 'en', label: 'English', short: 'EN' },
+  { id: 'ja', label: '日本語', short: '日' },
+]
 
 const STORAGE_KEY = 'banet-lang'
 
@@ -18,6 +26,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     'nav.settings': '设置',
     'nav.rankings': '排行榜',
     'nav.profile': '个人主页',
+    'nav.setup': '接入配置',
     // Admin nav
     'admin.dashboard': '总览',
     'admin.users': '用户',
@@ -47,6 +56,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     'auth.resetPassword': '重置密码',
     'auth.confirmEmail': '验证邮箱',
     'auth.email': '邮箱',
+    'auth.emailOrUsername': '邮箱或用户名',
     'auth.username': '用户名',
     'auth.password': '密码',
     'auth.passkey': '通行密钥登录',
@@ -116,6 +126,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     'nav.settings': 'Settings',
     'nav.rankings': 'Rankings',
     'nav.profile': 'Profile',
+    'nav.setup': 'Setup',
     // Admin nav
     'admin.dashboard': 'Dashboard',
     'admin.users': 'Users',
@@ -145,6 +156,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     'auth.resetPassword': 'Reset password',
     'auth.confirmEmail': 'Confirm email',
     'auth.email': 'Email',
+    'auth.emailOrUsername': 'Email or username',
     'auth.username': 'Username',
     'auth.password': 'Password',
     'auth.passkey': 'Sign in with Passkey',
@@ -202,6 +214,106 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     'metric.joined': 'Joined',
     'metric.playTime': 'Play time',
   },
+  ja: {
+    // Navigation
+    'nav.overview': '概要',
+    'nav.games': 'ゲーム',
+    'nav.account': 'アカウント',
+    'nav.admin': '管理',
+    'nav.cards': 'カードとブリッジ',
+    'nav.arcades': '店舗',
+    'nav.transfer': 'データ移行',
+    'nav.settings': '設定',
+    'nav.rankings': 'ランキング',
+    'nav.profile': 'プロフィール',
+    'nav.setup': '接続設定',
+    // Admin nav
+    'admin.dashboard': '概要',
+    'admin.users': 'ユーザー',
+    'admin.cards': 'カード',
+    'admin.sessions': 'セッション',
+    'admin.keychips': 'キーチップ',
+    'admin.arcades': '店舗とポリシー',
+    'admin.moderation': '審査',
+    'admin.audit': '監査ログ',
+    'admin.roles': 'ロールと権限',
+    'admin.allnet': 'ALL.Net',
+    'admin.chusan': 'CHUNITHM',
+    'admin.ongeki': 'O.N.G.E.K.I.',
+    // Game sub-nav
+    'game.summary': '概要',
+    'game.recent': '最近のプレイ',
+    'game.music': '楽曲スコア',
+    'game.ranking': 'ランキング',
+    'game.rivals': 'ライバル',
+    'game.social': 'チーム / サークル',
+    'game.collection': 'コレクションと進行度',
+    'game.options': 'ゲームオプション',
+    // Auth
+    'auth.signIn': 'ログイン',
+    'auth.signUp': '新規登録',
+    'auth.signOut': 'ログアウト',
+    'auth.resetPassword': 'パスワード再設定',
+    'auth.confirmEmail': 'メール確認',
+    'auth.email': 'メールアドレス',
+    'auth.emailOrUsername': 'メールアドレスまたはユーザー名',
+    'auth.username': 'ユーザー名',
+    'auth.password': 'パスワード',
+    'auth.passkey': 'パスキーでログイン',
+    'auth.forgotPassword': 'パスワードを忘れた場合',
+    'auth.noAccount': 'アカウントをお持ちでない方',
+    'auth.hasAccount': 'アカウントをお持ちの方',
+    // Common actions & states
+    'common.save': '保存',
+    'common.cancel': 'キャンセル',
+    'common.confirm': '確認',
+    'common.delete': '削除',
+    'common.edit': '編集',
+    'common.create': '作成',
+    'common.add': '追加',
+    'common.remove': '削除',
+    'common.search': '検索',
+    'common.refresh': '更新',
+    'common.reset': 'リセット',
+    'common.close': '閉じる',
+    'common.back': '戻る',
+    'common.copy': 'コピー',
+    'common.copied': 'コピーしました',
+    'common.loading': '読み込み中',
+    'common.empty': 'データがありません',
+    'common.error': '読み込みに失敗しました',
+    'common.all': 'すべて',
+    'common.status': '状態',
+    'common.actions': '操作',
+    'common.online': 'オンライン',
+    'common.offline': 'オフライン',
+    'common.enabled': '有効',
+    'common.disabled': '無効',
+    'common.pending': '保留中',
+    'common.approved': '承認済み',
+    'common.rejected': '却下',
+    'common.banned': '凍結済み',
+    'common.active': '有効',
+    'common.reason': '理由',
+    'common.demoMode': 'デモモード',
+    'common.demoReset': 'デモデータをリセット',
+    'common.demoResetDone': 'デモデータをリセットしました',
+    'common.prev': '前へ',
+    'common.next': '次へ',
+    // Metrics
+    'metric.rating': 'Rating',
+    'metric.highest': '最高',
+    'metric.rank': '順位',
+    'metric.plays': 'プレイ回数',
+    'metric.accuracy': '達成率',
+    'metric.score': 'スコア',
+    'metric.fc': 'Full Combo',
+    'metric.ap': 'All Perfect',
+    'metric.aj': 'All Justice',
+    'metric.lastSeen': '最終プレイ',
+    'metric.joined': '登録日',
+    'metric.playTime': '総プレイ時間',
+  },
 }
 
 interface I18nContextValue {
@@ -209,7 +321,11 @@ interface I18nContextValue {
   setLocale: (locale: Locale) => void
   toggleLocale: () => void
   t: (key: string, fallback?: string) => string
-  bi: (zh: string, en: string) => string
+  /**
+   * Inline bilingual text. Japanese comes from the third argument, else from
+   * the central English→Japanese table in `i18n.ja.ts`, else English.
+   */
+  bi: (zh: string, en: string, ja?: string) => string
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null)
@@ -217,15 +333,22 @@ const I18nContext = createContext<I18nContextValue | null>(null)
 function readInitialLocale(): Locale {
   if (typeof window === 'undefined') return siteConfig.app?.defaultLocale ?? 'zh'
   const stored = window.localStorage.getItem(STORAGE_KEY)
-  if (stored === 'zh' || stored === 'en') return stored
+  if (stored === 'zh' || stored === 'en' || stored === 'ja') return stored
+  const nav = window.navigator?.language?.toLowerCase() ?? ''
+  if (!window.localStorage.getItem(STORAGE_KEY) && nav.startsWith('ja')) return 'ja'
   return siteConfig.app?.defaultLocale ?? 'zh'
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(readInitialLocale)
+  const [locale, setLocaleState] = useState<Locale>(() => {
+    const initial = readInitialLocale()
+    setErrorLocale(initial)
+    return initial
+  })
 
   useEffect(() => {
-    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja' : 'en'
+    setErrorLocale(locale)
   }, [locale])
 
   const value = useMemo<I18nContextValue>(() => {
@@ -233,9 +356,15 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       setLocaleState(next)
       window.localStorage.setItem(STORAGE_KEY, next)
     }
-    const toggleLocale = () => setLocale(locale === 'zh' ? 'en' : 'zh')
-    const t = (key: string, fallback?: string) => MESSAGES[locale][key] ?? fallback ?? key
-    const bi = (zh: string, en: string) => (locale === 'zh' ? zh : en)
+    const order: Locale[] = ['zh', 'en', 'ja']
+    const toggleLocale = () => setLocale(order[(order.indexOf(locale) + 1) % order.length])
+    const t = (key: string, fallback?: string) =>
+      MESSAGES[locale][key] ?? (locale === 'ja' ? MESSAGES.en[key] : undefined) ?? fallback ?? key
+    const bi = (zh: string, en: string, ja?: string) => {
+      if (locale === 'zh') return zh
+      if (locale === 'ja') return ja ?? JA_BY_EN[en] ?? en
+      return en
+    }
     return { locale, setLocale, toggleLocale, t, bi }
   }, [locale])
 

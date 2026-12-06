@@ -308,7 +308,7 @@ export function FriendsPage({
                       />
                       <div>
                         <div className="text-sm font-medium text-fg">{r.userName}</div>
-                        <div className="text-[11px] font-mono text-fg-subtle">@{r.username}</div>
+                        <div className="text-[11px] text-fg-subtle">@{r.username}</div>
                       </div>
                     </div>
                   </TableCell>

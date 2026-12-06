@@ -205,7 +205,7 @@ export function AdminCardsPage() {
       <Dialog
         open={detailId !== null}
         onClose={() => setDetailId(null)}
-        title={detailId ? bi(`卡片详情 #${detailId}`, `Card #${detailId}`) : ''}
+        title={detailId ? bi(`卡片详情 #${detailId}`, `Card #${detailId}`, `カード #${detailId}`) : ''}
         size="lg"
       >
         {detailQuery.isLoading ? (
@@ -277,8 +277,8 @@ export function AdminCardsPage() {
         onClose={() => setBanTarget(null)}
         title={
           banTarget?.rankingBanned
-            ? bi(`解除榜单封禁 #${banTarget.id}`, `Lift ranking ban #${banTarget.id}`)
-            : bi(`封禁排行榜 #${banTarget?.id ?? ''}`, `Ban card from rankings #${banTarget?.id ?? ''}`)
+            ? bi(`解除榜单封禁 #${banTarget.id}`, `Lift ranking ban #${banTarget.id}`, `ランキング除外を解除 #${banTarget.id}`)
+            : bi(`封禁排行榜 #${banTarget?.id ?? ''}`, `Ban card from rankings #${banTarget?.id ?? ''}`, `カードをランキングから除外 #${banTarget?.id ?? ''}`)
         }
         action="card.ban"
         target={banTarget ? String(banTarget.id) : undefined}
@@ -302,7 +302,7 @@ export function AdminCardsPage() {
       <DangerConfirm
         open={unbindTarget !== null}
         onClose={() => setUnbindTarget(null)}
-        title={bi(`解绑卡片 #${unbindTarget?.id ?? ''}`, `Unbind card #${unbindTarget?.id ?? ''}`)}
+        title={bi(`解绑卡片 #${unbindTarget?.id ?? ''}`, `Unbind card #${unbindTarget?.id ?? ''}`, `カードの紐付けを解除 #${unbindTarget?.id ?? ''}`)}
         action="card.unbind"
         target={unbindTarget ? String(unbindTarget.id) : undefined}
         onExecute={async ({ confirmToken, reason }) => {
@@ -323,7 +323,7 @@ export function AdminCardsPage() {
         open={rebindTarget !== null}
         onClose={() => setRebindTarget(null)}
         onConfirm={handleRebind}
-        title={bi(`重绑卡片 #${rebindTarget?.id ?? ''}`, `Rebind card #${rebindTarget?.id ?? ''}`)}
+        title={bi(`重绑卡片 #${rebindTarget?.id ?? ''}`, `Rebind card #${rebindTarget?.id ?? ''}`, `カードを再紐付け #${rebindTarget?.id ?? ''}`)}
         confirmLabel={bi('重绑', 'Rebind')}
         cancelLabel={t('common.cancel')}
         loading={rebindLoading}

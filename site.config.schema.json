@@ -15,8 +15,8 @@
         "title": { "type": "string", "default": "Blue Archive NET" },
         "description": { "type": "string", "default": "SorutoDX Arcade Network Portal" },
         "favicon": { "type": "string", "default": "https://cdn.icyblue.ink/favicon.png" },
-        "logoPath": { "type": "string", "default": "/blue-archive-logo.png" },
-        "markPath": { "type": "string", "default": "/favicon.png" },
+        "logoPath": { "type": "string", "default": "", "description": "Full logo image shown instead of the mark + name in the header. Empty = mark + name." },
+        "markPath": { "type": "string", "default": "", "description": "Square mark shown next to the site name. Empty = built-in icon." },
         "defaultLocale": { "type": "string", "enum": ["zh", "en"], "default": "zh" },
         "defaultTheme": { "type": "string", "enum": ["system", "light", "dark"], "default": "system" }
       }
@@ -78,11 +78,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "sentryDsn": { "type": "string", "default": "" },
-        "sentryTracesSampleRate": { "type": "number", "minimum": 0, "maximum": 1, "default": 1.0 },
         "umamiScriptUrl": { "type": "string", "default": "" },
-        "umamiWebsiteId": { "type": "string", "default": "" },
-        "vercelAnalytics": { "type": "boolean", "default": false }
+        "umamiWebsiteId": { "type": "string", "default": "" }
       }
     },
     "matching": {

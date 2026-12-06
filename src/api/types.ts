@@ -687,6 +687,11 @@ export interface GameOption {
   value: string | number | boolean | null
   type: string
   game: string
+  /** SorutoDX extras: a display title, a fixed list of choices, and a read-only flag. */
+  title?: string
+  input?: string
+  options?: Array<string | number>
+  locked?: boolean
 }
 
 // ─── 5. SorutoDX Places & Moderation ──────────────────────────────────────────

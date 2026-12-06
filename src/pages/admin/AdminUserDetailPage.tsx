@@ -278,12 +278,12 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
         onClose={() => setAction(null)}
         title={
           action === 'ban'
-            ? bi(`封禁 @${u.username}`, `Ban @${u.username}`)
+            ? bi(`封禁 @${u.username}`, `Ban @${u.username}`, `@${u.username} を BAN`)
             : action === 'unban'
-              ? bi(`解封 @${u.username}`, `Unban @${u.username}`)
+              ? bi(`解封 @${u.username}`, `Unban @${u.username}`, `@${u.username} の BAN を解除`)
               : action === 'kick'
-                ? bi(`踢出 @${u.username}`, `Kick @${u.username}`)
-                : bi(`软删除 @${u.username}`, `Soft-delete @${u.username}`)
+                ? bi(`踢出 @${u.username}`, `Kick @${u.username}`, `@${u.username} を切断`)
+                : bi(`软删除 @${u.username}`, `Soft-delete @${u.username}`, `@${u.username} を論理削除`)
         }
         action={action ? `user.${action}` : 'user.action'}
         target={String(u.auId)}

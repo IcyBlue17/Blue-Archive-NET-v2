@@ -11,7 +11,7 @@ export interface SiteConfig {
     favicon: string
     logoPath: string
     markPath: string
-    defaultLocale: 'zh' | 'en'
+    defaultLocale: 'zh' | 'en' | 'ja'
     defaultTheme: 'light' | 'dark' | 'system'
   }
   api: {
@@ -28,6 +28,12 @@ export interface SiteConfig {
   assets: {
     imageHost: string
     imageAuth: boolean
+    imageCookieName?: string
+    imageCookieDomain?: string
+    imageCookiePath?: string
+    imageCookieSameSite?: 'Lax' | 'Strict' | 'None'
+    imageCookieSecure?: boolean
+    imageCookieMaxAge?: number
     chu3Base: string
     on9Base: string
     mai2Base: string
@@ -40,6 +46,13 @@ export interface SiteConfig {
     telegram: string
     qq: string
     github: string
+  }
+  analytics?: {
+    umamiScriptUrl?: string
+    umamiWebsiteId?: string
+  }
+  matching?: {
+    chu3?: Array<{ id: string; ui: string; guide: string; matching: string; reflector: string }>
   }
   features: {
     sorutoSdx: boolean
@@ -57,6 +70,29 @@ export const API_HOST: string = (
   siteConfig.api?.host?.trim() ||
   ''
 ).replace(/\/$/, '')
+
+/**
+ * Host for public static game data (`/d/{game}/00/all-music.json` etc.).
+ * SorutoDX does not serve these files, so they come from `api.dataHost`
+ * (AquaDX's public CDN by default) and fall back to the API host.
+ */
+export const DATA_HOST: string = (
+  import.meta.env.VITE_DATA_HOST?.trim() ||
+  siteConfig.api?.dataHost?.trim() ||
+  API_HOST
+).replace(/\/$/, '')
+
+/** Cloudflare Turnstile site key from `auth.turnstileSiteKey`; empty means captcha is off. */
+export const TURNSTILE_SITE_KEY: string =
+  import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || siteConfig.auth?.turnstileSiteKey?.trim() || ''
+
+/** Default game server address shown in the setup guide. */
+export function defaultServerHost(): string {
+  const configured = siteConfig.connection?.primary?.trim()
+  if (configured) return configured
+  if (typeof window !== 'undefined') return window.location.hostname
+  return ''
+}
 
 export const BUILD_INFO =
   typeof __BUILD_INFO__ !== 'undefined'

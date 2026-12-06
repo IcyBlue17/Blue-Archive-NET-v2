@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Activity,
@@ -85,7 +85,9 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
         ) : null}
       </div>
 
-      {children ?? <Outlet />}
+      {children ?? <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>}
     </div>
   )
 }

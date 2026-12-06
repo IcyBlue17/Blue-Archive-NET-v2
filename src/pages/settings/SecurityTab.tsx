@@ -85,7 +85,7 @@ export function SecurityTab() {
   const passwordMutation = useMutation({
     mutationFn: () =>
       apiV2('/api/v2/user/setting', {
-        query: { key: 'pwHash', value: newPassword },
+        form: { key: 'pwHash', value: newPassword },
       }),
     onSuccess: () => {
       setNewPassword('')

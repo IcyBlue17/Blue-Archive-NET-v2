@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { startAuthentication } from '@simplewebauthn/browser'
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser'
@@ -8,7 +8,9 @@ import { apiV2, ApiError } from '@/api/client'
 import { API_HOST, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
-import { Badge, Button, Field, Input, toast } from '@/components/ui'
+import { Badge, Button, Field, FormAlert, Input, toast } from '@/components/ui'
+import { Turnstile, type TurnstileHandle } from '@/components/Turnstile'
+import { TURNSTILE_SITE_KEY } from '@/lib/config'
 
 function extractOAuthProviders(raw: unknown): string[] {
   if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string')
@@ -32,7 +34,14 @@ export function LoginPage() {
   const { setToken } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const redirectTo = searchParams.get('redirect') || '/'
+  const rawRedirect = searchParams.get('redirect') || '/'
+  // Only same-site paths, never `//evil.example` or absolute URLs.
+  const redirectTo = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
+  const location = useLocation()
+  const registered = (location.state as { registered?: 'email' | 'login' } | null)?.registered
+  const [formError, setFormError] = useState('')
+  const [captcha, setCaptcha] = useState('')
+  const turnstileRef = useRef<TurnstileHandle>(null)
 
   const [email, setEmail] = useState(IS_MOCK_DEMO ? 'sora@banet.demo' : '')
   const [password, setPassword] = useState(IS_MOCK_DEMO ? 'demo-pass-1234' : '')
@@ -50,12 +59,12 @@ export function LoginPage() {
   const loginMutation = useMutation({
     mutationFn: () =>
       apiV2<{ token: string }>('/api/v2/user/login', {
-        query: { email: email.trim(), password, turnstile: '' },
+        form: { email: email.trim(), password, turnstile: captcha },
         noAuth: true,
       }),
     onSuccess: (res) => {
       if (!res?.token) {
-        toast.error(bi('登录失败', 'Sign in failed'))
+        setFormError(bi('登录失败', 'Sign in failed'))
         return
       }
       setToken(res.token)
@@ -63,7 +72,8 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true })
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : bi('登录失败', 'Sign in failed'))
+      setFormError(err instanceof ApiError ? err.message : bi('登录失败', 'Sign in failed'))
+      turnstileRef.current?.reset()
     },
   })
 
@@ -85,7 +95,7 @@ export function LoginPage() {
     },
     onSuccess: (res) => {
       if (!res?.token) {
-        toast.error(bi('通行密钥验证失败', 'Passkey verification failed'))
+        setFormError(bi('通行密钥验证失败', 'Passkey verification failed'))
         return
       }
       setToken(res.token)
@@ -93,13 +103,20 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true })
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : bi('通行密钥登录失败', 'Passkey sign in failed'))
+      // The user closing the browser prompt is not an error worth shouting about.
+      if (err instanceof Error && err.name === 'NotAllowedError') return
+      setFormError(err instanceof Error ? err.message : bi('通行密钥登录失败', 'Passkey sign in failed'))
     },
   })
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
+    setFormError('')
     if (!email.trim() || !password) return
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setFormError(bi('请先完成人机验证', 'Please complete the captcha first', '先に認証を完了してください'))
+      return
+    }
     loginMutation.mutate()
   }
 
@@ -121,12 +138,20 @@ export function LoginPage() {
         {IS_MOCK_DEMO ? <Badge tone="success">{t('common.demoMode')}</Badge> : null}
       </div>
 
+      {registered ? (
+        <div role="status" className="rounded-md border border-success/30 bg-success-subtle px-3 py-2 text-xs text-success">
+          {registered === 'email'
+            ? bi('注册成功。验证邮件已发出，请点击邮件里的链接后再登录。', 'Account created. We sent a confirmation email; open the link in it, then sign in.', '登録しました。確認メールのリンクを開いてからログインしてください。')
+            : bi('注册成功，请登录。若服务器开启了邮箱验证，请先点击验证邮件里的链接。', 'Account created. Please sign in. If this server requires email confirmation, open the link we sent first.', '登録しました。ログインしてください。メール確認が必要な場合は、先に確認メールのリンクを開いてください。')}
+        </div>
+      ) : null}
+
       <form onSubmit={handleSubmit} className="space-y-3.5">
-        <Field label={t('auth.email')} htmlFor="login-email" required>
+        <Field label={t('auth.emailOrUsername')} htmlFor="login-email" required>
           <Input
             id="login-email"
-            type="email"
-            autoComplete="email"
+            type="text"
+            autoComplete="username"
             leadingIcon={<Mail className="h-3.5 w-3.5" />}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -157,6 +182,9 @@ export function LoginPage() {
           </Link>
         </div>
 
+        <Turnstile ref={turnstileRef} onToken={setCaptcha} />
+        <FormAlert>{formError}</FormAlert>
+
         <Button type="submit" variant="primary" className="w-full" loading={loginMutation.isPending}>
           {t('auth.signIn')}
           <ArrowRight className="h-3.5 w-3.5" />
@@ -177,7 +205,10 @@ export function LoginPage() {
           variant="outline"
           className="w-full"
           loading={passkeyMutation.isPending}
-          onClick={() => passkeyMutation.mutate()}
+          onClick={() => {
+            setFormError('')
+            passkeyMutation.mutate()
+          }}
         >
           <KeyRound className="h-3.5 w-3.5" />
           {t('auth.passkey')}

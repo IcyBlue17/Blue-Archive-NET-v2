@@ -20,7 +20,7 @@ export function ChangePasswordPage() {
   const changeMutation = useMutation({
     mutationFn: () =>
       apiV2('/api/v2/user/change-password', {
-        query: { token: token.trim(), password },
+        form: { token: token.trim(), password },
         noAuth: true,
       }),
     onSuccess: () => {

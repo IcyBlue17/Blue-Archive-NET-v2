@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { apiSdx } from '@/api/client'
 import type { SdxDashboardResp } from '@/api/types'
+import { API_HOST } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { fmtDuration, fmtNumber, fmtRelative } from '@/lib/format'
 import {
@@ -71,7 +72,7 @@ export function AdminOverviewPage() {
     return [
       {
         module: g.module,
-        api: '—',
+        api: bi('（全部接口）', '(all endpoints)'),
         calls: g.calls ?? 0,
         errors: g.errors ?? 0,
         p50: undefined,
@@ -96,7 +97,7 @@ export function AdminOverviewPage() {
               <RefreshCw className="h-3.5 w-3.5" />
               {t('common.refresh')}
             </Button>
-            <Button size="sm" variant="primary" onClick={() => setReloadOpen(true)}>
+            <Button size="sm" variant="ghost" onClick={() => setReloadOpen(true)}>
               <RotateCw className="h-3.5 w-3.5" />
               {bi('重载配置', 'Reload Config')}
             </Button>
@@ -146,7 +147,21 @@ export function AdminOverviewPage() {
             </div>
             <div className="rounded-md bg-surface-subtle/60 px-3 py-2">
               <dt className="text-fg-subtle">Metrics</dt>
-              <dd className="mt-0.5 font-mono text-xs text-fg-muted truncate">{data.metricsPath}</dd>
+              <dd className="mt-0.5 font-mono text-xs truncate">
+                {data.metricsPath ? (
+                  <a
+                    href={`${API_HOST}${data.metricsPath}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-accent hover:underline"
+                    title={bi('Prometheus 指标（需要服务端允许访问）', 'Prometheus metrics (server must allow access)')}
+                  >
+                    {data.metricsPath}
+                  </a>
+                ) : (
+                  <span className="text-fg-subtle">—</span>
+                )}
+              </dd>
             </div>
           </dl>
         </Card>
@@ -336,7 +351,7 @@ export function AdminOverviewPage() {
             reason: reason || undefined,
             body: { reason: reason || undefined },
           })
-          toast.success(bi(`配置已重载 (${res.status})`, `Config reloaded (${res.status})`))
+          toast.success(bi(`配置已重载 (${res.status})`, `Config reloaded (${res.status})`, `設定を再読み込みしました（${res.status}）`))
           void qc.invalidateQueries({ queryKey: ['admin', 'dashboard'] })
         }}
       />

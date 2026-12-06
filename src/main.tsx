@@ -2,9 +2,37 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/index.css'
 import { App } from './App'
+import { siteConfig } from './lib/config'
+import { getToken, syncImageCookie } from './api/client'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+/** Optional Umami analytics from `analytics.umamiScriptUrl` / `umamiWebsiteId`. */
+function loadAnalytics() {
+  const src = siteConfig.analytics?.umamiScriptUrl?.trim()
+  const id = siteConfig.analytics?.umamiWebsiteId?.trim()
+  if (!src || !id || import.meta.env.DEV) return
+  const s = document.createElement('script')
+  s.defer = true
+  s.src = src
+  s.dataset.websiteId = id
+  document.head.appendChild(s)
+}
+
+async function boot() {
+  // Demo fixtures are loaded on demand so they never ship in a normal build.
+  if (import.meta.env.VITE_MOCK_DEMO === 'true' || import.meta.env.VITE_MOCK_DEMO === '1') {
+    const { installMock } = await import('./mock/install')
+    installMock()
+  } else {
+    loadAnalytics()
+    // Refresh the image-auth cookie for sessions that logged in before it existed.
+    const token = getToken()
+    if (token) syncImageCookie(token)
+  }
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+
+void boot()

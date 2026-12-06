@@ -485,7 +485,7 @@ export function AdminArcadesPage() {
                   <Switch
                     checked={policyForm.requireMachine}
                     onCheckedChange={(v) => setPolicyForm((p) => ({ ...p, requireMachine: v }))}
-                  />
+                  label={bi('要求已注册机台', 'Require Registered Machine')} />
                 </div>
                 <div className="flex items-center justify-between py-2.5">
                   <div>
@@ -495,7 +495,7 @@ export function AdminArcadesPage() {
                   <Switch
                     checked={policyForm.checkIp}
                     onCheckedChange={(v) => setPolicyForm((p) => ({ ...p, checkIp: v }))}
-                  />
+                  label={bi('检查机厅 IP', 'Check Arcade IP')} />
                 </div>
                 <div className="flex items-center justify-between py-2.5">
                   <div>
@@ -505,7 +505,7 @@ export function AdminArcadesPage() {
                   <Switch
                     checked={policyForm.strictIp}
                     onCheckedChange={(v) => setPolicyForm((p) => ({ ...p, strictIp: v }))}
-                  />
+                  label={bi('严格 IP 匹配', 'Strict IP Match')} />
                 </div>
               </div>
 
@@ -871,7 +871,7 @@ export function AdminArcadesPage() {
                         <span className="font-medium text-fg">
                           {mem.displayName || mem.username}
                         </span>
-                        <span className="font-mono text-xs text-fg-subtle">@{mem.username}</span>
+                        <span className="text-xs text-fg-subtle">@{mem.username}</span>
                       </div>
                     </TableCell>
                     <TableCell className="font-mono text-xs text-fg-subtle">#{mem.auId}</TableCell>
@@ -916,7 +916,7 @@ export function AdminArcadesPage() {
       <DangerConfirm
         open={deleteArcade !== null}
         onClose={() => setDeleteArcade(null)}
-        title={bi(`删除机厅 ${deleteArcade?.name ?? ''}`, `Delete Arcade ${deleteArcade?.name ?? ''}`)}
+        title={bi(`删除机厅 ${deleteArcade?.name ?? ''}`, `Delete Arcade ${deleteArcade?.name ?? ''}`, `店舗 ${deleteArcade?.name ?? ''} を削除`)}
         action="arcade.delete"
         target={deleteArcade ? String(deleteArcade.id) : undefined}
         onExecute={async ({ confirmToken, reason }) => {
@@ -938,7 +938,7 @@ export function AdminArcadesPage() {
       <DangerConfirm
         open={deleteMachine !== null}
         onClose={() => setDeleteMachine(null)}
-        title={bi(`删除机台 ${deleteMachine?.serial ?? ''}`, `Delete Machine ${deleteMachine?.serial ?? ''}`)}
+        title={bi(`删除机台 ${deleteMachine?.serial ?? ''}`, `Delete Machine ${deleteMachine?.serial ?? ''}`, `筐体 ${deleteMachine?.serial ?? ''} を削除`)}
         action="machine.delete"
         target={deleteMachine ? String(deleteMachine.id) : undefined}
         onExecute={async ({ confirmToken, reason }) => {

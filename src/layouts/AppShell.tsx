@@ -1,49 +1,43 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, Suspense } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import {
-  Activity,
   ArrowLeftRight,
   Building2,
   CreditCard,
-  Disc3,
-  FileClock,
-  Gamepad2,
   KeyRound,
-  Languages,
   LayoutDashboard,
   LogOut,
   Menu,
-  Monitor,
-  Moon,
-  Radio,
   RotateCcw,
   Settings,
   Shield,
-  ShieldAlert,
-  Sparkles,
-  Sun,
   Trophy,
-  UserCheck,
-  Users,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { GAMES, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
-import { useTheme } from '@/lib/theme'
+import { GAMES, IS_MOCK_DEMO } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/lib/auth'
 import { useStaggerReveal } from '@/lib/motion'
-import { resetMockState } from '@/mock/state'
+import { useUserGames } from '@/lib/useUserGames'
+import { usePageTitle } from '@/lib/usePageTitle'
+import { getMockBridge } from '@/mock/bridge'
+import { Avatar } from '@/components/Avatar'
 import { GameIcon } from '@/components/GameIcon'
-import { toast } from '@/components/ui'
+import { Brand } from '@/components/Brand'
+import { LanguageSelect, ThemeToggle } from '@/components/HeaderControls'
+import { PageSkeleton, toast } from '@/components/ui'
 
 interface NavItem {
   to: string
   label: string
   icon?: ReactNode
   end?: boolean
+  /** Rendered dimmed, e.g. a game the user has no save for. */
+  muted?: boolean
+  hint?: string
 }
 
 function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -52,12 +46,14 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
       to={item.to}
       end={item.end}
       onClick={onNavigate}
+      title={item.hint}
       className={({ isActive }) =>
         cn(
           'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
           isActive
             ? 'bg-surface-subtle text-fg'
             : 'text-fg-muted hover:bg-surface-subtle/60 hover:text-fg',
+          item.muted && !item.end && 'opacity-55',
         )
       }
     >
@@ -65,6 +61,9 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
         {item.icon}
       </span>
       <span className="truncate">{item.label}</span>
+      {item.hint && item.muted ? (
+        <span className="ml-auto shrink-0 text-[10px] font-normal text-fg-subtle">{item.hint}</span>
+      ) : null}
     </NavLink>
   )
 }
@@ -88,11 +87,12 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const sidebarRef = useRef<HTMLElement>(null)
   const drawerRef = useRef<HTMLElement>(null)
-  const { theme, cycleTheme } = useTheme()
-  const { locale, toggleLocale, t } = useI18n()
+  const { t, bi } = useI18n()
   const { user, isAuthenticated, isAdmin, logout } = useAuth()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const userGames = useUserGames()
+  usePageTitle()
 
   useStaggerReveal(sidebarRef, '[data-nav-section]', [])
 
@@ -120,37 +120,41 @@ export function AppShell() {
     { to: '/rankings', label: t('nav.rankings'), icon: <Trophy className="h-3.5 w-3.5" /> },
   ]
 
-  const gameNav: NavItem[] = GAMES.map((g) => ({
-    to: `/games/${g.id}`,
-    label: g.name,
-    icon: <GameIcon game={g.id} size={18} />,
-  }))
+  // Played games first (most recent first), unplayed ones dimmed at the bottom.
+  const played = userGames.played
+  const knowsSaves = isAuthenticated && userGames.isSuccess
+  const gameNav: NavItem[] = [...GAMES]
+    .sort((a, b) => {
+      const ia = played.indexOf(a.id)
+      const ib = played.indexOf(b.id)
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+    })
+    .map((g) => {
+      const noSave = knowsSaves && !played.includes(g.id)
+      return {
+        to: `/games/${g.id}`,
+        label: g.name,
+        icon: <GameIcon game={g.id} size={18} />,
+        muted: noSave,
+        hint: noSave ? bi('未游玩', 'No save') : undefined,
+      }
+    })
 
   const accountNav: NavItem[] = [
     { to: '/cards', label: t('nav.cards'), icon: <CreditCard className="h-3.5 w-3.5" /> },
     { to: '/arcades', label: t('nav.arcades'), icon: <Building2 className="h-3.5 w-3.5" /> },
-    { to: '/setup', label: locale === 'zh' ? '接入配置' : 'Setup', icon: <KeyRound className="h-3.5 w-3.5" /> },
+    { to: '/setup', label: t('nav.setup'), icon: <KeyRound className="h-3.5 w-3.5" /> },
     { to: '/transfer', label: t('nav.transfer'), icon: <ArrowLeftRight className="h-3.5 w-3.5" /> },
     { to: '/settings', label: t('nav.settings'), icon: <Settings className="h-3.5 w-3.5" /> },
   ]
 
+  // Admin sub-pages live in the admin layout's own tab bar; one sidebar entry is enough.
   const adminNav: NavItem[] = [
-    { to: '/admin', label: t('admin.dashboard'), icon: <Activity className="h-3.5 w-3.5" />, end: true },
-    { to: '/admin/users', label: t('admin.users'), icon: <Users className="h-3.5 w-3.5" /> },
-    { to: '/admin/cards', label: t('admin.cards'), icon: <CreditCard className="h-3.5 w-3.5" /> },
-    { to: '/admin/sessions', label: t('admin.sessions'), icon: <Radio className="h-3.5 w-3.5" /> },
-    { to: '/admin/keychips', label: t('admin.keychips'), icon: <KeyRound className="h-3.5 w-3.5" /> },
-    { to: '/admin/arcades', label: t('admin.arcades'), icon: <Building2 className="h-3.5 w-3.5" /> },
-    { to: '/admin/moderation', label: t('admin.moderation'), icon: <ShieldAlert className="h-3.5 w-3.5" /> },
-    { to: '/admin/audit', label: t('admin.audit'), icon: <FileClock className="h-3.5 w-3.5" /> },
-    { to: '/admin/roles', label: t('admin.roles'), icon: <UserCheck className="h-3.5 w-3.5" /> },
-    { to: '/admin/allnet', label: t('admin.allnet'), icon: <Shield className="h-3.5 w-3.5" /> },
-    { to: '/admin/chusan', label: t('admin.chusan'), icon: <Gamepad2 className="h-3.5 w-3.5" /> },
-    { to: '/admin/ongeki', label: t('admin.ongeki'), icon: <Sparkles className="h-3.5 w-3.5" /> },
+    { to: '/admin', label: t('nav.admin'), icon: <Shield className="h-3.5 w-3.5" /> },
   ]
 
   const handleResetDemo = () => {
-    resetMockState()
+    getMockBridge()?.reset()
     void qc.invalidateQueries()
     toast.success(t('common.demoResetDone'))
   }
@@ -160,24 +164,15 @@ export function AppShell() {
     navigate('/login')
   }
 
-  const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
-
   const sidebarContent = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
       <div className="flex h-12 items-center justify-between px-3 border-b border-border shrink-0">
-        <Link to="/" onClick={onNavigate} className="flex items-center gap-2 min-w-0">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-fg shrink-0">
-            <Disc3 className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-fg truncate">
-            {siteConfig.app?.name || 'Blue Archive NET'}
-          </span>
-        </Link>
+        <Brand onClick={onNavigate} />
         {onNavigate ? (
           <button
             type="button"
             onClick={onNavigate}
-            aria-label="Close menu"
+            aria-label={bi('关闭菜单', 'Close menu')}
             className="rounded-md p-1 text-fg-subtle hover:bg-surface-subtle hover:text-fg lg:hidden cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -185,12 +180,12 @@ export function AppShell() {
         ) : null}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2 py-2.5 space-y-1">
+      <nav aria-label={bi('主导航', 'Main navigation')} className="flex-1 overflow-y-auto px-2 py-2.5 space-y-1">
         <SidebarSection items={mainNav} onNavigate={onNavigate} />
         <SidebarSection title={t('nav.games')} items={gameNav} onNavigate={onNavigate} />
         <SidebarSection title={t('nav.account')} items={accountNav} onNavigate={onNavigate} />
         {isAdmin ? (
-          <SidebarSection title={t('nav.admin')} items={adminNav} onNavigate={onNavigate} />
+          <SidebarSection items={adminNav} onNavigate={onNavigate} />
         ) : null}
       </nav>
     </div>
@@ -198,6 +193,9 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-bg text-fg flex">
+      <a href="#main" className="skip-link">
+        {bi('跳到主要内容', 'Skip to content')}
+      </a>
       {/* Desktop Sidebar */}
       <aside
         ref={sidebarRef}
@@ -216,6 +214,12 @@ export function AppShell() {
         >
           <aside
             ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={bi('导航菜单', 'Navigation menu')}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setMobileOpen(false)
+            }}
             className="w-64 max-w-[80vw] bg-surface border-r border-border h-full"
           >
             {sidebarContent(() => setMobileOpen(false))}
@@ -230,11 +234,13 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
+              aria-label={bi('打开菜单', 'Open menu')}
+              aria-expanded={mobileOpen}
               className="rounded-md p-1.5 text-fg-muted hover:bg-surface-subtle hover:text-fg lg:hidden cursor-pointer"
             >
               <Menu className="h-4 w-4" />
             </button>
+            <Brand compact className="lg:hidden" />
 
             {IS_MOCK_DEMO ? (
               <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs">
@@ -253,43 +259,17 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggleLocale}
-              title="Language"
-              className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-surface-subtle hover:text-fg transition-colors cursor-pointer"
-            >
-              <Languages className="h-3.5 w-3.5" />
-              <span className="uppercase">{locale}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={cycleTheme}
-              title={`Theme: ${theme}`}
-              aria-label="Toggle theme"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface-subtle hover:text-fg transition-colors cursor-pointer"
-            >
-              <ThemeIcon className="h-3.5 w-3.5" />
-            </button>
+            <LanguageSelect />
+            <ThemeToggle />
 
             {isAuthenticated && user ? (
               <div className="ml-1 flex items-center gap-1 pl-2 border-l border-border">
                 <Link
                   to={`/u/${encodeURIComponent(user.username)}`}
+                  aria-label={`${t('nav.profile')}: ${user.displayName}`}
                   className="inline-flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-fg hover:bg-surface-subtle transition-colors"
                 >
-                  {user.profilePicture ? (
-                    <img
-                      src={user.profilePicture}
-                      alt={user.displayName}
-                      className="h-5 w-5 rounded-full object-cover border border-border"
-                    />
-                  ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-subtle text-[10px] font-semibold uppercase">
-                      {user.displayName.slice(0, 2)}
-                    </span>
-                  )}
+                  <Avatar src={user.profilePicture} name={user.displayName || user.username} size="xs" />
                   <span className="hidden sm:inline max-w-[120px] truncate">{user.displayName}</span>
                 </Link>
                 <button
@@ -313,8 +293,10 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
-          <Outlet />
+        <main id="main" tabIndex={-1} className="flex-1 w-full outline-none max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

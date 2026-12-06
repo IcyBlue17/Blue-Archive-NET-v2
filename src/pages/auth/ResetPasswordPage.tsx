@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react'
 import { apiV2, ApiError } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
-import { Button, Field, Input, toast } from '@/components/ui'
+import { Button, Field, FormAlert, Input, toast } from '@/components/ui'
+import { Turnstile, type TurnstileHandle } from '@/components/Turnstile'
+import { TURNSTILE_SITE_KEY } from '@/lib/config'
 import { ChangePasswordPage } from './ChangePasswordPage'
 
 export function ResetPasswordPage() {
@@ -14,11 +16,14 @@ export function ResetPasswordPage() {
 
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [captcha, setCaptcha] = useState('')
+  const turnstileRef = useRef<TurnstileHandle>(null)
 
   const resetMutation = useMutation({
     mutationFn: () =>
       apiV2('/api/v2/user/reset-password', {
-        query: { email: email.trim(), turnstile: '' },
+        form: { email: email.trim(), turnstile: captcha },
         noAuth: true,
       }),
     onSuccess: () => {
@@ -26,7 +31,8 @@ export function ResetPasswordPage() {
       toast.success(bi('重置邮件已发送', 'Reset email sent'))
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : bi('发送失败', 'Request failed'))
+      setFormError(err instanceof ApiError ? err.message : bi('发送失败', 'Request failed'))
+      turnstileRef.current?.reset()
     },
   })
 
@@ -36,7 +42,12 @@ export function ResetPasswordPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
+    setFormError('')
     if (!email.trim()) return
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setFormError(bi('请先完成人机验证', 'Please complete the captcha first', '先に認証を完了してください'))
+      return
+    }
     resetMutation.mutate()
   }
 
@@ -64,6 +75,8 @@ export function ResetPasswordPage() {
             />
           </Field>
 
+          <Turnstile ref={turnstileRef} onToken={setCaptcha} />
+          <FormAlert>{formError}</FormAlert>
           <Button type="submit" variant="primary" className="w-full" loading={resetMutation.isPending}>
             {bi('发送重置链接', 'Send reset link')}
           </Button>

@@ -88,10 +88,23 @@ export function Field({ label, htmlFor, error, hint, required, className, childr
       </label>
       {children}
       {error ? (
-        <p className="text-xs text-danger">{error}</p>
+        <p role="alert" className="text-xs text-danger">{error}</p>
       ) : hint ? (
         <p className="text-xs text-fg-subtle">{hint}</p>
       ) : null}
+    </div>
+  )
+}
+
+/** Inline error banner for form-level failures (shown next to the form, not as a toast). */
+export function FormAlert({ children, className }: { children?: ReactNode; className?: string }) {
+  if (!children) return null
+  return (
+    <div
+      role="alert"
+      className={cn('rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger', className)}
+    >
+      {children}
     </div>
   )
 }

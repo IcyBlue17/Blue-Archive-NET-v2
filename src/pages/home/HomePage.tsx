@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowUpRight,
   Building2,
+  Check,
   Clock,
   CreditCard,
   Gamepad2,
@@ -13,13 +14,17 @@ import {
   Trophy,
   User,
 } from 'lucide-react'
-import { apiV2, apiStatic } from '@/api/client'
-import type { CardSummary, GenericGamePlaylog, GenericGameSummary, MusicMeta } from '@/api/types'
-import { GAMES, type GameId, type GameMeta } from '@/lib/config'
+import { apiV2 } from '@/api/client'
+import type { GenericGamePlaylog, GenericGameSummary } from '@/api/types'
+import { GAMES, siteConfig, type GameId, type GameMeta } from '@/lib/config'
+import { useUserGames } from '@/lib/useUserGames'
+import { useMusicCatalog } from '@/pages/games/shared'
+import { CommunityLinks } from '@/components/CommunityLinks'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative, levelLabel } from '@/lib/format'
 import { useCountUp, usePageEnter, useStaggerReveal } from '@/lib/motion'
+import { Avatar } from '@/components/Avatar'
 import { GameIcon } from '@/components/GameIcon'
 import {
   Badge,
@@ -40,7 +45,7 @@ import {
 interface GameSummaryCardProps {
   game: GameMeta
   gData?: { name: string; rating: number; lastLogin?: string } | null
-  locale: 'zh' | 'en'
+  locale: 'zh' | 'en' | 'ja'
   noPlaysLabel: string
 }
 
@@ -94,14 +99,7 @@ export function HomePage() {
   const { bi, locale, t } = useI18n()
   const { user, isAuthenticated, isLoading } = useAuth()
 
-  const userGamesQuery = useQuery({
-    queryKey: ['home', 'user-games', user?.username],
-    queryFn: () =>
-      apiV2<CardSummary>('/api/v2/card/user-games', {
-        query: { username: user?.username },
-      }),
-    enabled: Boolean(user?.username),
-  })
+  const userGamesQuery = useUserGames()
 
   const keychipsQuery = useQuery({
     queryKey: ['settings', 'keychips'],
@@ -111,7 +109,9 @@ export function HomePage() {
 
   const summary = userGamesQuery.data
   const activeGames = GAMES.filter((g) => Boolean(summary?.[g.id]))
-  const primaryGame: GameId = activeGames[0]?.id ?? 'mai2'
+  // The game played most recently, not simply the first one in the list.
+  const primaryGame: GameId = userGamesQuery.played[0] ?? 'mai2'
+  const hasAnySave = userGamesQuery.played.length > 0
 
   const primarySummaryQuery = useQuery({
     queryKey: ['game', primaryGame, 'summary', user?.username],
@@ -119,17 +119,14 @@ export function HomePage() {
       apiV2<GenericGameSummary>(`/api/v2/game/${primaryGame}/user-summary`, {
         query: { username: user?.username },
       }),
-    enabled: Boolean(user?.username),
+    enabled: Boolean(user?.username) && hasAnySave,
   })
 
-  const musicCatalogQuery = useQuery({
-    queryKey: ['static', primaryGame, 'all-music'],
-    queryFn: () => apiStatic<Record<string, MusicMeta>>(`/d/${primaryGame}/00/all-music.json`),
-    staleTime: 600_000,
-    enabled: Boolean(user?.username),
-  })
+  const musicCatalogQuery = useMusicCatalog(primaryGame, Boolean(user?.username) && hasAnySave)
 
-  const cardCount = user?.cards?.length ?? 0
+  // The ghost card is the account's virtual card, not one the user tapped in.
+  const realCards = (user?.cards ?? []).filter((c) => !c.isGhost)
+  const cardCount = realCards.length
   const keychipCount = keychipsQuery.data?.keychips?.length ?? 0
   const primaryPlays = primarySummaryQuery.data?.plays
 
@@ -144,26 +141,53 @@ export function HomePage() {
   if (isLoading) return <PageSkeleton />
 
   if (!isAuthenticated || !user) {
+    const features = [
+      { icon: <Trophy className="h-4 w-4" />, title: bi('成绩与 Rating', 'Scores & rating'), body: bi('B35 / B30 构成、Rating 趋势、每首歌的最佳成绩。', 'Rating breakdown, trend chart and your best on every chart.') },
+      { icon: <Gamepad2 className="h-4 w-4" />, title: bi('四款游戏', 'Four games'), body: GAMES.map((g) => g.name).join(' · ') },
+      { icon: <CreditCard className="h-4 w-4" />, title: bi('卡片与存档', 'Cards & saves'), body: bi('绑卡、导入导出存档、自定义收藏品。', 'Link cards, import / export saves, edit collectibles.') },
+    ]
     return (
-      <div ref={pageRef} className="py-16">
-        <EmptyState
-          icon={<Gamepad2 className="h-7 w-7" />}
-          title={bi('登录后查看数据与成绩', 'Sign in to view your dashboard')}
-          action={
-            <div className="flex items-center gap-2">
-              <Link to="/login">
-                <Button variant="primary" size="sm">
-                  {t('auth.signIn')}
-                </Button>
-              </Link>
-              <Link to="/register">
-                <Button variant="outline" size="sm">
-                  {t('auth.signUp')}
-                </Button>
-              </Link>
+      <div ref={pageRef} className="mx-auto max-w-3xl space-y-8 py-10">
+        <div data-animate className="space-y-3 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-3xl">
+            {siteConfig.app?.name || 'Blue Archive NET'}
+          </h1>
+          <p className="mx-auto max-w-xl text-sm text-fg-muted">
+            {bi(
+              '音游私服的网页端：查看成绩、管理卡片和机台、修改游戏内设置。登录后即可看到你自己的数据。',
+              'The web portal for this arcade network: check your scores, manage cards and cabinets, and change in-game settings. Sign in to see your own data.',
+            )}
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <Link to="/login">
+              <Button variant="primary" size="sm">
+                {t('auth.signIn')}
+              </Button>
+            </Link>
+            <Link to="/register">
+              <Button variant="outline" size="sm">
+                {t('auth.signUp')}
+              </Button>
+            </Link>
+            <Link to="/rankings">
+              <Button variant="ghost" size="sm">
+                {t('nav.rankings')}
+              </Button>
+            </Link>
+          </div>
+        </div>
+        <div data-animate className="grid gap-3 sm:grid-cols-3">
+          {features.map((f) => (
+            <div key={f.title} className="rounded-lg border border-border bg-surface p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-fg">
+                <span className="text-fg-subtle">{f.icon}</span>
+                {f.title}
+              </div>
+              <p className="text-xs text-fg-muted">{f.body}</p>
             </div>
-          }
-        />
+          ))}
+        </div>
+        <CommunityLinks className="justify-center" />
       </div>
     )
   }
@@ -184,23 +208,13 @@ export function HomePage() {
       {/* Greeting Header */}
       <div data-animate className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3 min-w-0">
-          {user.profilePicture ? (
-            <img
-              src={user.profilePicture}
-              alt={user.displayName}
-              className="h-10 w-10 rounded-full object-cover border border-border shrink-0"
-            />
-          ) : (
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-subtle border border-border text-sm font-semibold uppercase text-fg shrink-0">
-              {user.displayName.slice(0, 2)}
-            </span>
-          )}
+          <Avatar src={user.profilePicture} name={user.displayName || user.username} size="md" />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-fg truncate">
-                {user.displayName}
+                {user.displayName || user.username}
               </h1>
-              <span className="text-xs font-mono text-fg-subtle">@{user.username}</span>
+              <span className="text-xs text-fg-subtle">@{user.username}</span>
               {user.country ? <Badge tone="neutral">{user.country}</Badge> : null}
             </div>
             <div className="mt-0.5 flex items-center gap-3 text-xs text-fg-subtle tabular-nums">
@@ -232,6 +246,49 @@ export function HomePage() {
         </div>
       </div>
 
+      {/* First-run checklist: shown until the user has a card and a save */}
+      {userGamesQuery.isSuccess && (!hasAnySave || cardCount === 0) ? (
+        <section data-animate className="rounded-lg border border-border bg-surface p-4 space-y-3">
+          <SectionHeader title={bi('开始使用', 'Getting started')} />
+          <ol className="space-y-2">
+            {[
+              { done: cardCount > 0, to: '/cards', title: bi('绑定你的卡', 'Link your card'), body: bi('在“卡片”页输入卡背的 20 位 Access Code。', 'Enter the 20-digit access code on the back of your card.') },
+              { done: hasAnySave, to: '/setup', title: bi('配置机台连到本服', 'Point your cabinet here'), body: bi('按“接入配置”填写 segatools.ini。', 'Fill in segatools.ini from the Setup page.') },
+              { done: hasAnySave, to: '/setup', title: bi('刷卡玩一局', 'Play one credit'), body: bi('第一局结束后这里就会出现成绩。', 'Scores appear here after your first credit.') },
+            ].map((step, i) => (
+              <li key={i}>
+                <Link
+                  to={step.to}
+                  className="flex items-start gap-3 rounded-md p-2 -m-2 hover:bg-surface-subtle/60 transition-colors"
+                >
+                  <span
+                    className={
+                      step.done
+                        ? 'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success text-white'
+                        : 'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-semibold text-fg-muted'
+                    }
+                  >
+                    {step.done ? <Check className="h-3 w-3" /> : i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={step.done ? 'block text-sm font-medium text-fg-subtle line-through' : 'block text-sm font-medium text-fg'}>
+                      {step.title}
+                    </span>
+                    <span className="block text-xs text-fg-subtle">{step.body}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs text-fg-subtle">
+            {bi('在别的服务器有存档？', 'Have a save on another server?')}{' '}
+            <Link to="/transfer" className="text-accent hover:underline">
+              {bi('导入存档', 'Import it')}
+            </Link>
+          </p>
+        </section>
+      ) : null}
+
       {/* KPI Stat Strip */}
       <div data-animate>
         <StatGrid>
@@ -251,12 +308,14 @@ export function HomePage() {
             icon={<KeyRound className="h-3.5 w-3.5" />}
           />
           <Stat
-            label={bi('主游戏总游玩', 'Primary Plays')}
+            label={bi('最近游戏总游玩', 'Plays (latest game)')}
             value={primaryPlays != null ? fmtNumber(Math.round(animatedPlays)) : '—'}
             meta={
               primarySummaryQuery.data?.serverRank
-                ? `#${primarySummaryQuery.data.serverRank}`
-                : undefined
+                ? `${GAMES.find((g) => g.id === primaryGame)?.name} · ${bi('全服', 'Server', 'サーバー')} #${fmtNumber(primarySummaryQuery.data.serverRank)}`
+                : hasAnySave
+                  ? GAMES.find((g) => g.id === primaryGame)?.name
+                  : undefined
             }
             icon={<Trophy className="h-3.5 w-3.5" />}
           />
@@ -312,7 +371,10 @@ export function HomePage() {
         />
 
         {recentLogs.length === 0 ? (
-          <EmptyState title={t('common.empty')} />
+          <EmptyState
+            title={hasAnySave ? bi('最近没有游玩记录', 'No recent plays') : bi('还没有游玩记录', 'No plays yet')}
+            description={hasAnySave ? undefined : bi('完成上面的“开始使用”步骤后，这里会显示最近的成绩。', 'Finish the getting-started steps above and your latest scores will show here.')}
+          />
         ) : (
           <Table>
             <TableHead>
@@ -320,7 +382,7 @@ export function HomePage() {
                 <TableHeader>{bi('乐曲', 'Track')}</TableHeader>
                 <TableHeader>{bi('难度', 'Diff')}</TableHeader>
                 <TableHeader className="text-right">{t('metric.score')}</TableHeader>
-                <TableHeader className="text-right">{t('metric.rating')}</TableHeader>
+                <TableHeader className="text-right">{bi('游玩后 Rating', 'Rating after')}</TableHeader>
                 <TableHeader className="text-right">{bi('时间', 'Time')}</TableHeader>
               </TableRow>
             </TableHead>
