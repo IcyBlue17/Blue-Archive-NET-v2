@@ -4,6 +4,7 @@ import { Heart, Music, Plus, Search, Trash2, User } from 'lucide-react'
 import { apiV2 } from '@/api/client'
 import type { Chu3FavoriteBox, Chu3FavoriteKind } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
+import { loadChu3CollectibleCatalog } from '@/lib/collectibleAssets'
 import { PlayerAvatar } from '@/components/Avatar'
 import {
   Badge,
@@ -36,6 +37,12 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
 
   const catalogQuery = useMusicCatalog('chu3')
   const catalog = catalogQuery.data
+  const itemCatalogQuery = useQuery({
+    queryKey: ['collectible-catalog', 'chu3'],
+    queryFn: loadChu3CollectibleCatalog,
+    staleTime: 10 * 60_000,
+  })
+  const charaName = (id: number) => itemCatalogQuery.data?.byKey.chara?.[String(id)]?.name || `#${id}`
 
   const favQuery = useQuery({
     queryKey: ['chu3', 'favorites'],
@@ -199,7 +206,7 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
                     <MusicJacket musicId={m.id} game="chu3" meta={m} size="xs" />
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-medium text-fg truncate">{m.name}</div>
-                      <div className="text-[11px] font-mono text-fg-subtle truncate">#{m.id}</div>
+                      {m.artist ? <div className="text-[11px] text-fg-subtle truncate">{m.artist}</div> : null}
                     </div>
                     <Button
                       size="xs"
@@ -234,14 +241,14 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
                     <PlayerAvatar
                       game="chu3"
                       characterId={id}
-                      name={`#${id}`}
+                      name={charaName(id)}
                       size="sm"
                       rounded="md"
                       enableLookup={false}
                       className="h-9 w-9"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-mono font-medium text-fg">#{id}</div>
+                      <div className="text-xs font-medium text-fg truncate">{charaName(id)}</div>
                       <div className="text-[11px] text-fg-subtle">{bi('角色', 'Character')}</div>
                     </div>
                     <Button
@@ -291,14 +298,14 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
                       <PlayerAvatar
                         game="chu3"
                         characterId={c.characterId}
-                        name={`#${c.characterId}`}
+                        name={charaName(c.characterId)}
                         size="sm"
                         rounded="md"
                         enableLookup={false}
                         className="h-8 w-8"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-mono font-medium text-fg">#{c.characterId}</div>
+                        <div className="text-xs font-medium text-fg truncate">{charaName(c.characterId)}</div>
                         <div className="text-[11px] text-fg-subtle tabular-nums">Lv.{c.level}</div>
                       </div>
                       <Button

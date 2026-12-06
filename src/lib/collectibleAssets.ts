@@ -363,7 +363,10 @@ export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatal
     [sysvoice0, 'systemVoice'],
     [stageRaw0, 'stage'],
   ])
-  const [avatarRows] = await fillFromAllItems<Chu3CatalogItemMeta>('chu3', [[avatar_icon, 'avatarAccessory']])
+  const [avatarRows, mateRows] = await fillFromAllItems<Chu3CatalogItemMeta>('chu3', [
+    [avatar_icon, 'avatarAccessory'],
+    [mate, 'mate'],
+  ])
   const stage = stageRaw
     .map((s) => ({ ...s, id: Number(s.stageId ?? s.id ?? 0) }))
     .filter((s) => Number.isFinite(s.id) && s.id > 0)
@@ -376,7 +379,7 @@ export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatal
     mapicon,
     sysvoice,
     avatar_icon: avatarRows,
-    mate,
+    mate: mateRows,
     stage,
     byKey: {
       namePlate: toMap(nameplate),
@@ -386,7 +389,7 @@ export async function loadChu3CollectibleCatalog(): Promise<Chu3CollectibleCatal
       mapIcon: toMap(mapicon),
       systemVoice: toMap(sysvoice),
       avatarAccessory: toMap(avatarRows),
-      mate: toMap(mate),
+      mate: toMap(mateRows),
       stage: toMap(stage),
     },
   }
