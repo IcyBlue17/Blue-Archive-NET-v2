@@ -282,6 +282,9 @@ export function getPortraitUrl(version?: number): string {
 export function resolvePortraitUrl(profilePicture?: string | null): string | null {
   const raw = profilePicture?.trim()
   if (!raw) return null
+  // Demo fixtures fill every user with a generated monogram. That is not an
+  // uploaded portrait; the account falls through to the game-character default.
+  if (IS_MOCK_DEMO && raw.startsWith('data:image/svg+xml')) return null
   if (/^(https?:|data:|blob:)/i.test(raw)) return raw
   if (IS_MOCK_DEMO) return null
   if (raw.startsWith('/')) return `${API_HOST}${raw}`

@@ -6,7 +6,7 @@ import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type { AllNetRegionsResp } from '@/api/types'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
-import { Avatar } from '@/components/Avatar'
+import { PlayerAvatar } from '@/components/Avatar'
 import { PortraitCropDialog } from '@/components/PortraitCropDialog'
 import { CharacterAvatarDialog } from '@/components/settings/CharacterAvatarDialog'
 import {
@@ -126,7 +126,12 @@ export function ProfileTab() {
       {/* Avatar */}
       <section className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-border">
         <div className="flex items-center gap-3.5">
-          <Avatar src={user?.profilePicture} name={user?.displayName || user?.username} size="lg" />
+          <PlayerAvatar
+            name={user?.displayName || user?.username}
+            username={user?.username}
+            profilePicture={user?.profilePicture}
+            size="lg"
+          />
           <div>
             <div className="text-sm font-medium text-fg">{bi('头像', 'Avatar')}</div>
             <div className="text-xs text-fg-subtle">

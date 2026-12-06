@@ -26,7 +26,7 @@ import { useStaggerReveal } from '@/lib/motion'
 import { useUserGames } from '@/lib/useUserGames'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { getMockBridge } from '@/mock/bridge'
-import { Avatar } from '@/components/Avatar'
+import { PlayerAvatar } from '@/components/Avatar'
 import { GameIcon } from '@/components/GameIcon'
 import { Brand } from '@/components/Brand'
 import { LanguageSelect, ThemeToggle } from '@/components/HeaderControls'
@@ -381,7 +381,12 @@ export function AppShell() {
                   aria-label={`${t('nav.profile')}: ${user.displayName}`}
                   className="inline-flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-fg hover:bg-surface-subtle transition-colors"
                 >
-                  <Avatar src={user.profilePicture} name={user.displayName || user.username} size="xs" />
+                  <PlayerAvatar
+                    name={user.displayName || user.username}
+                    username={user.username}
+                    profilePicture={user.profilePicture}
+                    size="xs"
+                  />
                   <span className="hidden sm:inline max-w-[120px] truncate">{user.displayName}</span>
                 </Link>
                 <button

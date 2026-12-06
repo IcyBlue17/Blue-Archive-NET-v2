@@ -124,15 +124,12 @@ export interface PlayerAvatarProps {
   className?: string
 }
 
-type DetailAvatarGame = 'chu3' | 'mai2' | 'ongeki'
-
-function toDetailAvatarGame(game?: GameId | string | null): DetailAvatarGame | null {
-  const g = (game ?? '').toLowerCase()
-  if (g === 'chu3' || g === 'chusan' || g === 'chunithm') return 'chu3'
-  if (g === 'mai2' || g === 'maimai2' || g === 'maimai') return 'mai2'
-  if (g === 'ongeki' || g === 'on9') return 'ongeki'
-  return null
-}
+/**
+ * Account avatar when the user has not uploaded one.
+ * CHUNITHM's equipped character, then maimai DX's icon, then O.N.G.E.K.I. (mu3), then WACCA.
+ */
+const DEFAULT_AVATAR_GAMES = ['chu3', 'mai2', 'ongeki', 'wacca'] as const
+const NO_AVATAR_URLS: string[] = []
 
 function isUnboundCardUsername(username: string): boolean {
   return /^user\d+$/i.test(username)
@@ -144,9 +141,25 @@ interface GameDetailAvatarFields {
   cardId?: number | null
 }
 
+async function resolveDefaultAvatarUrls(username: string): Promise<string[]> {
+  for (const game of DEFAULT_AVATAR_GAMES) {
+    try {
+      const detail = await apiV2<GameDetailAvatarFields>(`/api/v2/game/${game}/user-detail`, {
+        query: { username },
+      })
+      const urls = gameAvatarUrls(game, detail)
+      if (urls.length > 0) return urls
+    } catch {
+      // No save for this game. Try the next one.
+    }
+  }
+  return []
+}
+
 /**
- * Resolves a player's avatar from their uploaded AquaNet portrait (`profile_picture`),
- * game collectible icon/character/card, lazy `/api/v2/user/user-info` + `/api/v2/game/{game}/user-detail` lookup, or monogram.
+ * Uploaded portrait, then the account default: current CHUNITHM character,
+ * else maimai DX icon, else O.N.G.E.K.I. (mu3) card, else WACCA, else a monogram.
+ * A game row that already passes icon/character/card ids keeps that game's art.
  */
 export function PlayerAvatar({
   name,
@@ -163,8 +176,8 @@ export function PlayerAvatar({
   className,
 }: PlayerAvatarProps) {
   const cleanUsername = username?.trim() || ''
-  const detailGame = toDetailAvatarGame(game)
-  const hasDirectPortrait = Boolean(profilePicture?.trim())
+  const explicitPortrait = useMemo(() => resolvePortraitUrl(profilePicture), [profilePicture])
+  const hasDirectPortrait = Boolean(explicitPortrait)
   const directGameUrls = useMemo(
     () => gameAvatarUrls(game, { iconId, characterId, cardId }),
     [game, iconId, characterId, cardId],
@@ -211,37 +224,21 @@ export function PlayerAvatar({
     retry: false,
   })
 
-  const lookedUpPortrait = infoQuery.data?.profilePicture?.trim() || ''
-  const shouldLookupDetail =
-    canQuery &&
-    detailGame != null &&
-    (unboundCard || (!infoQuery.isPending && !lookedUpPortrait))
+  const lookedUpPortrait = resolvePortraitUrl(infoQuery.data?.profilePicture) || ''
+  const shouldLookupDefault =
+    canQuery && (unboundCard || (!infoQuery.isPending && !lookedUpPortrait))
 
-  const detailQuery = useQuery({
-    queryKey: ['game', detailGame, 'detail', cleanUsername],
-    queryFn: () =>
-      apiV2<GameDetailAvatarFields>(`/api/v2/game/${detailGame}/user-detail`, {
-        query: { username: cleanUsername },
-      }),
-    enabled: shouldLookupDetail,
+  const defaultQuery = useQuery({
+    queryKey: ['avatar', 'default', cleanUsername],
+    queryFn: () => resolveDefaultAvatarUrls(cleanUsername),
+    enabled: shouldLookupDefault,
     staleTime: 10 * 60_000,
     retry: false,
   })
 
-  const resolvedGameUrls = useMemo(() => {
-    if (directGameUrls.length > 0) return directGameUrls
-    if (!detailQuery.data) return []
-    return gameAvatarUrls(game, {
-      iconId: detailQuery.data.iconId,
-      characterId: detailQuery.data.characterId,
-      cardId: detailQuery.data.cardId,
-    })
-  }, [directGameUrls, detailQuery.data, game])
+  const resolvedGameUrls = directGameUrls.length > 0 ? directGameUrls : (defaultQuery.data ?? NO_AVATAR_URLS)
 
-  const portraitUrl = useMemo(
-    () => resolvePortraitUrl(profilePicture ?? infoQuery.data?.profilePicture),
-    [profilePicture, infoQuery.data?.profilePicture],
-  )
+  const portraitUrl = explicitPortrait || lookedUpPortrait || null
 
   const srcs = useMemo(() => {
     const out: string[] = []
