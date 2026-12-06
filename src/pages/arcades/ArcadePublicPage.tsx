@@ -70,7 +70,7 @@ export function ArcadePublicPage() {
         {arcade.regionName0 ? (
           <span className="inline-flex items-center gap-1">
             <MapPin className="h-3.5 w-3.5" />
-            {[arcade.regionName0, arcade.regionName1].filter(Boolean).join(' · ')}
+            {[arcade.regionName0, arcade.regionName1].filter(Boolean).join(' ')}
           </span>
         ) : null}
         <span className="inline-flex items-center gap-1">

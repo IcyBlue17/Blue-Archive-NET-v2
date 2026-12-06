@@ -124,13 +124,35 @@ export function MusicJacket({
   )
 }
 
-const DIFF_STYLES: Record<number, string> = {
-  0: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-  1: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-  2: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-  3: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-  4: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-500/20',
-  5: 'bg-zinc-500/15 text-fg border-border-strong',
+/** Arcade chart colors. BASIC green, ADVANCED orange, EXPERT red, MASTER purple.
+ *  CHUNITHM ULTIMA is near-black; WORLD'S END (level 10) is a rainbow.
+ *  ongeki LUNATIC is deep purple. maimai Re:MASTER is pink; utage (level 5) is a rainbow.
+ */
+const DIFF_RAINBOW = 'linear-gradient(90deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7)'
+
+const CHU3_DIFF_BG: Record<number, string> = {
+  0: '#16a34a',
+  1: '#f59e0b',
+  2: '#e11d48',
+  3: '#9333ea',
+  4: '#27272a',
+  10: DIFF_RAINBOW,
+}
+
+const ONGEKI_DIFF_BG: Record<number, string> = { ...CHU3_DIFF_BG, 4: '#4c1d95' }
+
+const MAI2_DIFF_BG: Record<number, string> = {
+  0: '#16a34a',
+  1: '#d97706',
+  2: '#dc2626',
+  3: '#7c3aed',
+  4: '#db2777',
+  5: DIFF_RAINBOW,
+}
+
+export function difficultyBadgeBackground(game: GameId | string, level: number): string {
+  const map = game === 'ongeki' ? ONGEKI_DIFF_BG : game === 'mai2' ? MAI2_DIFF_BG : CHU3_DIFF_BG
+  return map[level] ?? '#64748b'
 }
 
 export function DifficultyBadge({
@@ -144,10 +166,8 @@ export function DifficultyBadge({
 }) {
   return (
     <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-tight font-mono tabular-nums whitespace-nowrap',
-        DIFF_STYLES[level] ?? DIFF_STYLES[3],
-      )}
+      className="inline-flex items-center gap-1 rounded border border-transparent px-1.5 py-0.5 text-[10px] font-semibold tracking-tight font-mono tabular-nums whitespace-nowrap text-white"
+      style={{ background: difficultyBadgeBackground(game, level) }}
     >
       <span>{levelLabel(game, level)}</span>
       {chartLv != null ? <span className="opacity-80">{chartLv.toFixed(1)}</span> : null}
@@ -485,7 +505,14 @@ export function ActivityHeatmap({
             </>
           ) : (
             <>
-              {fmtNumber(totalPlays)} {bi('次游玩', 'plays')} · {activeDays} {bi('天活跃', 'active days')}
+              <span className="inline-flex items-center gap-2">
+                <span>
+                  {fmtNumber(totalPlays)} {bi('次游玩', 'plays')}
+                </span>
+                <span>
+                  {activeDays} {bi('天活跃', 'active days')}
+                </span>
+              </span>
             </>
           )}
         </span>

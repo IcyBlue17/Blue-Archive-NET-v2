@@ -589,8 +589,11 @@ export function CardsPage() {
                             {GAMES.find((x) => x.id === g)?.name}
                           </span>
                           <span className="block text-fg-subtle truncate">
-                            {info?.name} · {fmtRating(g, info?.rating)}
-                            {conflict ? ` · ${bi('账号已有存档，会被替换', 'replaces your current save')}` : ''}
+                            <span className="inline-flex flex-wrap items-center gap-x-2">
+                              <span>{info?.name}</span>
+                              <span>{fmtRating(g, info?.rating)}</span>
+                              {conflict ? <span>{bi('账号已有存档，会被替换', 'replaces your current save')}</span> : null}
+                            </span>
                           </span>
                         </span>
                         <Switch

@@ -14,7 +14,7 @@ import type {
 import { GAMES, isGameId, type GameId } from '@/lib/config'
 import { playedGames } from '@/lib/games'
 import { useAuth } from '@/lib/auth'
-import { normalizeMusicCatalog } from '@/pages/games/shared'
+import { difficultyBadgeBackground, normalizeMusicCatalog } from '@/pages/games/shared'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtDate, fmtNumber, fmtRating, fmtRelative, levelLabel } from '@/lib/format'
 import {
@@ -275,7 +275,12 @@ export function UserProfilePage() {
             <Stat
               label={t('metric.plays')}
               value={fmtNumber(gameSummary.plays)}
-              meta={`FC ${fmtNumber(gameSummary.fullCombo)} · AP ${fmtNumber(gameSummary.allPerfect)}`}
+              meta={
+                <span className="inline-flex items-center gap-2">
+                  <span>FC {fmtNumber(gameSummary.fullCombo)}</span>
+                  <span>AP {fmtNumber(gameSummary.allPerfect)}</span>
+                </span>
+              }
             />
             <Stat
               label={t('metric.lastSeen')}
@@ -306,7 +311,13 @@ export function UserProfilePage() {
                         {musicMap[String(row.musicId)]?.name ?? `#${row.musicId}`}
                       </TableCell>
                       <TableCell>
-                        <Badge mono>{levelLabel(currentGame, row.level)}</Badge>
+                        <Badge
+                          mono
+                          className="border-transparent font-semibold text-white"
+                          style={{ background: difficultyBadgeBackground(currentGame, row.level) }}
+                        >
+                          {levelLabel(currentGame, row.level)}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-right font-mono tabular-nums">
                         {fmtAccuracy(currentGame, row.achievement)}

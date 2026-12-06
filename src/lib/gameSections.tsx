@@ -8,6 +8,7 @@ import {
   Flame,
   Heart,
   Layers,
+  Library,
   ListMusic,
   ShieldCheck,
   SlidersHorizontal,
@@ -19,6 +20,7 @@ import type { GameId } from '@/lib/config'
 
 export type GameSection =
   | 'overview'
+  | 'library'
   | 'songs'
   | 'playlogs'
   | 'collection'
@@ -44,7 +46,7 @@ export interface GameSectionDef {
 const ic = 'h-3.5 w-3.5'
 
 /** Sections that still make sense when the user has no save for the game. */
-export const NO_SAVE_SECTIONS: readonly GameSection[] = ['overview', 'settings', 'ranking']
+export const NO_SAVE_SECTIONS: readonly GameSection[] = ['overview', 'library', 'settings', 'ranking']
 
 /**
  * Every page a game has, in menu order. Used by both the sidebar (second-level
@@ -54,6 +56,7 @@ export function getGameSections(game: GameId, bi: Bi): GameSectionDef[] {
   const full = game === 'chu3' || game === 'mai2' || game === 'ongeki'
   const list: Array<GameSectionDef | false> = [
     { id: 'overview', label: bi('概览', 'Overview'), icon: <Activity className={ic} /> },
+    full && { id: 'library', label: bi('乐曲列表', 'Music List'), icon: <Library className={ic} /> },
     { id: 'songs', label: bi('乐曲成绩', 'Songs'), icon: <ListMusic className={ic} /> },
     { id: 'playlogs', label: bi('最近游玩', 'Playlogs'), icon: <Clock className={ic} /> },
     game === 'chu3' && { id: 'claim', label: bi('理赔', 'Claim'), icon: <ShieldCheck className={ic} /> },
@@ -82,6 +85,9 @@ export function gameSectionPath(game: GameId, section: GameSection): string {
 /** Maps a URL segment (including old-frontend aliases) to a section. */
 export function parseGameSection(v: string | undefined): GameSection | null {
   switch ((v ?? '').toLowerCase()) {
+    case 'library':
+    case 'music-list':
+      return 'library'
     case 'songs':
     case 'music':
       return 'songs'

@@ -118,7 +118,7 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
             <div className="text-xs font-mono text-fg-subtle truncate">@{u.username}</div>
             {u.profileLocation || u.profileBio ? (
               <div className="mt-1 text-xs text-fg-muted truncate">
-                {[u.profileLocation, u.profileBio].filter(Boolean).join(' · ')}
+                {[u.profileLocation, u.profileBio].filter(Boolean).join(' ')}
               </div>
             ) : null}
           </div>

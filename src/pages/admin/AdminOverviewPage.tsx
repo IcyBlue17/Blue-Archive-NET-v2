@@ -88,7 +88,7 @@ export function AdminOverviewPage() {
         badge={
           <Badge tone={data.database.healthy ? 'success' : 'danger'}>
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
-            {data.service.name} · {data.database.healthy ? bi('正常', 'Healthy') : bi('异常', 'Degraded')}
+            {data.service.name} {data.database.healthy ? bi('正常', 'Healthy') : bi('异常', 'Degraded')}
           </Badge>
         }
         actions={

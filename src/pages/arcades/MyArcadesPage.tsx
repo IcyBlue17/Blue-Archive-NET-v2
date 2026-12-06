@@ -322,7 +322,7 @@ export function MyArcadesPage() {
   }
 
   const countryOptions = (regionsQuery.data?.countries ?? [{ code: 'JPN', name: 'Japan' }]).map(
-    (c) => ({ value: c.code, label: `${c.code} · ${c.name}` }),
+    (c) => ({ value: c.code, label: `${c.name} (${c.code})` }),
   )
   const regionList = regionsQuery.data?.regions?.[arcadeForm.country ?? 'JPN'] ?? []
   const machines = machinesQuery.data ?? activeArcade?.machines ?? []
@@ -381,8 +381,7 @@ export function MyArcadesPage() {
                   </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-fg-subtle">
                     <span className="truncate">
-                      {arcade.country}
-                      {arcade.regionName0 ? ` · ${arcade.regionName0}` : ''}
+                      {[arcade.country, arcade.regionName0].filter(Boolean).join(' ')}
                     </span>
                     <span className="inline-flex items-center gap-1.5 tabular-nums shrink-0">
                       {onlineCount > 0 ? (
@@ -631,7 +630,7 @@ export function MyArcadesPage() {
                                       {bound.gameId || '—'}
                                     </span>
                                     <span className="text-fg-subtle">
-                                      · {bound.online ? t('common.online') : t('common.offline')}
+                                      {bound.online ? t('common.online') : t('common.offline')}
                                     </span>
                                   </span>
                                 ) : (
@@ -910,10 +909,10 @@ export function MyArcadesPage() {
                 value={machineForm.gameId ?? 'SDEZ'}
                 onChange={(e) => setMachineForm((f) => ({ ...f, gameId: e.target.value }))}
                 options={[
-                  { value: 'SDEZ', label: 'SDEZ · maimai DX' },
-                  { value: 'SDHD', label: 'SDHD · CHUNITHM' },
-                  { value: 'SDDT', label: 'SDDT · O.N.G.E.K.I.' },
-                  { value: 'SDEY', label: 'SDEY · WACCA' },
+                  { value: 'SDEZ', label: 'maimai DX (SDEZ)' },
+                  { value: 'SDHD', label: 'CHUNITHM (SDHD)' },
+                  { value: 'SDDT', label: 'O.N.G.E.K.I. (SDDT)' },
+                  { value: 'SDEY', label: 'WACCA (SDEY)' },
                 ]}
               />
             </Field>

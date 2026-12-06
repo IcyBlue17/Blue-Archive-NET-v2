@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n'
 
 const APP = siteConfig.app?.title || siteConfig.app?.name || 'Blue Archive NET'
 
-/** Sets `document.title` from the current route, e.g. "maimai DX · Blue Archive NET". */
+/** Sets `document.title` from the current route, e.g. "maimai DX - Blue Archive NET". */
 export function usePageTitle() {
   const { pathname } = useLocation()
   const { t, bi, locale } = useI18n()
@@ -16,9 +16,9 @@ export function usePageTitle() {
     const [a, b] = seg
     if (!a) page = t('nav.overview')
     else if (a === 'games' && isGameId(b)) page = GAME_MAP[b].name
-    else if ((a === 'ranking' || a === 'rankings')) page = isGameId(b) ? `${t('nav.rankings')} · ${GAME_MAP[b].name}` : t('nav.rankings')
+    else if ((a === 'ranking' || a === 'rankings')) page = isGameId(b) ? `${t('nav.rankings')} - ${GAME_MAP[b].name}` : t('nav.rankings')
     else if (a === 'u' && b) page = `@${b}`
-    else if (a === 'admin') page = b ? `${t(`admin.${b}`, b)} · ${t('nav.admin')}` : t('nav.admin')
+    else if (a === 'admin') page = b ? `${t(`admin.${b}`, b)} - ${t('nav.admin')}` : t('nav.admin')
     else {
       const map: Record<string, string> = {
         cards: t('nav.cards'),
@@ -43,6 +43,6 @@ export function usePageTitle() {
       }
       page = map[a] ?? bi('页面不存在', 'Page not found')
     }
-    document.title = page ? `${page} · ${APP}` : APP
+    document.title = page ? `${page} - ${APP}` : APP
   }, [pathname, t, bi, locale])
 }

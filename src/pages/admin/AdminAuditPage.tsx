@@ -151,7 +151,7 @@ export function AdminAuditPage() {
       <Dialog
         open={Boolean(inspect)}
         onClose={() => setInspect(null)}
-        title={inspect ? `Audit #${inspect.id} · ${inspect.action}` : ''}
+        title={inspect ? `Audit #${inspect.id} ${inspect.action}` : ''}
         size="lg"
       >
         {inspect ? (
