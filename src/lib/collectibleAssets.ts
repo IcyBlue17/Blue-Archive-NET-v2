@@ -68,6 +68,7 @@ export function musicJacketUrls(game: GameId, musicId: number, title?: string): 
   // `/d/{game}/music/*.png` for every game.
   if (base || ASSETS.imageHost) urls.push(assetUrl(base, rel))
   urls.push(fromData)
+  urls.push(`https://aquadx.net/${rel}`)
   if (game === 'mai2') {
     const jid = id % 10000
     if (jid > 0) urls.push(assetUrl(ASSETS.mai2Base, `musicJacket/UI_Jacket_${String(jid).padStart(6, '0')}.webp`))

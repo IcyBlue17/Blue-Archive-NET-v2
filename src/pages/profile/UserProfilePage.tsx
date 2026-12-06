@@ -9,12 +9,12 @@ import type {
   CardSummary,
   GenericGameSummary,
   ModerationKind,
-  MusicMeta,
   ReportResponse,
 } from '@/api/types'
 import { GAMES, isGameId, type GameId } from '@/lib/config'
 import { playedGames } from '@/lib/games'
 import { useAuth } from '@/lib/auth'
+import { normalizeMusicCatalog } from '@/pages/games/shared'
 import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtDate, fmtNumber, fmtRating, fmtRelative, levelLabel } from '@/lib/format'
 import {
@@ -90,7 +90,7 @@ export function UserProfilePage() {
 
   const musicCatalogQuery = useQuery({
     queryKey: ['static', currentGame, 'all-music'],
-    queryFn: () => apiStatic<Record<string, MusicMeta>>(`/d/${currentGame}/00/all-music.json`),
+    queryFn: async () => normalizeMusicCatalog(await apiStatic<Record<string, unknown>>(`/d/${currentGame}/00/all-music.json`)),
     staleTime: 600_000,
     enabled: Boolean(username) && hasSave,
   })

@@ -23,7 +23,7 @@ export function useMusicCatalog(game: GameId, enabled = true) {
     queryKey: ['static', 'music', game],
     queryFn: async () => {
       try {
-        return await apiStatic<Record<string, MusicMeta>>(`/d/${game}/00/all-music.json`)
+        return normalizeMusicCatalog(await apiStatic<Record<string, unknown>>(`/d/${game}/00/all-music.json`))
       } catch {
         return {} as Record<string, MusicMeta>
       }
@@ -31,6 +31,28 @@ export function useMusicCatalog(game: GameId, enabled = true) {
     staleTime: 5 * 60_000,
     retry: false,
   })
+}
+
+/**
+ * AquaDX's all-music.json is keyed by music id and its entries carry no `id`, and
+ * the artist is `composer`. Fill both in so callers can rely on them.
+ */
+export function normalizeMusicCatalog(raw: Record<string, unknown> | null | undefined): Record<string, MusicMeta> {
+  const out: Record<string, MusicMeta> = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const [key, v] of Object.entries(raw)) {
+    if (!v || typeof v !== 'object') continue
+    const e = v as Record<string, unknown>
+    const id = Number(e.id ?? key)
+    if (!Number.isFinite(id)) continue
+    out[key] = {
+      ...(e as unknown as MusicMeta),
+      id,
+      name: String(e.name ?? `#${id}`),
+      artist: (e.artist ?? e.composer ?? undefined) as string | undefined,
+    }
+  }
+  return out
 }
 
 export function getMusicMeta(

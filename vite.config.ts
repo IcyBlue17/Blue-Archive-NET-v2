@@ -69,11 +69,12 @@ export default defineConfig(({ mode }) => {
     bunVersion: process.versions.bun || commandOutput('bun --version') || 'unknown',
   }
 
-  const pageTitle = siteCfg.app?.title?.trim() || siteCfg.app?.name?.trim() || 'Blue Archive NET'
+  // VITE_APP_NAME is the old frontend's name for app.name; it wins like in src/lib/config.ts.
+  const pageTitle = env.VITE_APP_NAME?.trim() || siteCfg.app?.title?.trim() || siteCfg.app?.name?.trim() || 'Blue Archive NET'
   const pageDesc = siteCfg.app?.description?.trim() || 'SorutoDX Arcade Network Portal'
   const favicon = siteCfg.app?.favicon?.trim()
-  const umamiUrl = siteCfg.analytics?.umamiScriptUrl?.trim()
-  const umamiId = siteCfg.analytics?.umamiWebsiteId?.trim()
+  const umamiUrl = env.VITE_UMAMI_SCRIPT_URL?.trim() || siteCfg.analytics?.umamiScriptUrl?.trim()
+  const umamiId = env.VITE_UMAMI_WEBSITE_ID?.trim() || siteCfg.analytics?.umamiWebsiteId?.trim()
 
   return {
     resolve: {

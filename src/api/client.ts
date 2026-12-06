@@ -1,4 +1,4 @@
-import { API_HOST, DATA_HOST, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
+import { API_HOST, ASSETS, DATA_HOST, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
 import { getMockBridge } from '@/mock/bridge'
 import { translateServerError } from '@/lib/errors'
 
@@ -207,14 +207,59 @@ export async function apiSdx<T>(path: string, opts: ApiSdxOptions = {}): Promise
  * `api.dataHost` because SorutoDX does not serve them; everything else from
  * the API host.
  */
+/** AquaDX's public game data, the old frontend's last resort for `/d/**`. */
+const PUBLIC_DATA_HOST = 'https://aquadx.net'
+
+function joinBase(base: string, rel: string): string {
+  const b = base.trim()
+  const r = rel.replace(/^\/+/, '')
+  if (!b) return `/${r}`
+  if (/^https?:\/\//i.test(b)) return `${b.replace(/\/+$/, '')}/${r}`
+  const path = `/${b.replace(/^\/+|\/+$/g, '')}/${r}`
+  const img = ASSETS.imageHost.replace(/\/+$/, '')
+  return img ? `${img}${path}` : path
+}
+
+/**
+ * Where a `/d/{game}/...` file can come from, best first. Same order as the old
+ * frontend: chu3 / mai2 read their own asset base (VITE_CHU3_ASSET_BASE /
+ * VITE_MAI2_ASSET_BASE, under VITE_IMAGE_HOST when relative), then the data host,
+ * then aquadx.net.
+ */
+export function staticDataUrls(path: string): string[] {
+  const m = /^\/d\/(chu3|mai2|ongeki|wacca)\//.exec(path)
+  const urls: string[] = []
+  if (m) {
+    const base = m[1] === 'chu3' ? ASSETS.chu3Base : m[1] === 'mai2' ? ASSETS.mai2Base : ''
+    if (base || ASSETS.imageHost) urls.push(joinBase(base, path))
+  }
+  urls.push(`${DATA_HOST}${path}`)
+  urls.push(`${PUBLIC_DATA_HOST}${path}`)
+  return [...new Set(urls)]
+}
+
 export async function apiStatic<T>(path: string): Promise<T> {
   if (IS_MOCK_DEMO) {
     return (await mock().dispatch('GET', path)) as T
   }
-  const host = path.startsWith('/d/') ? DATA_HOST : API_HOST
-  const url = path.startsWith('http') ? path : `${host}${path}`
-  const res = await fetch(url)
-  return parseResponse<T>(res)
+  if (path.startsWith('http')) return parseResponse<T>(await fetch(path))
+  // Asset-pack JSON (a relative asset base with no image host) lives on the frontend's own origin.
+  if (!path.startsWith('/d/')) return parseResponse<T>(await fetch(path))
+  let lastErr: unknown = null
+  for (const url of staticDataUrls(path)) {
+    try {
+      const res = await fetch(url)
+      // A host without the file often answers with the SPA's index.html (200); skip it.
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) {
+        lastErr = new ApiError(res.status || 404, `${url}: ${res.status}`)
+        continue
+      }
+      return (await res.json()) as T
+    } catch (err) {
+      lastErr = err
+    }
+  }
+  throw lastErr ?? new ApiError(404, `Not found: ${path}`)
 }
 
 export function getPhotoUrl(fileName: string): string {

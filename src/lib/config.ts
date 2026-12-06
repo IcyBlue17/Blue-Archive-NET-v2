@@ -60,13 +60,76 @@ export interface SiteConfig {
   }
 }
 
-export const siteConfig = rawSiteConfig as unknown as SiteConfig
+type Env = Record<string, string | undefined>
+
+function envStr(env: Env, ...keys: string[]): string | undefined {
+  for (const k of keys) {
+    const v = env[k]?.trim()
+    if (v) return v
+  }
+  return undefined
+}
+
+function envBool(env: Env, ...keys: string[]): boolean | undefined {
+  const v = envStr(env, ...keys)
+  if (v === undefined) return undefined
+  return ['1', 'true', 'on', 'yes'].includes(v.toLowerCase())
+}
+
+/**
+ * The old frontend (IcyBlue17/blue-archive-net) was configured only through `VITE_*`
+ * env vars. Deployments still set them, so every one of those names overrides the
+ * matching `site.config.json` field here. Env wins; unset or blank keeps the file value.
+ */
+function applyEnv(base: SiteConfig, env: Env): SiteConfig {
+  const c: SiteConfig = structuredClone(base)
+  const set = <T>(v: T | undefined, apply: (v: T) => void) => {
+    if (v !== undefined) apply(v)
+  }
+  set(envStr(env, 'VITE_APP_NAME'), (v) => {
+    c.app.name = v
+    c.app.title = v
+    if (!base.app.shortName || base.app.shortName === base.app.name) c.app.shortName = v
+  })
+  set(envStr(env, 'VITE_AQUA_HOST'), (v) => (c.api.host = v))
+  set(envStr(env, 'VITE_OAUTH_HOST'), (v) => (c.api.oauthHost = v))
+  set(envStr(env, 'VITE_DATA_HOST'), (v) => (c.api.dataHost = v))
+  set(envStr(env, 'VITE_DEV_PROXY_TARGET'), (v) => (c.api.devProxyTarget = v))
+  set(envStr(env, 'VITE_AQUA_CONNECTION'), (v) => (c.connection.primary = v))
+  set(envStr(env, 'VITE_AQUA_CONNECTION_ACCEL'), (v) => (c.connection.accel = v))
+  set(envStr(env, 'VITE_IMAGE_HOST'), (v) => (c.assets.imageHost = v))
+  set(envBool(env, 'VITE_IMAGE_AUTH', 'VITE_IMAGE_AUTHING'), (v) => (c.assets.imageAuth = v))
+  set(envStr(env, 'VITE_IMAGE_COOKIE_NAME'), (v) => (c.assets.imageCookieName = v))
+  set(envStr(env, 'VITE_IMAGE_COOKIE_DOMAIN'), (v) => (c.assets.imageCookieDomain = v))
+  set(envStr(env, 'VITE_IMAGE_COOKIE_PATH'), (v) => (c.assets.imageCookiePath = v))
+  set(envStr(env, 'VITE_IMAGE_COOKIE_SAMESITE'), (v) => {
+    const l = v.toLowerCase()
+    c.assets.imageCookieSameSite = l === 'strict' ? 'Strict' : l === 'lax' ? 'Lax' : 'None'
+  })
+  set(envBool(env, 'VITE_IMAGE_COOKIE_SECURE'), (v) => (c.assets.imageCookieSecure = v))
+  set(envStr(env, 'VITE_IMAGE_COOKIE_MAX_AGE'), (v) => {
+    const n = Number.parseInt(v, 10)
+    if (Number.isFinite(n) && n > 0) c.assets.imageCookieMaxAge = n
+  })
+  set(envStr(env, 'VITE_CHU3_ASSET_BASE'), (v) => (c.assets.chu3Base = v))
+  set(envStr(env, 'VITE_MAI2_ASSET_BASE'), (v) => (c.assets.mai2Base = v))
+  set(envStr(env, 'VITE_ON9_ASSET_BASE'), (v) => (c.assets.on9Base = v))
+  set(envStr(env, 'VITE_TURNSTILE_SITE_KEY'), (v) => (c.auth.turnstileSiteKey = v))
+  set(envStr(env, 'VITE_DISCORD_INVITE'), (v) => (c.community.discord = v))
+  set(envStr(env, 'VITE_TELEGRAM_INVITE'), (v) => (c.community.telegram = v))
+  set(envStr(env, 'VITE_QQ_INVITE'), (v) => (c.community.qq = v))
+  set(envStr(env, 'VITE_GITHUB_REPOSITORY'), (v) => (c.community.github = v))
+  set(envStr(env, 'VITE_UMAMI_SCRIPT_URL'), (v) => (c.analytics = { ...c.analytics, umamiScriptUrl: v }))
+  set(envStr(env, 'VITE_UMAMI_WEBSITE_ID'), (v) => (c.analytics = { ...c.analytics, umamiWebsiteId: v }))
+  return c
+}
+
+export const siteConfig = applyEnv(rawSiteConfig as unknown as SiteConfig, import.meta.env as unknown as Env)
 
 export const IS_MOCK_DEMO: boolean =
   import.meta.env.VITE_MOCK_DEMO === 'true' || import.meta.env.VITE_MOCK_DEMO === '1'
 
 export const API_HOST: string = (
-  import.meta.env.VITE_AQUA_HOST?.trim() ||
   siteConfig.api?.host?.trim() ||
   ''
 ).replace(/\/$/, '')
@@ -77,7 +140,6 @@ export const API_HOST: string = (
  * (AquaDX's public CDN by default) and fall back to the API host.
  */
 export const DATA_HOST: string = (
-  import.meta.env.VITE_DATA_HOST?.trim() ||
   siteConfig.api?.dataHost?.trim() ||
   API_HOST
 ).replace(/\/$/, '')
@@ -88,15 +150,15 @@ export const DATA_HOST: string = (
  * Empty means "same origin as the frontend" (`/chara/...`, `/d/chu3/music/...`).
  */
 export const ASSETS = {
-  imageHost: (import.meta.env.VITE_IMAGE_HOST?.trim() || siteConfig.assets?.imageHost?.trim() || '').replace(/\/$/, ''),
-  chu3Base: import.meta.env.VITE_CHU3_ASSET_BASE?.trim() || siteConfig.assets?.chu3Base?.trim() || '',
-  mai2Base: import.meta.env.VITE_MAI2_ASSET_BASE?.trim() || siteConfig.assets?.mai2Base?.trim() || '',
-  on9Base: import.meta.env.VITE_ON9_ASSET_BASE?.trim() || siteConfig.assets?.on9Base?.trim() || '',
+  imageHost: (siteConfig.assets?.imageHost?.trim() || '').replace(/\/$/, ''),
+  chu3Base: siteConfig.assets?.chu3Base?.trim() || '',
+  mai2Base: siteConfig.assets?.mai2Base?.trim() || '',
+  on9Base: siteConfig.assets?.on9Base?.trim() || '',
 }
 
 /** Cloudflare Turnstile site key from `auth.turnstileSiteKey`; empty means captcha is off. */
 export const TURNSTILE_SITE_KEY: string =
-  import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || siteConfig.auth?.turnstileSiteKey?.trim() || ''
+  siteConfig.auth?.turnstileSiteKey?.trim() || ''
 
 /** Default game server address shown in the setup guide. */
 export function defaultServerHost(): string {
