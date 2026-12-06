@@ -28,6 +28,7 @@ import { useI18n } from '@/lib/i18n'
 import { fmtRelative, formatKeychip, normalizeKeychip } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import { PlayerAvatar } from '@/components/Avatar'
+import { CountryCode } from '@/components/CountryCode'
 import {
   Badge,
   Button,
@@ -380,8 +381,9 @@ export function MyArcadesPage() {
                     <Badge mono>#{arcade.placeId}</Badge>
                   </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-fg-subtle">
-                    <span className="truncate">
-                      {[arcade.country, arcade.regionName0].filter(Boolean).join(' ')}
+                    <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                      <CountryCode code={arcade.country} textClassName="font-normal tracking-normal" />
+                      {arcade.regionName0 ? <span className="truncate">{arcade.regionName0}</span> : null}
                     </span>
                     <span className="inline-flex items-center gap-1.5 tabular-nums shrink-0">
                       {onlineCount > 0 ? (

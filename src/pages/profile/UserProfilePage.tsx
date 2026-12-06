@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PlayerAvatar } from '@/components/Avatar'
+import { CountryCode } from '@/components/CountryCode'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Flag, Globe, MapPin, Trophy, Calendar, UserMinus, UserPlus } from 'lucide-react'
@@ -174,7 +175,7 @@ export function UserProfilePage() {
                 {profile.displayName || profile.username}
               </h1>
               <span className="text-xs text-fg-subtle">@{profile.username}</span>
-              {profile.country ? <Badge tone="neutral">{profile.country}</Badge> : null}
+              <CountryCode code={profile.country} />
             </div>
             {profile.profileBio ? (
               <p className="text-xs text-fg-muted max-w-xl">{profile.profileBio}</p>

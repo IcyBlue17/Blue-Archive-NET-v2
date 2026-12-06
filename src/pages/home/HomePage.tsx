@@ -25,6 +25,7 @@ import { useI18n } from '@/lib/i18n'
 import { fmtAccuracy, fmtNumber, fmtRating, fmtRelative, levelLabel } from '@/lib/format'
 import { useCountUp, usePageEnter, useStaggerReveal } from '@/lib/motion'
 import { PlayerAvatar } from '@/components/Avatar'
+import { CountryCode } from '@/components/CountryCode'
 import { GameIcon } from '@/components/GameIcon'
 import {
   Badge,
@@ -220,7 +221,7 @@ export function HomePage() {
                 {user.displayName || user.username}
               </h1>
               <span className="text-xs text-fg-subtle">@{user.username}</span>
-              {user.country ? <Badge tone="neutral">{user.country}</Badge> : null}
+              <CountryCode code={user.country} />
             </div>
             <div className="mt-0.5 flex items-center gap-3 text-xs text-fg-subtle tabular-nums">
               <span>

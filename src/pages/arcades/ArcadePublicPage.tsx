@@ -5,6 +5,7 @@ import { ArrowLeft, Cpu, Globe, MapPin, Radio } from 'lucide-react'
 import { apiSdx } from '@/api/client'
 import type { SdxArcadePublic } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
+import { CountryCode } from '@/components/CountryCode'
 import { fmtRelative } from '@/lib/format'
 import { usePageEnter } from '@/lib/motion'
 import {
@@ -53,7 +54,7 @@ export function ArcadePublicPage() {
         badge={
           <div className="flex items-center gap-1.5">
             <Badge mono>#{arcade.placeId}</Badge>
-            <Badge tone="neutral">{arcade.country}</Badge>
+            <CountryCode code={arcade.country} />
           </div>
         }
         actions={

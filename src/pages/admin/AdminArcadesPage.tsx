@@ -28,6 +28,7 @@ import type {
   SdxPlacePoliciesResp,
 } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
+import { CountryCode } from '@/components/CountryCode'
 import { fmtDateTime } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import {
@@ -387,8 +388,9 @@ export function AdminArcadesPage() {
                         <div className="text-xs text-fg-subtle">{a.nickname}</div>
                       </TableCell>
                       <TableCell className="text-xs text-fg-muted">
-                        <div>
-                          {a.country} {a.regionName0 || `#${a.regionId}`}
+                        <div className="flex items-center gap-1.5">
+                          <CountryCode code={a.country} textClassName="font-normal tracking-normal text-fg-muted" />
+                          <span>{a.regionName0 || `#${a.regionId}`}</span>
                         </div>
                         <div className="font-mono text-[11px] text-fg-subtle">{a.timezone}</div>
                       </TableCell>

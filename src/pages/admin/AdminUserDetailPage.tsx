@@ -5,6 +5,7 @@ import { ArrowLeft, Ban, CheckCircle2, CreditCard, KeyRound, LogOut, Radio, Shie
 import { apiSdx } from '@/api/client'
 import type { SdxAdminUserDetail } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
+import { CountryCode } from '@/components/CountryCode'
 import { fmtDateTime, formatCardLuid } from '@/lib/format'
 import { PlayerAvatar } from '@/components/Avatar'
 import {
@@ -136,7 +137,10 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
           <div>
             <dt className="text-fg-subtle">{bi('地区', 'Region')}</dt>
             <dd className="mt-0.5 font-medium text-fg">
-              {u.country} {u.region ? `/ ${u.region}` : ''}
+              <span className="inline-flex items-center gap-1.5">
+                <CountryCode code={u.country} textClassName="text-fg font-medium tracking-normal" />
+                {u.region ? <span>/ {u.region}</span> : null}
+              </span>
             </dd>
           </div>
           <div>
