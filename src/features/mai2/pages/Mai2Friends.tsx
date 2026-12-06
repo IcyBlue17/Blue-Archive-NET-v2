@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import * as dataApi from '@/api/data'
 import { formatDateTimeMaybe } from '@/lib/format'
@@ -13,10 +11,16 @@ import { imgCross } from '@/lib/imgSign'
 import { comboLabel, diffLabel, rank, syncLabel } from '@/lib/mai2PlaylogView'
 import type { AllMusicMap, Mai2RivalCompareRow, Mai2RivalEntry } from '@/lib/types'
 import { useAppTexts } from '@/content/texts'
-import { Button, Checkbox, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import {
+  Button,
+  Checkbox,
+  Input,
+  PageHeader,
+  SectionCard,
+  SkeletonBox,
+  Text,
+  useToast,
+} from '@/components/ui'
 import { DifficultyBadge, RankText } from '@/components/ui/ScoreLabels'
 
 const RIVAL_MAX = 4
@@ -113,10 +117,10 @@ function RivalCompare({ rival, onBack }: { rival: Mai2RivalEntry; onBack: () => 
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Checkbox checked={onlyBoth} onChange={(e) => setOnlyBoth(e.target.checked)}>
+            <Checkbox checked={onlyBoth} onChange={setOnlyBoth}>
               {texts.mai2FriendsPage.onlyCompared}
             </Checkbox>
-            <Button size="small" onClick={onBack}>
+            <Button size="sm" variant="outline" onClick={onBack}>
               {texts.common.back}
             </Button>
           </div>
@@ -287,7 +291,8 @@ export function Mai2FriendsPage() {
             }}
           />
           <Button
-            type="primary"
+            variant="primary"
+            loading={adding}
             onClick={() => void addOne()}
             disabled={adding || !addName.trim() || rows.length >= RIVAL_MAX}
           >
@@ -298,7 +303,7 @@ export function Mai2FriendsPage() {
 
       <SectionCard className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Text strong>{texts.mai2FriendsPage.list}</Text>
+          <Text tone="strong" className="font-semibold">{texts.mai2FriendsPage.list}</Text>
           <Text className="text-app-subtle text-sm">{texts.mai2FriendsPage.count(rows.length)}</Text>
         </div>
         <Text className="text-app-subtle mt-2 block text-sm">{texts.mai2FriendsPage.cap(RIVAL_MAX)}</Text>
@@ -310,7 +315,7 @@ export function Mai2FriendsPage() {
             ))}
           </div>
         ) : rivalQuery.error ? (
-          <Text className="text-app-danger mt-3">
+          <Text className="text-app-danger mt-3 block text-sm">
             {rivalQuery.error instanceof Error ? rivalQuery.error.message : texts.common.error}
           </Text>
         ) : rows.length ? (
@@ -341,10 +346,10 @@ export function Mai2FriendsPage() {
                           <div className="text-app-subtle mt-1 truncate text-sm">@{row.username}</div>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <Button type="primary" size="small" onClick={() => setCompareId(row.rivalId)}>
+                          <Button variant="primary" size="sm" onClick={() => setCompareId(row.rivalId)}>
                             {texts.mai2FriendsPage.compare}
                           </Button>
-                          <Button size="small" onClick={() => void removeOne(row)} disabled={removing}>
+                          <Button variant="danger-outline" size="sm" loading={removing} onClick={() => void removeOne(row)} disabled={removing}>
                             {removing ? texts.mai2FriendsPage.removing : texts.mai2FriendsPage.remove}
                           </Button>
                         </div>

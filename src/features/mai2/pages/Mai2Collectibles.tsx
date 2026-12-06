@@ -1,7 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as dataApi from '@/api/data'
 import * as gameApi from '@/api/game'
 import { detailSet } from '@/api/settings'
@@ -28,11 +26,8 @@ import {
   type Mai2UserboxSelectRow,
 } from '@/lib/mai2Userbox'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input, Modal } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { LabeledSwitch } from '@/components/ui/LabeledSwitch'
+import { Button, Input, LabeledSwitch, Modal, PageHeader, SkeletonBox, Text, useToast } from '@/components/ui'
 import { portraitImageUrl } from '@/lib/mai2Portrait'
-import { Text } from '@/components/ui/Text'
 
 const UNLOCK_ALL_STORAGE_KEY = 'mai2-collectibles-unlock-all'
 
@@ -403,13 +398,15 @@ export function Mai2CollectiblesPage() {
 
       <div className="mb-6 flex max-w-md flex-col gap-3">
         <LabeledSwitch label={texts.collectibles.unlockAll} checked={unlockAll} onChange={onUnlockAllChange} />
-        <Button disabled={!hasDirty || saving} onClick={() => void saveCollectibles()}>
-          {texts.collectibles.save}
-        </Button>
+        <div>
+          <Button variant="primary" loading={saving} disabled={!hasDirty || saving} onClick={() => void saveCollectibles()}>
+            {texts.collectibles.save}
+          </Button>
+        </div>
       </div>
 
       {err || loadErr ? (
-        <Text className="text-app-danger mb-4 text-sm">{err ?? loadErr}</Text>
+        <Text className="text-app-danger mb-4 block text-sm">{err ?? loadErr}</Text>
       ) : null}
 
       <section>
@@ -461,7 +458,7 @@ export function Mai2CollectiblesPage() {
                       />
                     ) : null}
                   </div>
-                  <Button className="mt-auto" size="small" type="primary" onClick={() => openModal(row.field)}>
+                  <Button className="mt-auto" size="sm" variant="primary" onClick={() => openModal(row.field)}>
                     {texts.collectibles.change}
                   </Button>
                 </div>
@@ -530,8 +527,9 @@ export function Mai2CollectiblesPage() {
           </div>
           <Button
             className="mt-4"
-            size="small"
-            type="primary"
+            size="sm"
+            variant="primary"
+            loading={saving}
             disabled={!charaSlotDirty || saving}
             onClick={() => void saveCharaSlots()}
           >
@@ -542,28 +540,67 @@ export function Mai2CollectiblesPage() {
 
       <Modal
         open={!!(modalField && activeRow)}
-        onCancel={closeModal}
+        onClose={closeModal}
         title={activeRow ? label(activeRow.field) : ''}
-        footer={null}
-        centered
-        destroyOnHidden
-        width={{ xs: '100%', sm: '92%', lg: 960 }}
-        styles={{
-          body: {
-            padding: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            maxHeight: 'min(78vh, 760px)',
-          },
-        }}
+        size="xl"
+        footer={
+          activeRow && totalPages > 1 && filteredOptions.length > 0 ? (
+            <div className="flex w-full flex-wrap items-center justify-center gap-1">
+              <Button size="sm" variant="outline" disabled={safePage <= 0 || saving} onClick={() => setModalPage(0)}>
+                «
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 0 || saving}
+                onClick={() => setModalPage((p) => Math.max(0, p - 1))}
+              >
+                {texts.common.previousPage}
+              </Button>
+              {pageItems.map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span key={`e-${idx}`} className="text-app-subtle px-2 text-sm">
+                    …
+                  </span>
+                ) : (
+                  <Button
+                    key={item}
+                    size="sm"
+                    variant={item === safePage ? 'primary' : 'outline'}
+                    disabled={saving}
+                    onClick={() => setModalPage(item)}
+                  >
+                    {item + 1}
+                  </Button>
+                ),
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages - 1 || saving}
+                onClick={() => setModalPage((p) => Math.min(totalPages - 1, p + 1))}
+              >
+                {texts.common.nextPage}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages - 1 || saving}
+                onClick={() => setModalPage(totalPages - 1)}
+              >
+                »
+              </Button>
+            </div>
+          ) : undefined
+        }
       >
         {activeRow ? (
-          <>
-            <div className="border-app-line bg-app-base shrink-0 border-b px-4 py-3">
+          <div className="space-y-4">
+            <div className="border-app-line bg-app-elevated/95 sticky -top-4 z-10 -mx-5 -mt-4 border-b px-5 py-3 backdrop-blur-sm">
               <label className="flex flex-col gap-1">
                 <span className="text-app-subtle text-xs">{texts.collectibles.searchLabel}</span>
                 <Input
-                  className="h-11"
+                  className="h-10"
                   value={modalSearch}
                   onChange={(e) => setModalSearch(e.target.value)}
                   placeholder={texts.collectibles.searchPlaceholder}
@@ -572,7 +609,7 @@ export function Mai2CollectiblesPage() {
               </label>
             </div>
 
-            <div className="bg-app-recessed min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div>
               {filteredOptions.length === 0 ? (
                 <Text className="text-app-subtle text-sm">{texts.collectibles.noMatches}</Text>
               ) : (
@@ -594,12 +631,12 @@ export function Mai2CollectiblesPage() {
                     const textOnly = activeRow.field === 'titleId'
                     const isWidePreview = WIDE_PREVIEW_FIELDS.has(activeRow.field)
                     return (
-                      <Button
+                      <button
                         key={o.itemId}
-                        htmlType="button"
+                        type="button"
                         disabled={saving}
                         onClick={() => selectDraftItem(activeRow.field, o.itemId)}
-                        className={`border-app-line !bg-app-base !text-app-default h-auto min-h-0 w-full flex-col items-stretch gap-0 overflow-hidden rounded-xl border p-0 text-left shadow-sm transition-colors hover:border-app-brand ${
+                        className={`border-app-line bg-app-base text-app-default flex w-full cursor-pointer flex-col items-stretch overflow-hidden rounded-xl border p-0 text-left shadow-sm transition-colors hover:border-app-brand disabled:cursor-not-allowed disabled:opacity-50 ${
                           isEquipped ? 'ring-app-brand ring-2 ring-offset-2 ring-offset-app-base' : ''
                         }`}
                       >
@@ -634,59 +671,13 @@ export function Mai2CollectiblesPage() {
                             ) : null}
                           </div>
                         )}
-                      </Button>
+                      </button>
                     )
                   })}
                 </div>
               )}
             </div>
-
-            {totalPages > 1 && filteredOptions.length > 0 ? (
-              <div className="border-app-line bg-app-base flex shrink-0 flex-wrap items-center justify-center gap-1 border-t px-4 py-3">
-                <Button size="small" disabled={safePage <= 0 || saving} onClick={() => setModalPage(0)}>
-                  «
-                </Button>
-                <Button
-                  size="small"
-                  disabled={safePage <= 0 || saving}
-                  onClick={() => setModalPage((p) => Math.max(0, p - 1))}
-                >
-                  {texts.common.previousPage}
-                </Button>
-                {pageItems.map((item, idx) =>
-                  item === 'ellipsis' ? (
-                    <span key={`e-${idx}`} className="text-app-subtle px-2 text-sm">
-                      …
-                    </span>
-                  ) : (
-                    <Button
-                      key={item}
-                      size="small"
-                      type={item === safePage ? 'primary' : 'default'}
-                      disabled={saving}
-                      onClick={() => setModalPage(item)}
-                    >
-                      {item + 1}
-                    </Button>
-                  ),
-                )}
-                <Button
-                  size="small"
-                  disabled={safePage >= totalPages - 1 || saving}
-                  onClick={() => setModalPage((p) => Math.min(totalPages - 1, p + 1))}
-                >
-                  {texts.common.nextPage}
-                </Button>
-                <Button
-                  size="small"
-                  disabled={safePage >= totalPages - 1 || saving}
-                  onClick={() => setModalPage(totalPages - 1)}
-                >
-                  »
-                </Button>
-              </div>
-            ) : null}
-          </>
+          </div>
         ) : null}
       </Modal>
     </div>

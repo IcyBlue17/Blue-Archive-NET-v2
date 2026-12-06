@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getAppTexts } from '@/content/texts'
 import type { GameOption } from '@/lib/types'
 import type { SettingFieldLocale } from '@/lib/settingsFieldLabels'
-import { Button, Select } from 'antd'
+import { Button, Select } from '@/components/ui'
 
 type RewardOption = {
   itemKind: number
@@ -80,13 +80,20 @@ export function ChusanLoginRewardSettings({
         <span className="text-sm font-medium">{copy.chusanLoginRewards.ticket}</span>
         <Select
           value={ticketValue}
+          searchable={false}
           options={Object.entries(ticketItems).map(([value, label]) => ({ value, label }))}
           onChange={(value) => setTicketValue(String(value ?? NONE_VALUE))}
         />
       </label>
 
       <div>
-        <Button size="small" disabled={saving} onClick={() => void saveRewards()}>
+        <Button
+          variant="primary"
+          size="sm"
+          loading={saving}
+          disabled={saving}
+          onClick={() => void saveRewards()}
+        >
           {copy.chusanLoginRewards.save}
         </Button>
       </div>

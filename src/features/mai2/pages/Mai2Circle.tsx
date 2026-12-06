@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import { useAuth } from '@/hooks/useAuth'
 import { formatDateTimeMaybe } from '@/lib/format'
@@ -12,10 +10,17 @@ import { mai2CollectibleImageUrl } from '@/lib/mai2Assets'
 import { qk } from '@/lib/query'
 import type { Mai2CircleClass, Mai2CircleDetail, Mai2CircleJoinIncoming, Mai2CircleMember } from '@/lib/types'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input, Select } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import {
+  Button,
+  Input,
+  PageHeader,
+  SectionCard,
+  Select,
+  SkeletonBox,
+  Text,
+  useToast,
+} from '@/components/ui'
+import { ReportModal } from '@/components/moderation/ReportModal'
 
 function int(raw: string) {
   const n = Number.parseInt(raw, 10)
@@ -161,10 +166,10 @@ function JoinReqRow({
             {texts.mai2CirclePage.requested(formatDateTimeMaybe(row.createdAt, locale))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="small" disabled={busy} onClick={onApprove}>
+            <Button size="sm" variant="primary" disabled={busy} onClick={onApprove}>
               {texts.mai2CirclePage.approve}
             </Button>
-            <Button size="small" disabled={busy} onClick={onReject}>
+            <Button size="sm" variant="danger-outline" disabled={busy} onClick={onReject}>
               {texts.mai2CirclePage.reject}
             </Button>
           </div>
@@ -406,22 +411,30 @@ export function Mai2CirclePage() {
       ) : myCircle ? (
         <>
           <SectionCard title={<>{texts.mai2CirclePage.currentCircle}</>}>
-            <div className="mt-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="text-app-default text-2xl font-bold">{myCircle.circleName || texts.common.teamWithId(myCircle.circleId)}</div>
-                <ClassBadge circleClass={myCircle.circleClass} />
-                {myCircle.classOverride != null ? (
-                  <span className="bg-app-recessed rounded-full px-2 py-0.5 text-xs text-app-subtle">
-                    {texts.mai2CirclePage.classManualBadge}
-                  </span>
-                ) : null}
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-app-default text-2xl font-bold">{myCircle.circleName || texts.common.teamWithId(myCircle.circleId)}</div>
+                  <ClassBadge circleClass={myCircle.circleClass} />
+                  {myCircle.classOverride != null ? (
+                    <span className="bg-app-recessed rounded-full px-2 py-0.5 text-xs text-app-subtle">
+                      {texts.mai2CirclePage.classManualBadge}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="text-app-subtle mt-1 text-sm">
+                  {texts.common.id} {myCircle.circleId} · {texts.mai2CirclePage.leaderValue(myCircle.leaderName || '—')}
+                  {myCircle.autoCircleClass != null
+                    ? ` · ${texts.mai2CirclePage.classAutoValue(texts.mai2CirclePage.classes[myCircle.autoCircleClass] ?? String(myCircle.autoCircleClass))}`
+                    : null}
+                </div>
               </div>
-              <div className="text-app-subtle mt-1 text-sm">
-                {texts.common.id} {myCircle.circleId} · {texts.mai2CirclePage.leaderValue(myCircle.leaderName || '—')}
-                {myCircle.autoCircleClass != null
-                  ? ` · ${texts.mai2CirclePage.classAutoValue(texts.mai2CirclePage.classes[myCircle.autoCircleClass] ?? String(myCircle.autoCircleClass))}`
-                  : null}
-              </div>
+              <ReportModal
+                kind="mai2_circle_name"
+                targetId={String(myCircle.circleId)}
+                content={myCircle.circleName}
+                size="sm"
+              />
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-4">
               <StatBox label={texts.mai2CirclePage.totalPoint} value={(myCircle.circlePoint ?? 0).toLocaleString()} />
@@ -437,14 +450,14 @@ export function Mai2CirclePage() {
                 <div className="mt-4 grid gap-3 md:grid-cols-2 md:items-end">
                   <label className="flex flex-col gap-1">
                     <Text className="text-sm">{texts.mai2CirclePage.circleName}</Text>
-                    <Input className="h-11" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={texts.mai2CirclePage.circleName} />
+                    <Input className="h-10" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={texts.mai2CirclePage.circleName} />
                   </label>
                   <label className="flex flex-col gap-1">
                     <Text className="text-sm">{texts.mai2CirclePage.circleClass}</Text>
-                    <Select
-                      className="h-11"
+                    <Select<number>
+                      searchable={false}
                       value={editClass}
-                      onChange={(v) => setEditClass(v)}
+                      onChange={setEditClass}
                       options={[
                         { value: -1, label: texts.mai2CirclePage.classAuto },
                         ...Array.from({ length: 9 }, (_, i) => ({
@@ -456,19 +469,21 @@ export function Mai2CirclePage() {
                   </label>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button disabled={busy === 'update'} onClick={() => void updateCircle()}>
+                  <Button variant="primary" loading={busy === 'update'} disabled={busy === 'update'} onClick={() => void updateCircle()}>
                     {busy === 'update' ? texts.mai2CirclePage.saving : texts.mai2CirclePage.saveCircle}
                   </Button>
                   <Button
+                    variant="secondary"
+                    loading={busy === 'class'}
                     disabled={busy === 'class' || editClass === (myCircle.classOverride ?? -1)}
                     onClick={() => void updateClass()}
                   >
                     {busy === 'class' ? texts.mai2CirclePage.saving : texts.mai2CirclePage.saveClass}
                   </Button>
-                  <Button disabled={busy === 'leave'} onClick={() => void leaveCircle()}>
+                  <Button variant="outline" loading={busy === 'leave'} disabled={busy === 'leave'} onClick={() => void leaveCircle()}>
                     {texts.mai2CirclePage.leaveCircle}
                   </Button>
-                  <Button disabled={busy === 'disband'} onClick={() => void disbandCircle()}>
+                  <Button variant="danger-outline" loading={busy === 'disband'} disabled={busy === 'disband'} onClick={() => void disbandCircle()}>
                     {texts.mai2CirclePage.disbandCircle}
                   </Button>
                 </div>
@@ -479,7 +494,7 @@ export function Mai2CirclePage() {
                   {texts.mai2CirclePage.memberViewHint(myCircle.leaderName || '—')}
                 </Text>
                 <div className="mt-4">
-                  <Button disabled={busy === 'leave'} onClick={() => void leaveCircle()}>
+                  <Button variant="outline" loading={busy === 'leave'} disabled={busy === 'leave'} onClick={() => void leaveCircle()}>
                     {texts.mai2CirclePage.leaveCircle}
                   </Button>
                 </div>
@@ -490,7 +505,7 @@ export function Mai2CirclePage() {
           {myCircle.canManage ? (
             <SectionCard className="mt-6">
               <div className="flex items-center justify-between gap-3">
-                <Text strong>{texts.mai2CirclePage.joinRequests}</Text>
+                <Text tone="strong" className="font-semibold">{texts.mai2CirclePage.joinRequests}</Text>
                 <Text className="text-app-subtle text-sm">
                   {texts.mai2CirclePage.pendingRequests(incoming.length)}
                 </Text>
@@ -518,7 +533,7 @@ export function Mai2CirclePage() {
 
           <SectionCard className="mt-6">
             <div className="flex items-center justify-between gap-3">
-              <Text strong>{texts.mai2CirclePage.memberList}</Text>
+              <Text tone="strong" className="font-semibold">{texts.mai2CirclePage.memberList}</Text>
               <Text className="text-app-subtle text-sm">
                 {texts.mai2CirclePage.membersCount(members.length)}
               </Text>
@@ -545,11 +560,11 @@ export function Mai2CirclePage() {
             <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)] md:items-end">
               <label className="flex flex-col gap-1">
                 <Text className="text-sm">{texts.mai2CirclePage.circleName}</Text>
-                <Input className="h-11" value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder={texts.mai2CirclePage.circleName} />
+                <Input className="h-10" value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder={texts.mai2CirclePage.circleName} />
               </label>
             </div>
             <div className="mt-4">
-              <Button disabled={busy === 'create'} onClick={() => void createCircle()}>
+              <Button variant="primary" loading={busy === 'create'} disabled={busy === 'create'} onClick={() => void createCircle()}>
                 {busy === 'create' ? texts.mai2CirclePage.creating : texts.mai2CirclePage.createCircle}
               </Button>
             </div>
@@ -560,8 +575,10 @@ export function Mai2CirclePage() {
               {texts.mai2CirclePage.joinHint}
             </Text>
             <div className="mt-4 flex gap-3">
-              <Input value={joinId} type="number" onChange={(e) => setJoinId(e.target.value)} placeholder={texts.mai2CirclePage.circleId} />
+              <Input className="flex-1" value={joinId} type="number" onChange={(e) => setJoinId(e.target.value)} placeholder={texts.mai2CirclePage.circleId} />
               <Button
+                variant="primary"
+                loading={busy === 'join'}
                 disabled={busy === 'join' || !previewCircle}
                 onClick={() => previewCircle && void joinCircle(previewCircle.circleId)}
               >
@@ -584,7 +601,7 @@ export function Mai2CirclePage() {
                   {texts.mai2CirclePage.requestTime(formatDateTimeMaybe(outgoing.createdAt, locale))}
                 </div>
                 <div className="mt-3">
-                  <Button disabled={busy === 'cancel-request'} onClick={() => void cancelReq()}>
+                  <Button variant="outline" size="sm" loading={busy === 'cancel-request'} disabled={busy === 'cancel-request'} onClick={() => void cancelReq()}>
                     {texts.mai2CirclePage.cancelRequest}
                   </Button>
                 </div>

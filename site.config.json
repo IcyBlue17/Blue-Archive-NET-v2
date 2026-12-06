@@ -1,0 +1,76 @@
+{
+  "$schema": "./site.config.schema.json",
+  "app": {
+    "name": "Blue Archive NET",
+    "shortName": "BANET",
+    "title": "Blue Archive NET",
+    "description": "SorutoDX Arcade Network Portal",
+    "favicon": "https://cdn.icyblue.ink/favicon.png",
+    "logoPath": "/blue-archive-logo.png",
+    "markPath": "/favicon.png",
+    "defaultLocale": "zh",
+    "defaultTheme": "system"
+  },
+  "api": {
+    "host": "",
+    "oauthHost": "",
+    "dataHost": "https://aquadx.net",
+    "devProxyTarget": "http://127.0.0.1:8080"
+  },
+  "connection": {
+    "primary": "",
+    "accel": "",
+    "sampleKeychip": "A39E-01R94432534"
+  },
+  "assets": {
+    "imageHost": "",
+    "imageAuth": false,
+    "imageCookieName": "aqua_jwt",
+    "imageCookieDomain": "",
+    "imageCookiePath": "/",
+    "imageCookieSameSite": "None",
+    "imageCookieSecure": true,
+    "imageCookieMaxAge": 604800,
+    "chu3Base": "",
+    "on9Base": "",
+    "mai2Base": ""
+  },
+  "auth": {
+    "turnstileSiteKey": ""
+  },
+  "community": {
+    "discord": "",
+    "telegram": "",
+    "qq": "",
+    "github": ""
+  },
+  "analytics": {
+    "sentryDsn": "",
+    "sentryTracesSampleRate": 1.0,
+    "umamiScriptUrl": "",
+    "umamiWebsiteId": "",
+    "vercelAnalytics": false
+  },
+  "matching": {
+    "chu3": [
+      {
+        "id": "yukiotoko",
+        "ui": "https://yukiotoko.metatable.sh/",
+        "guide": "https://github.com/MewoLab/AquaDX/blob/v1-dev/docs/chu3-national-matching.md",
+        "matching": "http://yukiotoko.chara.lol:9004/",
+        "reflector": "http://yukiotoko.chara.lol:50201/"
+      },
+      {
+        "id": "linguo",
+        "ui": "https://chu3-match.sega.ink/rooms",
+        "guide": "https://performai.evilleaker.com/manual/games/chunithm/national_battle/",
+        "matching": "https://chu3-match.sega.ink/",
+        "reflector": "http://reflector.naominet.live:18080/"
+      }
+    ]
+  },
+  "features": {
+    "sorutoSdx": true,
+    "sdgbBridge": "auto"
+  }
+}

@@ -1,7 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as dataApi from '@/api/data'
 import * as gameApi from '@/api/game'
 import { detailSet } from '@/api/settings'
@@ -32,10 +30,7 @@ import {
   type On9UserboxSelectRow,
 } from '@/lib/on9Userbox'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input, Modal } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { LabeledSwitch } from '@/components/ui/LabeledSwitch'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, LabeledSwitch, Modal, PageHeader, SkeletonBox, Text, useToast } from '@/components/ui'
 
 const UNLOCK_ALL_STORAGE_KEY = 'ongeki-collectibles-unlock-all'
 
@@ -990,13 +985,15 @@ export function On9CollectiblesPage() {
 
       <div className="mb-6 flex max-w-md flex-col gap-3">
         <LabeledSwitch label={texts.collectibles.unlockAll} checked={unlockAll} onChange={onUnlockAllChange} />
-        <Button disabled={!hasDirty || saving} onClick={() => void saveCollectibles()}>
-          {texts.collectibles.save}
-        </Button>
+        <div>
+          <Button variant="primary" loading={saving} disabled={!hasDirty || saving} onClick={() => void saveCollectibles()}>
+            {texts.collectibles.save}
+          </Button>
+        </div>
       </div>
 
       {err || loadErr ? (
-        <Text className="text-app-danger mb-4 text-sm">{err ?? loadErr}</Text>
+        <Text className="text-app-danger mb-4 block text-sm">{err ?? loadErr}</Text>
       ) : null}
 
       <section>
@@ -1049,7 +1046,7 @@ export function On9CollectiblesPage() {
                       />
                     ) : null}
                   </div>
-                  <Button className="mt-auto" size="small" type="primary" onClick={() => openModal(row.field)}>
+                  <Button className="mt-auto" size="sm" variant="primary" onClick={() => openModal(row.field)}>
                     {texts.collectibles.change}
                   </Button>
                 </div>
@@ -1107,7 +1104,8 @@ export function On9CollectiblesPage() {
                       }
                     />
                     <Button
-                      size="small"
+                      size="sm"
+                      variant="secondary"
                       disabled={!dirty || intimacySavingId != null}
                       onClick={() => void saveIntimate(row.characterId, row.intimateLevel)}
                     >
@@ -1185,7 +1183,8 @@ export function On9CollectiblesPage() {
                         ) : null}
                         {outfitDirty ? (
                           <Button
-                            size="small"
+                            size="sm"
+                            variant="primary"
                             disabled={outfitSavingId != null}
                             onClick={() => void saveOutfit(row.characterId, row.costumeId, row.attachmentId)}
                           >
@@ -1220,6 +1219,7 @@ export function On9CollectiblesPage() {
             />
           </label>
           <Button
+            variant="secondary"
             disabled={bulkMaxProgress != null || cardActionId != null || cardRows.length === 0}
             onClick={() => void maxAllCards()}
           >
@@ -1304,10 +1304,10 @@ export function On9CollectiblesPage() {
                         <div className="text-app-subtle text-xs">{currentSkillName ?? '—'}</div>
                       ) : null}
                       <div className="flex gap-2">
-                        <Button size="small" disabled={busy || maxed} onClick={() => void maxOneCard(row)}>
+                        <Button size="sm" variant="secondary" disabled={busy || maxed} onClick={() => void maxOneCard(row)}>
                           {maxed ? texts.collectibles.cardAlreadyMaxed : texts.collectibles.maxOneCard}
                         </Button>
-                        <Button size="small" disabled={busy} onClick={() => toggleCardEdit(row)}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => toggleCardEdit(row)}>
                           {texts.collectibles.cardEdit}
                         </Button>
                       </div>
@@ -1409,20 +1409,20 @@ export function On9CollectiblesPage() {
                                     ) : null}
                                   </select>
                                 </label>
-                                <LabeledSwitch size="small" label={texts.collectibles.cardEditKaikaLabel} checked={d.kaika} onChange={(on) =>
+                                <LabeledSwitch size="sm" label={texts.collectibles.cardEditKaikaLabel} checked={d.kaika} onChange={(on) =>
                                     setField({ kaika: on, choKaika: on ? d.choKaika : false })
                                   } />
-                                <LabeledSwitch size="small" label={texts.collectibles.cardEditChoKaikaLabel} checked={d.choKaika} onChange={(on) => setField({ choKaika: on, kaika: on ? true : d.kaika })} />
+                                <LabeledSwitch size="sm" label={texts.collectibles.cardEditChoKaikaLabel} checked={d.choKaika} onChange={(on) => setField({ choKaika: on, kaika: on ? true : d.kaika })} />
                                 {!valid ? (
                                   <div className="text-app-danger text-xs">
                                     {texts.collectibles.cardEditInvalidRange}
                                   </div>
                                 ) : null}
                                 <div className="flex gap-2">
-                                  <Button size="small" disabled={!valid || busy} onClick={() => void saveCardEdit(row)}>
+                                  <Button size="sm" variant="primary" disabled={!valid || busy} onClick={() => void saveCardEdit(row)}>
                                     {texts.common.save}
                                   </Button>
-                                  <Button size="small" disabled={busy} onClick={() => toggleCardEdit(row)}>
+                                  <Button size="sm" variant="outline" disabled={busy} onClick={() => toggleCardEdit(row)}>
                                     {texts.common.cancel}
                                   </Button>
                                 </div>
@@ -1438,7 +1438,8 @@ export function On9CollectiblesPage() {
             {cardTotalPages > 1 ? (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-1">
                 <Button
-                  size="small"
+                  size="sm"
+                  variant="outline"
                   disabled={safeCardPage <= 0}
                   onClick={() => setCardPage((p) => Math.max(0, p - 1))}
                 >
@@ -1452,8 +1453,8 @@ export function On9CollectiblesPage() {
                   ) : (
                     <Button
                       key={item}
-                      size="small"
-                      type={item === safeCardPage ? 'primary' : 'default'}
+                      size="sm"
+                      variant={item === safeCardPage ? 'primary' : 'outline'}
                       onClick={() => setCardPage(item)}
                     >
                       {item + 1}
@@ -1461,7 +1462,8 @@ export function On9CollectiblesPage() {
                   ),
                 )}
                 <Button
-                  size="small"
+                  size="sm"
+                  variant="outline"
                   disabled={safeCardPage >= cardTotalPages - 1}
                   onClick={() => setCardPage((p) => Math.min(cardTotalPages - 1, p + 1))}
                 >
@@ -1538,7 +1540,8 @@ export function On9CollectiblesPage() {
                   ) : null}
                   {dirty ? (
                     <Button
-                      size="small"
+                      size="sm"
+                      variant="primary"
                       disabled={hasDuplicate || deckSavingId != null}
                       onClick={() => void saveDeck(deck)}
                     >
@@ -1552,27 +1555,70 @@ export function On9CollectiblesPage() {
         )}
       </section>
 
-      {/* 与 chu3 一致：交给 antd Modal，动画 / ESC / 焦点陷阱 / 滚动锁定都由它负责 */}
       <Modal
         open={!!(modalField && activeRow)}
-        onCancel={closeModal}
+        onClose={closeModal}
         title={activeRow ? label(activeRow.field) : ''}
-        footer={null}
-        centered
-        destroyOnHidden
-        width={{ xs: '100%', sm: '92%', lg: 960 }}
-        styles={{
-          body: {
-            padding: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            maxHeight: 'min(78vh, 760px)',
-          },
-        }}
+        size="xl"
+        footer={
+          activeRow && totalPages > 1 && filteredOptions.length > 0 ? (
+            <div className="flex w-full flex-wrap items-center justify-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 0 || saving || unlockingId != null}
+                onClick={() => setModalPage(0)}
+              >
+                «
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 0 || saving || unlockingId != null}
+                onClick={() => setModalPage((p) => Math.max(0, p - 1))}
+              >
+                {texts.common.previousPage}
+              </Button>
+              {pageItems.map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span key={`e-${idx}`} className="text-app-subtle px-2 text-sm">
+                    …
+                  </span>
+                ) : (
+                  <Button
+                    key={item}
+                    size="sm"
+                    variant={item === safePage ? 'primary' : 'outline'}
+                    disabled={saving || unlockingId != null}
+                    onClick={() => setModalPage(item)}
+                  >
+                    {item + 1}
+                  </Button>
+                ),
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages - 1 || saving || unlockingId != null}
+                onClick={() => setModalPage((p) => Math.min(totalPages - 1, p + 1))}
+              >
+                {texts.common.nextPage}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages - 1 || saving || unlockingId != null}
+                onClick={() => setModalPage(totalPages - 1)}
+              >
+                »
+              </Button>
+            </div>
+          ) : undefined
+        }
       >
         {activeRow ? (
           <>
-            <div className="border-app-line bg-app-base shrink-0 border-b px-4 py-3">
+            <div className="border-app-line bg-app-elevated/95 sticky -top-4 z-10 -mx-5 -mt-4 border-b px-5 py-3 backdrop-blur-sm">
               <div
                 className={`grid items-end gap-3 ${
                   activeRow.field === 'cardId' ? 'md:grid-cols-[minmax(0,1fr)_200px_140px]' : ''
@@ -1640,8 +1686,8 @@ export function On9CollectiblesPage() {
                     </label>
                     <div className="flex items-end">
                       <Button
-                        size="small"
-                        className="h-11 px-4"
+                        size="md"
+                        variant="secondary"
                         disabled={saving || unlockingId != null}
                         onClick={() => void applyCustomCollectibleId()}
                       >
@@ -1653,7 +1699,7 @@ export function On9CollectiblesPage() {
               </div>
             </div>
 
-            <div className="bg-app-recessed min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div className="pt-4">
               {filteredOptions.length === 0 ? (
                 <Text className="text-app-subtle text-sm">{texts.collectibles.noMatches}</Text>
               ) : (
@@ -1676,12 +1722,12 @@ export function On9CollectiblesPage() {
                     const isWidePreview = activeRow.field === 'nameplateId'
                     const showOwnBadge = UNLOCKABLE_FIELDS.has(activeRow.field)
                     return (
-                      <Button
+                      <button
                         key={o.itemId}
-                        htmlType="button"
+                        type="button"
                         disabled={saving || unlockingId != null}
                         onClick={() => void selectCollectible(activeRow.field, o.itemId)}
-                        className={`border-app-line !bg-app-base !text-app-default h-auto min-h-0 w-full flex-col items-stretch gap-0 overflow-hidden rounded-xl border p-0 text-left shadow-sm transition-colors hover:border-app-brand ${
+                        className={`border-app-line bg-app-base text-app-default flex w-full flex-col items-stretch overflow-hidden rounded-xl border p-0 text-left shadow-sm transition-colors hover:border-app-brand disabled:opacity-50 ${
                           isEquipped ? 'ring-app-brand ring-2 ring-offset-2 ring-offset-app-base' : ''
                         }`}
                       >
@@ -1726,62 +1772,12 @@ export function On9CollectiblesPage() {
                             ) : null}
                           </div>
                         )}
-                      </Button>
+                      </button>
                     )
                   })}
                 </div>
               )}
             </div>
-
-            {totalPages > 1 && filteredOptions.length > 0 ? (
-              <div className="border-app-line bg-app-base flex shrink-0 flex-wrap items-center justify-center gap-1 border-t px-4 py-3">
-                <Button
-                  size="small"
-                  disabled={safePage <= 0 || saving || unlockingId != null}
-                  onClick={() => setModalPage(0)}
-                >
-                  «
-                </Button>
-                <Button
-                  size="small"
-                  disabled={safePage <= 0 || saving || unlockingId != null}
-                  onClick={() => setModalPage((p) => Math.max(0, p - 1))}
-                >
-                  {texts.common.previousPage}
-                </Button>
-                {pageItems.map((item, idx) =>
-                  item === 'ellipsis' ? (
-                    <span key={`e-${idx}`} className="text-app-subtle px-2 text-sm">
-                      …
-                    </span>
-                  ) : (
-                    <Button
-                      key={item}
-                      size="small"
-                      type={item === safePage ? 'primary' : 'default'}
-                      disabled={saving || unlockingId != null}
-                      onClick={() => setModalPage(item)}
-                    >
-                      {item + 1}
-                    </Button>
-                  ),
-                )}
-                <Button
-                  size="small"
-                  disabled={safePage >= totalPages - 1 || saving || unlockingId != null}
-                  onClick={() => setModalPage((p) => Math.min(totalPages - 1, p + 1))}
-                >
-                  {texts.common.nextPage}
-                </Button>
-                <Button
-                  size="small"
-                  disabled={safePage >= totalPages - 1 || saving || unlockingId != null}
-                  onClick={() => setModalPage(totalPages - 1)}
-                >
-                  »
-                </Button>
-              </div>
-            ) : null}
           </>
         ) : null}
       </Modal>

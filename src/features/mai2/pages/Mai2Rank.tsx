@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Checkbox, Collapse, InputNumber, Select } from 'antd'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { SkeletonBox } from '@/components/ui/Skeleton'
-import { Text } from '@/components/ui/Text'
-import { useToast } from '@/components/ui/toast'
+import {
+  Button,
+  Checkbox,
+  Collapse,
+  NumberInput,
+  PageHeader,
+  SectionCard,
+  Select,
+  SkeletonBox,
+  Text,
+  useToast,
+} from '@/components/ui'
 import * as gameApi from '@/api/game'
 import { detailSet } from '@/api/settings'
 import { useAuth } from '@/hooks/useAuth'
@@ -305,13 +311,14 @@ export function Mai2RankPage() {
                 {currentDan == null ? texts.common.empty : texts.mai2RankPage.danCurrent(danName(currentDan))}
               </Text>
               <div className="mt-3 flex gap-3">
-                <Select
+                <Select<number>
                   className="min-w-40 flex-1"
+                  searchable={false}
                   value={dan}
-                  onChange={(v) => setDan(v)}
+                  onChange={setDan}
                   options={COURSE_RANKS.map((r) => ({ value: r.id, label: r.name }))}
                 />
-                <Button disabled={dan == null || dan === currentDan || danSaving} onClick={() => void saveDan()}>
+                <Button variant="primary" loading={danSaving} disabled={dan == null || dan === currentDan || danSaving} onClick={() => void saveDan()}>
                   {texts.mai2RankPage.danSave}
                 </Button>
               </div>
@@ -329,8 +336,9 @@ export function Mai2RankPage() {
                 {currentClass == null ? texts.common.empty : texts.mai2RankPage.classCurrent(classRankName(currentClass))}
               </Text>
               <div className="mt-3 flex gap-3">
-                <Select
+                <Select<number>
                   className="min-w-40 flex-1"
+                  searchable
                   value={classRank}
                   onChange={(v) => {
                     setClassRank(v)
@@ -360,11 +368,10 @@ export function Mai2RankPage() {
                               <Text className="text-xs text-app-subtle">
                                 {texts.mai2RankPage.udemaeFields[key] ?? key}
                               </Text>
-                              <InputNumber
+                              <NumberInput
                                 min={0}
-                                className="w-full"
                                 value={counters[key] ?? null}
-                                onChange={(v) => {
+                                onValueChange={(v) => {
                                   setCounters((prev) => ({
                                     ...prev,
                                     [key]: v == null ? null : Math.max(0, Math.floor(v)),
@@ -384,7 +391,7 @@ export function Mai2RankPage() {
               />
 
               <div className="mt-4">
-                <Button type="primary" disabled={battleSaving} onClick={() => void saveBattle()}>
+                <Button variant="primary" loading={battleSaving} disabled={battleSaving} onClick={() => void saveBattle()}>
                   {texts.mai2RankPage.counterSave}
                 </Button>
               </div>
@@ -402,10 +409,11 @@ export function Mai2RankPage() {
           <>
             <Text className="text-app-subtle block text-sm">{texts.mai2RankPage.seasonHint}</Text>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <Select
+              <Select<number>
                 className="min-w-56"
+                searchable={seasons.length > 10}
                 value={seasonId}
-                onChange={(v) => setSeasonId(v)}
+                onChange={setSeasonId}
                 options={[...seasons]
                   .sort((a, b) => b.id - a.id)
                   .map((s) => ({
@@ -414,7 +422,7 @@ export function Mai2RankPage() {
                   }))}
               />
               {season ? (
-                <Text className="text-app-subtle text-sm">
+                <Text className="text-app-subtle font-mono text-sm tabular-nums">
                   {texts.mai2RankPage.seasonCurrent(
                     currentRow?.point ?? 0,
                     currentRow?.rank ?? 0,
@@ -429,33 +437,35 @@ export function Mai2RankPage() {
                 <div className="mt-4 flex flex-wrap items-end gap-4">
                   <label className="flex flex-col gap-1">
                     <Text className="text-xs text-app-subtle">{texts.mai2RankPage.seasonPoint}</Text>
-                    <InputNumber
+                    <NumberInput
                       min={0}
                       max={99999}
+                      className="w-32"
                       value={seasonPoint}
-                      onChange={(v) => setSeasonPoint(v == null ? null : Math.max(0, Math.min(99999, Math.floor(v))))}
+                      onValueChange={(v) => setSeasonPoint(v == null ? null : Math.max(0, Math.min(99999, Math.floor(v))))}
                       placeholder={String(currentRow?.point ?? 0)}
                     />
                   </label>
                   <label className="flex flex-col gap-1">
                     <Text className="text-xs text-app-subtle">{texts.mai2RankPage.seasonRank}</Text>
-                    <InputNumber
+                    <NumberInput
                       min={0}
+                      className="w-32"
                       value={seasonRank}
-                      onChange={(v) => setSeasonRank(v == null ? null : Math.max(0, Math.floor(v)))}
+                      onValueChange={(v) => setSeasonRank(v == null ? null : Math.max(0, Math.floor(v)))}
                       placeholder={texts.mai2RankPage.seasonRankNone}
                     />
                   </label>
                   <Checkbox
                     checked={seasonRewardGet}
-                    onChange={(e) => setSeasonRewardGet(e.target.checked)}
+                    onChange={setSeasonRewardGet}
                   >
                     {texts.mai2RankPage.seasonRewardGet}
                   </Checkbox>
-                  <Checkbox checked={seasonGrant} onChange={(e) => setSeasonGrant(e.target.checked)}>
+                  <Checkbox checked={seasonGrant} onChange={setSeasonGrant}>
                     {texts.mai2RankPage.seasonGrant}
                   </Checkbox>
-                  <Button type="primary" disabled={seasonSaving} onClick={() => void saveSeason()}>
+                  <Button variant="primary" loading={seasonSaving} disabled={seasonSaving} onClick={() => void saveSeason()}>
                     {texts.mai2RankPage.seasonSave}
                   </Button>
                 </div>

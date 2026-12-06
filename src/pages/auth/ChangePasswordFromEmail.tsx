@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as userApi from '@/api/user'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Alert, Button, Input, SectionCard, Text } from '@/components/ui'
 
 export function ChangePasswordFromEmailPage() {
   const texts = useAppTexts()
@@ -36,22 +34,26 @@ export function ChangePasswordFromEmailPage() {
   if (!token) {
     return (
       <SectionCard>
-        <Text>{texts.authPages.invalidResetLink}</Text>
-        <Link to="/reset-password">
-          <Text className="text-app-brand mt-4">{texts.authPages.requestNewLink}</Text>
-        </Link>
+        <div className="space-y-3">
+          <Alert tone="warning" description={texts.authPages.invalidResetLink} />
+          <Link to="/reset-password" className="text-app-brand inline-block text-xs hover:underline">
+            {texts.authPages.requestNewLink}
+          </Link>
+        </div>
       </SectionCard>
     )
   }
 
   return (
-    <SectionCard title={<>{texts.authPages.resetPassword}</>}>
+    <SectionCard title={texts.authPages.resetPassword}>
       {done ? (
-        <Text className="mt-4 text-app-success">{texts.authPages.passwordUpdated}</Text>
+        <Alert tone="success" description={texts.authPages.passwordUpdated} />
       ) : (
-        <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <Text className="text-sm">{texts.authPages.password}</Text>
+        <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1.5">
+            <Text tone="subtle" className="text-xs font-medium">
+              {texts.authPages.password}
+            </Text>
             <Input
               type="password"
               value={password}
@@ -60,17 +62,17 @@ export function ChangePasswordFromEmailPage() {
               minLength={8}
             />
           </label>
-          {error ? <Text className="text-app-danger">{error}</Text> : null}
-          <Button htmlType="submit" disabled={pending}>
+          {error ? <Alert tone="danger" description={error} /> : null}
+          <Button type="submit" variant="primary" block loading={pending} disabled={pending}>
             {texts.authPages.submit}
           </Button>
         </form>
       )}
-      <Link to="/login" className="mt-4 inline-block">
-        <Text className="text-sm text-app-brand">
+      <div className="border-app-line mt-5 border-t pt-4 text-xs">
+        <Link to="/login" className="text-app-brand hover:underline">
           {texts.authPages.login}
-        </Text>
-      </Link>
+        </Link>
+      </div>
     </SectionCard>
   )
 }

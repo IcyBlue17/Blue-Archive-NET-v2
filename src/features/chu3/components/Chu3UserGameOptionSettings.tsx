@@ -1,7 +1,6 @@
-import { css, type Theme } from '@emotion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Collapse, Input, Select, Slider, Switch } from 'antd'
+import { Alert, Collapse, Input, Select, SkeletonBox, Slider, Switch, Text } from '@/components/ui'
 import * as gameApi from '@/api/game'
 import { getAppTexts } from '@/content/texts'
 import {
@@ -20,106 +19,6 @@ import {
 import { qk } from '@/lib/query'
 import type { SettingFieldLocale } from '@/lib/settingsFieldLabels'
 import type { Chu3UserGameOption } from '@/lib/types'
-import { Text } from '@/components/ui/Text'
-import { SkeletonBox } from '@/components/ui/Skeleton'
-
-const sectionTitle = (theme: Theme) => css`
-  margin: 0 0 ${theme.marginXS}px;
-  color: ${theme.colorText};
-  font-size: ${theme.fontSizeLG}px;
-  font-weight: 600;
-`
-
-const groupTitle = (theme: Theme) => css`
-  margin: 0 0 ${theme.marginSM}px;
-  color: ${theme.colorText};
-  font-size: ${theme.fontSize}px;
-  font-weight: 600;
-`
-
-const hint = (theme: Theme) => css`
-  margin: 0 0 ${theme.marginMD}px;
-  color: ${theme.colorTextSecondary};
-  font-size: ${theme.fontSizeSM}px;
-`
-
-const errorText = (theme: Theme) => css`
-  margin: 0 0 ${theme.marginSM}px;
-  color: ${theme.colorError};
-  font-size: ${theme.fontSizeSM}px;
-`
-
-const stack = (gap: keyof Theme) => (theme: Theme) => css`
-  display: flex;
-  flex-direction: column;
-  gap: ${String(theme[gap])}px;
-`
-
-const fieldCol = (theme: Theme) => css`
-  display: flex;
-  flex-direction: column;
-  gap: ${theme.marginXXS}px;
-  max-width: 36rem;
-`
-
-const fieldHead = css`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-`
-
-const switchRow = css`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-`
-
-const labelCol = css`
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-`
-
-const nameText = (theme: Theme) => css`
-  color: ${theme.colorText};
-  font-size: ${theme.fontSize}px;
-  font-weight: 500;
-`
-
-const descText = (theme: Theme) => css`
-  color: ${theme.colorTextSecondary};
-  font-size: ${theme.fontSizeSM}px;
-`
-
-const valueText = (theme: Theme) => css`
-  flex-shrink: 0;
-  color: ${theme.colorPrimary};
-  font-family: ${theme.fontFamilyCode};
-  font-size: ${theme.fontSizeSM}px;
-  font-variant-numeric: tabular-nums;
-`
-
-const numberInput = css`
-  max-width: 20rem;
-`
-
-const alertGap = (theme: Theme) => css`
-  margin-bottom: ${theme.marginMD}px;
-`
-
-const extraCollapse = (theme: Theme) => css`
-  margin-top: ${theme.marginLG}px;
-`
-
-const skeletonStack = (theme: Theme) => css`
-  display: flex;
-  flex-direction: column;
-  gap: ${theme.marginSM}px;
-`
 
 function fieldLabel(
   copy: ReturnType<typeof getAppTexts>,
@@ -149,9 +48,9 @@ function formatSliderValue(field: Chu3OptionField, value: number): string {
 
 function FieldCopy({ name, desc }: { name: string; desc: string }) {
   return (
-    <label css={labelCol}>
-      <span css={nameText}>{name}</span>
-      {desc ? <span css={descText}>{desc}</span> : null}
+    <label className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="text-app-default text-sm font-medium">{name}</span>
+      {desc ? <span className="text-app-subtle text-xs">{desc}</span> : null}
     </label>
   )
 }
@@ -182,7 +81,7 @@ function OptionRow({
 
   if (field.control === 'switch') {
     return (
-      <div css={switchRow}>
+      <div className="flex items-start justify-between gap-4">
         <FieldCopy name={name} desc={desc} />
         <Switch
           checked={value !== 0}
@@ -200,10 +99,11 @@ function OptionRow({
       label: choices[i] ?? `${copy.chu3UserOption.valueLabel} ${i}`,
     }))
     return (
-      <div css={fieldCol}>
+      <div className="flex max-w-xl flex-col gap-1.5">
         <FieldCopy name={name} desc={desc} />
-        <Select
+        <Select<number>
           aria-label={name}
+          searchable={options.length > 10}
           value={value}
           disabled={disabled}
           onChange={(next) => void onSave(field.key, Number(next))}
@@ -215,11 +115,11 @@ function OptionRow({
 
   if (field.control === 'number') {
     return (
-      <div css={fieldCol}>
+      <div className="flex max-w-xl flex-col gap-1.5">
         <FieldCopy name={name} desc={desc} />
         <Input
           type="number"
-          css={numberInput}
+          className="max-w-xs"
           value={draft}
           disabled={disabled}
           onChange={(e) => setDraft(e.target.value)}
@@ -236,22 +136,22 @@ function OptionRow({
   const min = sliderMin(field, slide)
   const max = sliderMax(field, slide)
   return (
-    <div css={fieldCol}>
-      <div css={fieldHead}>
+    <div className="flex max-w-xl flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
         <FieldCopy name={name} desc={desc} />
-        <span css={valueText}>{formatSliderValue(field, slide)}</span>
+        <span className="text-app-brand shrink-0 font-mono text-xs font-medium tabular-nums">
+          {formatSliderValue(field, slide)}
+        </span>
       </div>
       <Slider
+        aria-label={name}
         min={min}
         max={max}
         value={slide}
         disabled={disabled}
-        tooltip={{ formatter: (v) => formatSliderValue(field, v ?? slide) }}
-        onChange={(next) => {
-          if (typeof next === 'number') setSlide(next)
-        }}
+        onChange={setSlide}
         onChangeComplete={(next) => {
-          if (typeof next === 'number' && next !== value) void onSave(field.key, next)
+          if (next !== value) void onSave(field.key, next)
         }}
       />
     </div>
@@ -300,8 +200,8 @@ export function Chu3UserGameOptionSettings({ locale }: { locale: SettingFieldLoc
   if (optQuery.isPending && !optQuery.data) {
     return (
       <section>
-        <h3 css={sectionTitle}>{copy.chu3UserOption.section}</h3>
-        <div css={skeletonStack}>
+        <h3 className="text-app-strong mb-2 text-base font-semibold">{copy.chu3UserOption.section}</h3>
+        <div className="flex flex-col gap-3">
           <SkeletonBox className="h-11 w-full rounded-lg" />
           <SkeletonBox className="h-11 w-full rounded-lg" />
           <SkeletonBox className="h-11 w-4/5 rounded-lg" />
@@ -313,8 +213,8 @@ export function Chu3UserGameOptionSettings({ locale }: { locale: SettingFieldLoc
   if (optQuery.error) {
     return (
       <section>
-        <h3 css={sectionTitle}>{copy.chu3UserOption.section}</h3>
-        <Text css={errorText}>
+        <h3 className="text-app-strong mb-2 text-base font-semibold">{copy.chu3UserOption.section}</h3>
+        <Text tone="danger" className="text-sm">
           {optQuery.error instanceof Error ? optQuery.error.message : copy.chu3UserOption.failed}
         </Text>
       </section>
@@ -324,8 +224,8 @@ export function Chu3UserGameOptionSettings({ locale }: { locale: SettingFieldLoc
   if (!options) {
     return (
       <section>
-        <h3 css={sectionTitle}>{copy.chu3UserOption.section}</h3>
-        <Text css={hint}>{copy.chu3UserOption.empty}</Text>
+        <h3 className="text-app-strong mb-2 text-base font-semibold">{copy.chu3UserOption.section}</h3>
+        <Text tone="subtle" className="text-sm">{copy.chu3UserOption.empty}</Text>
       </section>
     )
   }
@@ -336,7 +236,7 @@ export function Chu3UserGameOptionSettings({ locale }: { locale: SettingFieldLoc
 
   function renderFields(fields: Chu3OptionField[], data: Chu3UserGameOption) {
     return (
-      <div css={stack('marginMD')}>
+      <div className="flex flex-col gap-4">
         {fields.map((field) => (
           <OptionRow
             key={field.key}
@@ -353,22 +253,23 @@ export function Chu3UserGameOptionSettings({ locale }: { locale: SettingFieldLoc
 
   return (
     <section>
-      <h3 css={sectionTitle}>{copy.chu3UserOption.section}</h3>
-      <Text css={hint}>{copy.chu3UserOption.hint}</Text>
+      <h3 className="text-app-strong mb-1.5 text-base font-semibold">{copy.chu3UserOption.section}</h3>
+      <Text tone="subtle" className="mb-4 block text-sm">{copy.chu3UserOption.hint}</Text>
       {optionSet !== 3 ? (
         <Alert
-          css={alertGap}
-          type="warning"
-          showIcon
-          message={copy.chu3UserOption.presetWarning}
+          className="mb-4"
+          tone="warning"
+          description={copy.chu3UserOption.presetWarning}
         />
       ) : null}
-      {err ? <Text css={errorText}>{err}</Text> : null}
+      {err ? <Text tone="danger" className="mb-3 block text-sm">{err}</Text> : null}
 
-      <div css={stack('marginLG')}>
+      <div className="flex flex-col gap-6">
         {mainGroups.map((group) => (
           <div key={group.id}>
-            <h4 css={groupTitle}>{copy.chu3UserOption.groups[group.id]}</h4>
+            <h4 className="text-app-strong mb-3 text-sm font-semibold">
+              {copy.chu3UserOption.groups[group.id]}
+            </h4>
             {renderFields(group.fields, options)}
           </div>
         ))}
@@ -376,7 +277,7 @@ export function Chu3UserGameOptionSettings({ locale }: { locale: SettingFieldLoc
 
       {extraGroup ? (
         <Collapse
-          css={extraCollapse}
+          className="mt-6"
           items={[
             {
               key: 'extra',

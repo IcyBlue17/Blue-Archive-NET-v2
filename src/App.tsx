@@ -41,6 +41,12 @@ import { Chu3TeamPage } from '@/features/chu3/pages/Chu3Team'
 import { AdminOverviewPage } from '@/features/admin/pages/Overview'
 import { AdminUserListPage } from '@/features/admin/pages/UserList'
 import { AdminUserDetailPage } from '@/features/admin/pages/UserDetail'
+import { AdminCardsPage } from '@/features/admin/pages/Cards'
+import { AdminSessionsPage } from '@/features/admin/pages/Sessions'
+import { AdminArcadesPage } from '@/features/admin/pages/Arcades'
+import { AdminModerationPage } from '@/features/admin/pages/Moderation'
+import { AdminRolesPage } from '@/features/admin/pages/Roles'
+import { AdminAuditLogPage } from '@/features/admin/pages/AuditLog'
 import { AdminLoginBonusPage } from '@/features/admin/pages/LoginBonus'
 import { AdminUnlockChallengePage } from '@/features/admin/pages/UnlockChallenge'
 import { AdminDownloadOrderPage } from '@/features/admin/pages/DownloadOrder'
@@ -49,6 +55,8 @@ import { AdminOngekiRankingPage } from '@/features/admin/pages/OngekiRanking'
 import { AdminChusanRankingPage } from '@/features/admin/pages/ChusanRanking'
 import { AdminAllNetTitleTlsPage } from '@/features/admin/pages/AllNetTitleTls'
 import { AdminOngekiEventsPage } from '@/features/admin/pages/OngekiEvents'
+import { MyArcadesPage } from '@/pages/arcades/MyArcades'
+import { ArcadePublicPage } from '@/pages/arcades/ArcadePublic'
 import { PageNotFound } from '@/pages/PageNotFound'
 
 // 包一层后，事务名会是 /u/:username 这种参数化路由，而不是每个用户名各算一条
@@ -78,10 +86,13 @@ export default function App() {
                   </Route>
                   <Route path="/u/:username" element={<UserProfilePage />} />
                   <Route path="/u/:username/:game" element={<UserProfilePage />} />
+                  <Route path="/arcade/:id" element={<ArcadePublicPage />} />
                   <Route element={<RequireAuth />}>
                     <Route element={<DashboardLayout />}>
                       <Route path="/home" element={<HomePage />} />
                       <Route path="/cards" element={<LinkCardPage />} />
+                      <Route path="/arcades" element={<MyArcadesPage />} />
+                      <Route path="/arcades/:id" element={<MyArcadesPage />} />
                       <Route path="/setup" element={<SetupPage />} />
                       <Route path="/support" element={<SupportPage />} />
                       <Route path="/transfer" element={<TransferPage />} />
@@ -109,6 +120,12 @@ export default function App() {
                           <Route index element={<AdminOverviewPage />} />
                           <Route path="users" element={<AdminUserListPage />} />
                           <Route path="users/:id" element={<AdminUserDetailPage />} />
+                          <Route path="cards" element={<AdminCardsPage />} />
+                          <Route path="sessions" element={<AdminSessionsPage />} />
+                          <Route path="arcades" element={<AdminArcadesPage />} />
+                          <Route path="moderation" element={<AdminModerationPage />} />
+                          <Route path="roles" element={<AdminRolesPage />} />
+                          <Route path="audit" element={<AdminAuditLogPage />} />
                           <Route path="login-bonus" element={<AdminLoginBonusPage />} />
                           <Route path="unlock-challenge" element={<AdminUnlockChallengePage />} />
                           <Route path="download-order" element={<AdminDownloadOrderPage />} />

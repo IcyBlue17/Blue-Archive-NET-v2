@@ -1,85 +1,90 @@
-/*
- * 层级顺序必须先于 tailwind 的 import 声明（官方 Tailwind v4 推荐写法）。
- * antd 的样式经 <StyleProvider layer> 收进 @layer antd，夹在 base 与 components 之间：
- * 既盖得住 Tailwind 的 preflight 重置，又盖不过组件上的工具类。
- * Emotion 不进任何 layer，天然优先级最高，留作深度覆盖的出口。
- */
-@layer theme, base, antd, components, utilities;
-
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
 
-/*
- * 语义色板。真实值由 <ThemeTokenBridge>（lib/theme.tsx）从 antd 的 design token
- * 实时写进 :root —— antd 是唯一颜色来源，改 seed token 这里自动跟着变。
- * 下面这份静态定义是首帧回退，值等同 antd 默认算法的产物，避免 JS 挂载前闪一下无色文本。
- */
 :root {
-  --app-default: rgba(0, 0, 0, 0.88);
-  --app-subtle: rgba(0, 0, 0, 0.65);
-  --app-strong: rgba(0, 0, 0, 0.88);
-  --app-brand: #1677ff;
-  --app-danger: #ff4d4f;
-  --app-success: #52c41a;
-  --app-warning: #faad14;
-  --app-line: #f0f0f0;
-  --app-border: #d9d9d9;
+  --app-surface: #fafafa;
   --app-base: #ffffff;
-  --app-surface: #f5f5f5;
+  --app-recessed: #f4f4f5;
   --app-elevated: #ffffff;
-  --app-recessed: rgba(0, 0, 0, 0.02);
-  --app-fill: rgba(0, 0, 0, 0.06);
-  --app-fill-hover: rgba(0, 0, 0, 0.15);
-  --app-tint: #e6f4ff;
-  --app-warning-tint: #fffbe6;
-  --app-success-tint: #f6ffed;
-  --app-danger-tint: #fff2f0;
+  --app-line: #e4e4e7;
+  --app-border: #d4d4d8;
+  --app-default: #18181b;
+  --app-strong: #09090b;
+  --app-subtle: #52525b;
+  --app-muted: #71717a;
+  --app-brand: #0284c7;
+  --app-brand-hover: #0369a1;
+  --app-brand-fg: #ffffff;
+  --app-tint: rgba(2, 132, 199, 0.1);
+  --app-success: #16a34a;
+  --app-success-tint: rgba(22, 163, 74, 0.1);
+  --app-warning: #d97706;
+  --app-warning-tint: rgba(217, 119, 6, 0.1);
+  --app-danger: #dc2626;
+  --app-danger-tint: rgba(220, 38, 38, 0.1);
+  --app-fill: rgba(24, 24, 27, 0.05);
+  --app-fill-hover: rgba(24, 24, 27, 0.09);
+  --app-shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --app-shadow-md: 0 8px 24px rgba(9, 9, 11, 0.08), 0 1px 2px rgba(9, 9, 11, 0.04);
 }
 
 [data-mode='dark'] {
-  --app-default: rgba(255, 255, 255, 0.85);
-  --app-subtle: rgba(255, 255, 255, 0.65);
-  --app-strong: rgba(255, 255, 255, 0.85);
-  --app-brand: #1668dc;
-  --app-danger: #dc4446;
-  --app-success: #49aa19;
-  --app-warning: #d89614;
-  --app-line: #303030;
-  --app-border: #424242;
-  --app-base: #141414;
-  --app-surface: #000000;
-  --app-elevated: #1f1f1f;
-  --app-recessed: rgba(255, 255, 255, 0.04);
-  --app-fill: rgba(255, 255, 255, 0.12);
-  --app-fill-hover: rgba(255, 255, 255, 0.18);
-  --app-tint: #15325b;
-  --app-warning-tint: #2b2111;
-  --app-success-tint: #162312;
-  --app-danger-tint: #2c1618;
+  --app-surface: #09090b;
+  --app-base: #111113;
+  --app-recessed: #18181b;
+  --app-elevated: #18181b;
+  --app-line: #27272a;
+  --app-border: #3f3f46;
+  --app-default: #f4f4f5;
+  --app-strong: #fafafa;
+  --app-subtle: #a1a1aa;
+  --app-muted: #71717a;
+  --app-brand: #38bdf8;
+  --app-brand-hover: #0ea5e9;
+  --app-brand-fg: #09090b;
+  --app-tint: rgba(56, 189, 248, 0.12);
+  --app-success: #22c55e;
+  --app-success-tint: rgba(34, 197, 94, 0.12);
+  --app-warning: #f59e0b;
+  --app-warning-tint: rgba(245, 158, 11, 0.12);
+  --app-danger: #ef4444;
+  --app-danger-tint: rgba(239, 68, 68, 0.12);
+  --app-fill: rgba(255, 255, 255, 0.06);
+  --app-fill-hover: rgba(255, 255, 255, 0.1);
+  --app-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --app-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
-/* inline：把值直接编进工具类，而不是再套一层 --color-* 间接引用。 */
 @theme inline {
-  --color-app-default: var(--app-default);
-  --color-app-subtle: var(--app-subtle);
-  --color-app-strong: var(--app-strong);
-  --color-app-brand: var(--app-brand);
-  --color-app-danger: var(--app-danger);
-  --color-app-success: var(--app-success);
-  --color-app-warning: var(--app-warning);
+  --color-app-surface: var(--app-surface);
+  --color-app-base: var(--app-base);
+  --color-app-recessed: var(--app-recessed);
+  --color-app-elevated: var(--app-elevated);
   --color-app-line: var(--app-line);
   --color-app-border: var(--app-border);
-  --color-app-base: var(--app-base);
-  --color-app-surface: var(--app-surface);
-  --color-app-elevated: var(--app-elevated);
-  --color-app-recessed: var(--app-recessed);
+  --color-app-default: var(--app-default);
+  --color-app-strong: var(--app-strong);
+  --color-app-subtle: var(--app-subtle);
+  --color-app-muted: var(--app-muted);
+  --color-app-brand: var(--app-brand);
+  --color-app-brand-hover: var(--app-brand-hover);
+  --color-app-brand-fg: var(--app-brand-fg);
+  --color-app-tint: var(--app-tint);
+  --color-app-success: var(--app-success);
+  --color-app-success-tint: var(--app-success-tint);
+  --color-app-warning: var(--app-warning);
+  --color-app-warning-tint: var(--app-warning-tint);
+  --color-app-danger: var(--app-danger);
+  --color-app-danger-tint: var(--app-danger-tint);
   --color-app-fill: var(--app-fill);
   --color-app-fill-hover: var(--app-fill-hover);
-  --color-app-tint: var(--app-tint);
-  --color-app-warning-tint: var(--app-warning-tint);
-  --color-app-success-tint: var(--app-success-tint);
-  --color-app-danger-tint: var(--app-danger-tint);
+
+  --font-sans:
+    'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html,
@@ -90,6 +95,199 @@ body,
 
 body {
   margin: 0;
-  background: var(--app-surface);
+  font-family: var(--font-sans);
+  background-color: var(--app-surface);
   color: var(--app-default);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--app-border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--app-muted);
+}
+
+/* Pure CSS animations for skeletons and Ark UI data-state transitions */
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--app-fill);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--app-base) 55%, transparent) 48%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.45s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    animation: none;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes panel-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes drawer-left-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawer-left-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawer-right-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+}
+
+[data-scope='dialog'][data-part='backdrop'][data-state='open'] {
+  animation: overlay-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-scope='dialog'][data-part='backdrop'][data-state='closed'] {
+  animation: overlay-out 130ms ease-in;
+}
+
+.banet-modal-panel[data-state='open'] {
+  animation: panel-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.banet-modal-panel[data-state='closed'] {
+  animation: panel-out 130ms ease-in;
+}
+
+.banet-drawer-left[data-state='open'] {
+  animation: drawer-left-in 210ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.banet-drawer-left[data-state='closed'] {
+  animation: drawer-left-out 160ms ease-in;
+}
+
+.banet-drawer-right[data-state='open'] {
+  animation: drawer-right-in 210ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.banet-drawer-right[data-state='closed'] {
+  animation: drawer-right-out 160ms ease-in;
+}
+
+.banet-popover-panel[data-state='open'] {
+  animation: popover-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.banet-popover-panel[data-state='closed'] {
+  animation: popover-out 100ms ease-in;
 }

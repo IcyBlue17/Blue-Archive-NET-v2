@@ -2,9 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '@/features/admin/api/loginBonus'
 import { AdminSection } from '@/features/admin/components/AdminSection'
 import { useAppTexts } from '@/content/texts'
-import { Button, Checkbox, Input } from 'antd'
-import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
-import { Text } from '@/components/ui/Text'
+import { Button, Checkbox, Input, ResponsiveTable, Text } from '@/components/ui'
 
 export function AdminLoginBonusPage() {
   const texts = useAppTexts()
@@ -107,25 +105,26 @@ export function AdminLoginBonusPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {err ? <Text className="text-app-danger">{err}</Text> : null}
-      <AdminSection title={texts.admin.createPreset} bodyClassName="mt-4 flex flex-wrap items-end gap-2">
-          <Input placeholder={texts.common.name} value={newName} onChange={(e) => setNewName(e.target.value)} />
+      {err ? <Text className="text-app-danger block text-sm">{err}</Text> : null}
+      <AdminSection title={texts.admin.createPreset} bodyClassName="mt-4 flex flex-wrap items-end gap-3">
+          <Input className="w-56" placeholder={texts.common.name} value={newName} onChange={(e) => setNewName(e.target.value)} />
           <Input
+            className="w-40"
             type="number"
             placeholder={texts.admin.optionalPresetId}
             value={newPresetId}
             onChange={(e) => setNewPresetId(e.target.value)}
           />
-          <Checkbox className="text-sm" checked={newEnabled} onChange={(e) => setNewEnabled(e.target.checked)}>{texts.common.enabled}</Checkbox>
-          <Checkbox className="text-sm" checked={newRepeat} onChange={(e) => setNewRepeat(e.target.checked)}>{texts.admin.repeatable}</Checkbox>
-          <Button onClick={createPreset}>{texts.common.create}</Button>
+          <Checkbox className="text-sm" checked={newEnabled} onChange={setNewEnabled}>{texts.common.enabled}</Checkbox>
+          <Checkbox className="text-sm" checked={newRepeat} onChange={setNewRepeat}>{texts.admin.repeatable}</Checkbox>
+          <Button variant="primary" onClick={() => void createPreset()}>{texts.common.create}</Button>
       </AdminSection>
       <AdminSection title={texts.admin.presetList} bodyClassName="mt-4">
         <ResponsiveTable<api.LoginBonusPreset>
           rowKey={(p) => p.id}
           dataSource={presets}
           columns={[
-            { title: 'ID', dataIndex: 'id', key: 'id', width: 72, fixed: 'left' },
+            { title: 'ID', dataIndex: 'id', key: 'id', width: 72, fixed: 'left', className: 'font-mono tabular-nums' },
             { title: texts.common.name, dataIndex: 'presetName', key: 'presetName' },
             {
               title: texts.common.enabled,
@@ -137,11 +136,11 @@ export function AdminLoginBonusPage() {
               key: 'action',
               align: 'end',
               render: (_, p) => (
-                <div className="flex flex-wrap justify-end gap-1">
-                  <Button size="small" onClick={() => setSelected(Number(p.id))}>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <Button size="sm" variant="outline" onClick={() => setSelected(Number(p.id))}>
                     {texts.admin.entries}
                   </Button>
-                  <Button size="small" danger onClick={() => removePreset(Number(p.id))}>
+                  <Button size="sm" variant="danger-outline" onClick={() => void removePreset(Number(p.id))}>
                     {texts.common.delete}
                   </Button>
                 </div>
@@ -152,16 +151,16 @@ export function AdminLoginBonusPage() {
       </AdminSection>
       {selected != null ? (
         <AdminSection title={texts.admin.newEntryForPreset(selected)} bodyClassName="mt-4">
-          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-            <label className="text-sm">
-              loginBonusName
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-app-subtle text-xs">loginBonusName</span>
               <Input
                 value={entryForm.loginBonusName}
                 onChange={(e) => setEntryForm({ ...entryForm, loginBonusName: e.target.value })}
               />
             </label>
-            <label className="text-sm">
-              presentName
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-app-subtle text-xs">presentName</span>
               <Input
                 value={entryForm.presentName}
                 onChange={(e) => setEntryForm({ ...entryForm, presentName: e.target.value })}
@@ -175,8 +174,8 @@ export function AdminLoginBonusPage() {
                 ['loginBonusCategoryType', 'loginBonusCategoryType'],
               ] as const
             ).map(([k, lab]) => (
-              <label key={k} className="text-sm">
-                {lab}
+              <label key={k} className="flex flex-col gap-1 text-sm">
+                <span className="text-app-subtle text-xs">{lab}</span>
                 <Input
                   type="number"
                   value={entryForm[k]}
@@ -187,23 +186,25 @@ export function AdminLoginBonusPage() {
               </label>
             ))}
           </div>
-          <Button className="mt-4" onClick={createEntry}>
-            {texts.admin.addEntry}
-          </Button>
+          <div className="mt-4 mb-4">
+            <Button variant="primary" onClick={() => void createEntry()}>
+              {texts.admin.addEntry}
+            </Button>
+          </div>
           <ResponsiveTable<api.LoginBonusEntry>
             rowKey={(e) => e.id}
             dataSource={entries}
             columns={[
-              { title: 'ID', dataIndex: 'id', key: 'id', width: 72, fixed: 'left' },
+              { title: 'ID', dataIndex: 'id', key: 'id', width: 72, fixed: 'left', className: 'font-mono tabular-nums' },
               { title: texts.common.name, dataIndex: 'loginBonusName', key: 'loginBonusName' },
-              { title: 'presentId', dataIndex: 'presentId', key: 'presentId' },
-              { title: texts.admin.days, dataIndex: 'needLoginDayCount', key: 'needLoginDayCount' },
+              { title: 'presentId', dataIndex: 'presentId', key: 'presentId', className: 'font-mono tabular-nums' },
+              { title: texts.admin.days, dataIndex: 'needLoginDayCount', key: 'needLoginDayCount', className: 'font-mono tabular-nums' },
               {
                 title: '',
                 key: 'action',
                 align: 'end',
                 render: (_, e) => (
-                  <Button size="small" danger onClick={() => delEntry(e.id)}>
+                  <Button size="sm" variant="danger-outline" onClick={() => void delEntry(e.id)}>
                     {texts.common.delete}
                   </Button>
                 ),

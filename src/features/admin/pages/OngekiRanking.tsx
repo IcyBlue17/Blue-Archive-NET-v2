@@ -9,7 +9,7 @@ import { useAppTexts } from '@/content/texts'
 import { imgCross } from '@/lib/imgSign'
 import { musicJacketUrl } from '@/lib/musicCover'
 import { qk } from '@/lib/query'
-import { Button, Checkbox, Input, Segmented, Switch } from 'antd'
+import { Button, Checkbox, Input, Segmented, Switch } from '@/components/ui'
 import { useToast } from '@/components/ui/toast'
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 import { Text } from '@/components/ui/Text'
@@ -242,7 +242,8 @@ export function AdminOngekiRankingPage() {
             {suggestionsFor(formSearch).map((m) => (
               <Button
                 key={m.id}
-                size="small"
+                size="sm"
+                variant="outline"
                 onClick={() => {
                   setForm((old) => ({ ...old, musicId: String(m.id) }))
                   setFormSearch('')
@@ -253,9 +254,9 @@ export function AdminOngekiRankingPage() {
             ))}
           </div>
         ) : null}
-        <Checkbox className="text-sm" checked={form.enable} onChange={(e) => ((v) => setForm({ ...form, enable: v }))(e.target.checked)}>{texts.common.enabled}</Checkbox>
+        <Checkbox className="text-sm" checked={form.enable} onChange={(v) => setForm({ ...form, enable: v })}>{texts.common.enabled}</Checkbox>
         <div>
-          <Button onClick={() => void createEntry()}>{texts.common.create}</Button>
+          <Button variant="primary" onClick={() => void createEntry()}>{texts.common.create}</Button>
         </div>
       </AdminSection>
 
@@ -269,7 +270,7 @@ export function AdminOngekiRankingPage() {
           </div>
         ) : null}
         <div className="mb-3 flex justify-end">
-          <Button danger size="small" onClick={() => void clearAll()}>
+          <Button danger size="sm" onClick={() => void clearAll()}>
             {t.clearAll}
           </Button>
         </div>
@@ -322,7 +323,7 @@ export function AdminOngekiRankingPage() {
                 title: texts.common.enabled,
                 key: 'enable',
                 render: (_, row) => (
-                  <Switch checked={row.enable} onChange={() => void toggleEnable(row)} size="small" />
+                  <Switch checked={row.enable} onChange={() => void toggleEnable(row)} size="sm" />
                 ),
               },
               {
@@ -331,10 +332,10 @@ export function AdminOngekiRankingPage() {
                 align: 'end',
                 render: (_, row) => (
                   <div className="flex flex-wrap justify-end gap-1">
-                    <Button size="small" onClick={() => startEdit(row)}>
+                    <Button size="sm" variant="outline" onClick={() => startEdit(row)}>
                       {texts.common.edit}
                     </Button>
-                    <Button size="small" danger onClick={() => void removeEntry(row.id)}>
+                    <Button size="sm" danger onClick={() => void removeEntry(row.id)}>
                       {texts.common.delete}
                     </Button>
                   </div>
@@ -388,15 +389,15 @@ export function AdminOngekiRankingPage() {
                   <Checkbox
                     className="text-sm"
                     checked={editForm.enable}
-                    onChange={(e) => setEditForm({ ...editForm, enable: e.target.checked })}
+                    onChange={(v) => setEditForm({ ...editForm, enable: v })}
                   >
                     {texts.common.enabled}
                   </Checkbox>
                   <div className="flex gap-2">
-                    <Button size="small" onClick={() => setEditingId(null)}>
+                    <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                       {texts.common.cancel}
                     </Button>
-                    <Button size="small" onClick={() => void saveEdit()}>
+                    <Button size="sm" variant="primary" onClick={() => void saveEdit()}>
                       {texts.common.save}
                     </Button>
                   </div>

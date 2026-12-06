@@ -1,23 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { Buildings, Cards, GearSix, Trophy, UsersThree } from '@phosphor-icons/react'
 import { CardSummaryGrid } from '@/components/common/CardSummaryGrid'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
+import { Alert, Badge, Button, PageHeader, SectionCard, SkeletonBox, Text } from '@/components/ui'
 import * as gameApi from '@/api/game'
+import * as cardApi from '@/api/card'
 import { useAuth } from '@/hooks/useAuth'
 import { chu3CharacterImageUrl } from '@/lib/chu3Assets'
 import { fetchOn9AssetJson, on9CardImageUrl, type On9CardJsonEntry } from '@/lib/on9Assets'
 import { imgCross } from '@/lib/imgSign'
 import { qk } from '@/lib/query'
-import * as cardApi from '@/api/card'
 import type { CardSummary } from '@/lib/types'
 import { formatDisplayRating } from '@/lib/gameRatingDisplay'
 import { coerceInt, formatDateMaybe, formatRatioPercent } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useAppTexts } from '@/content/texts'
-import { Button } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
 
 const SUMMARY_KEYS: (keyof CardSummary)[] = ['chu3', 'mai2', 'ongeki', 'wacca', 'diva']
 const CHU3_COMPLETE_MAX = 50000
@@ -51,56 +48,20 @@ type On9HomeBox = {
   cards?: Array<{ cardId?: number | string }>
 }
 
-function SummaryCardSkeleton() {
+function ProfileCardSkeleton({ portrait = false }: { portrait?: boolean }) {
   return (
-    <div className="border-app-line rounded-lg border px-4 py-3">
-      <SkeletonBox className="h-5 w-24 rounded-md" />
-      <SkeletonBox className="mt-3 h-4 w-32 rounded-md" />
-      <SkeletonBox className="mt-2 h-4 w-24 rounded-md" />
-      <SkeletonBox className="mt-2 h-3 w-40 rounded-md" />
-    </div>
-  )
-}
-
-function Chu3ProfileCardSkeleton() {
-  return (
-    <SectionCard className="mt-6 overflow-hidden">
-      <div className="border-app-line border-b px-5 py-5">
-        <SkeletonBox className="h-9 w-52 rounded-lg" />
+    <SectionCard className="overflow-hidden" padding="none">
+      <div className="border-app-line border-b px-5 py-4">
+        <SkeletonBox className="h-7 w-48 rounded-lg" />
       </div>
-      <div className="grid gap-5 px-4 py-4 md:grid-cols-[112px_minmax(0,1fr)] md:items-center">
-        <SkeletonBox className="mx-auto size-24 rounded-xl" />
-        <div className="space-y-3">
-          <SkeletonBox className="h-5 w-40 rounded-md" />
-          <SkeletonBox className="h-5 w-28 rounded-md" />
-          <SkeletonBox className="h-5 w-32 rounded-md" />
-          <SkeletonBox className="h-5 w-36 rounded-md" />
+      <div className="grid gap-5 px-5 py-4 md:grid-cols-[104px_minmax(0,1fr)] md:items-center">
+        <SkeletonBox className={portrait ? 'mx-auto aspect-[3/4] w-24 rounded-xl' : 'mx-auto size-24 rounded-xl'} />
+        <div className="space-y-2.5">
+          <SkeletonBox className="h-4 w-40 rounded-md" />
+          <SkeletonBox className="h-4 w-28 rounded-md" />
+          <SkeletonBox className="h-4 w-32 rounded-md" />
+          <SkeletonBox className="h-4 w-36 rounded-md" />
         </div>
-      </div>
-      <div className="border-app-line border-t px-4 py-3">
-        <SkeletonBox className="ml-auto h-5 w-40 rounded-md" />
-      </div>
-    </SectionCard>
-  )
-}
-
-function On9ProfileCardSkeleton() {
-  return (
-    <SectionCard className="mt-6 overflow-hidden">
-      <div className="border-app-line border-b px-5 py-5">
-        <SkeletonBox className="h-9 w-52 rounded-lg" />
-      </div>
-      <div className="grid gap-5 px-4 py-4 md:grid-cols-[112px_minmax(0,1fr)] md:items-center">
-        <SkeletonBox className="mx-auto aspect-[3/4] w-24 rounded-xl" />
-        <div className="space-y-3">
-          <SkeletonBox className="h-5 w-40 rounded-md" />
-          <SkeletonBox className="h-5 w-28 rounded-md" />
-          <SkeletonBox className="h-5 w-32 rounded-md" />
-          <SkeletonBox className="h-5 w-36 rounded-md" />
-        </div>
-      </div>
-      <div className="border-app-line border-t px-4 py-3">
-        <SkeletonBox className="ml-auto h-5 w-40 rounded-md" />
       </div>
     </SectionCard>
   )
@@ -111,6 +72,7 @@ export function HomePage() {
   const texts = useAppTexts()
   const { user } = useAuth()
   const username = user?.username ?? ''
+
   const summaryQuery = useQuery<CardSummary>({
     queryKey: qk.homeSummary(username),
     enabled: !!username,
@@ -118,12 +80,14 @@ export function HomePage() {
     queryFn: async () => cardApi.userGames(username),
   })
   const summary = summaryQuery.data ?? null
+
   const chu3BoxQuery = useQuery<Chu3HomeBox>({
     queryKey: qk.homeChu3Box(username),
     enabled: !!username && !!summary?.chu3,
     placeholderData: (old) => old,
     queryFn: async () => gameApi.userBox() as Promise<Chu3HomeBox>,
   })
+
   const on9BoxQuery = useQuery<{ box: On9HomeBox; totalCards: number }>({
     queryKey: qk.homeOn9Box(username),
     enabled: !!username && !!summary?.ongeki,
@@ -139,6 +103,9 @@ export function HomePage() {
 
   const showSummarySkeleton = summaryQuery.isPending && !summary
   const hasSummary = SUMMARY_KEYS.some((key) => Boolean(summary?.[key]))
+  const accessCardId =
+    user?.ghostCard?.extId != null ? String(user.ghostCard.extId) : user?.ghostCard?.luid || '—'
+
   const chu3Row = summary?.chu3 ?? null
   const chu3Profile = chu3BoxQuery.data?.user ?? null
   const showChu3Card = !!chu3Row
@@ -150,7 +117,6 @@ export function HomePage() {
   const chu3Level = coerceInt(chu3Profile?.level)
   const chu3Complete = formatRatioPercent(coerceInt(chu3Profile?.totalMapNum), CHU3_COMPLETE_MAX)
   const chu3LastPlay = formatDateMaybe(chu3Profile?.lastPlayDate || chu3Row?.lastLogin, locale)
-  const accessCardId = user?.ghostCard?.extId != null ? String(user.ghostCard.extId) : user?.ghostCard?.luid || '—'
 
   const on9Row = summary?.ongeki ?? null
   const on9Box = on9BoxQuery.data?.box ?? null
@@ -177,107 +143,186 @@ export function HomePage() {
   const on9LastPlay = formatDateMaybe(on9Profile?.lastPlayDate || on9Row?.lastLogin, locale)
 
   return (
-    <div>
-      <PageHeader title={texts.nav.home} crumbs={[{ label: texts.nav.dashboard, href: '/home' }]} />
-      {showChu3CardSkeleton ? (
-        <Chu3ProfileCardSkeleton />
-      ) : showChu3Card ? (
-        <SectionCard className="mt-6 overflow-hidden">
-          <div className="border-app-line border-b px-5 py-5">
-            <div className="text-app-default truncate text-[clamp(1.5rem,4vw,2.35rem)] font-black tracking-[0.32em]">
-              {chu3Name}
-            </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={texts.nav.home}
+        crumbs={[{ label: texts.nav.dashboard, href: '/home' }]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/cards">
+              <Button size="sm" variant="primary" icon={<Cards className="size-4" />}>
+                {texts.nav.cards}
+              </Button>
+            </Link>
+            <Link to="/arcades">
+              <Button size="sm" icon={<Buildings className="size-4" />}>
+                {texts.sdx.nav.arcades}
+              </Button>
+            </Link>
           </div>
-          <div className="grid gap-5 px-4 py-4 md:grid-cols-[116px_minmax(0,1fr)] md:items-center">
-            <div className="border-app-line bg-app-recessed mx-auto flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
-              {chu3Avatar ? (
-                <img
-                  src={chu3Avatar}
-                  crossOrigin={imgCross(chu3Avatar)}
-                  alt={chu3NameRaw}
-                  className="size-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="text-app-subtle text-xs">{texts.homePage.noAvatar}</div>
-              )}
-            </div>
-            <dl className="grid min-w-0 grid-cols-[max-content_1fr] gap-x-5 gap-y-2 text-sm sm:text-base">
-              <dt className="font-semibold text-app-default">{texts.homePage.id}</dt>
-              <dd className="truncate text-app-default">{accessCardId}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.level}</dt>
-              <dd className="text-app-default">{chu3Level || '—'}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.rating}</dt>
-              <dd className="text-app-default">{chu3Rating}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.completion}</dt>
-              <dd className="text-app-default">{chu3Complete}</dd>
-            </dl>
+        }
+      />
+
+      {/* Quick Identity Cards Grid */}
+      {(showChu3Card || showOn9Card) && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {showChu3CardSkeleton ? (
+            <ProfileCardSkeleton />
+          ) : showChu3Card ? (
+            <SectionCard padding="none" className="overflow-hidden">
+              <div className="border-app-line flex items-center justify-between gap-3 border-b px-5 py-3.5">
+                <div className="text-app-strong truncate font-sans text-lg font-bold tracking-[0.22em]">
+                  {chu3Name}
+                </div>
+                <Badge tone="chu3" dot>
+                  CHUNITHM
+                </Badge>
+              </div>
+              <div className="grid gap-4 p-5 sm:grid-cols-[96px_minmax(0,1fr)] sm:items-center">
+                <div className="border-app-line bg-app-recessed mx-auto flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
+                  {chu3Avatar ? (
+                    <img
+                      src={chu3Avatar}
+                      crossOrigin={imgCross(chu3Avatar)}
+                      alt={chu3NameRaw}
+                      className="size-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Text tone="muted" className="text-xs">
+                      {texts.homePage.noAvatar}
+                    </Text>
+                  )}
+                </div>
+                <dl className="grid min-w-0 grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 text-sm">
+                  <dt className="text-app-subtle">{texts.homePage.id}</dt>
+                  <dd className="text-app-default truncate font-mono tabular-nums">{accessCardId}</dd>
+                  <dt className="text-app-subtle">{texts.homePage.level}</dt>
+                  <dd className="text-app-default font-mono tabular-nums">{chu3Level || '—'}</dd>
+                  <dt className="text-app-subtle">{texts.homePage.rating}</dt>
+                  <dd className="text-app-brand font-mono font-semibold tabular-nums">{chu3Rating}</dd>
+                  <dt className="text-app-subtle">{texts.homePage.completion}</dt>
+                  <dd className="text-app-default font-mono tabular-nums">{chu3Complete}</dd>
+                </dl>
+              </div>
+              <div className="border-app-line bg-app-recessed/50 flex items-center justify-between border-t px-5 py-2.5 text-xs">
+                <Link to="/games/chu3" className="text-app-brand hover:underline">
+                  {texts.layout.games} →
+                </Link>
+                <span className="text-app-subtle font-mono tabular-nums">
+                  {texts.homePage.lastPlayed(chu3LastPlay)}
+                </span>
+              </div>
+            </SectionCard>
+          ) : null}
+
+          {showOn9CardSkeleton ? (
+            <ProfileCardSkeleton portrait />
+          ) : showOn9Card ? (
+            <SectionCard padding="none" className="overflow-hidden">
+              <div className="border-app-line flex items-center justify-between gap-3 border-b px-5 py-3.5">
+                <div className="text-app-strong truncate font-sans text-lg font-bold tracking-[0.22em]">
+                  {on9Name}
+                </div>
+                <Badge tone="ongeki" dot>
+                  O.N.G.E.K.I.
+                </Badge>
+              </div>
+              <div className="grid gap-4 p-5 sm:grid-cols-[88px_minmax(0,1fr)] sm:items-center">
+                <div className="border-app-line bg-app-recessed mx-auto flex aspect-[3/4] w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-xl border">
+                  {on9Avatar ? (
+                    <img
+                      src={on9Avatar}
+                      crossOrigin={imgCross(on9Avatar)}
+                      alt={on9NameRaw}
+                      className="size-full object-cover object-top"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Text tone="muted" className="text-xs">
+                      {texts.homePage.noAvatar}
+                    </Text>
+                  )}
+                </div>
+                <dl className="grid min-w-0 grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 text-sm">
+                  <dt className="text-app-subtle">{texts.homePage.id}</dt>
+                  <dd className="text-app-default truncate font-mono tabular-nums">{accessCardId}</dd>
+                  <dt className="text-app-subtle">{texts.homePage.level}</dt>
+                  <dd className="text-app-default font-mono tabular-nums">{on9LevelText}</dd>
+                  <dt className="text-app-subtle">{texts.homePage.rating}</dt>
+                  <dd className="text-app-brand font-mono font-semibold tabular-nums">{on9Rating}</dd>
+                  <dt className="text-app-subtle">{texts.homePage.battlePoint}</dt>
+                  <dd className="text-app-default font-mono tabular-nums">
+                    {on9BattlePoint ? on9BattlePoint.toLocaleString() : '—'}
+                  </dd>
+                  <dt className="text-app-subtle">{texts.gamesPage.playCount}</dt>
+                  <dd className="text-app-default font-mono tabular-nums">
+                    {on9PlayCount ? on9PlayCount.toLocaleString() : '—'}
+                  </dd>
+                  <dt className="text-app-subtle">{texts.homePage.completion}</dt>
+                  <dd className="text-app-default font-mono tabular-nums">{on9Complete}</dd>
+                </dl>
+              </div>
+              <div className="border-app-line bg-app-recessed/50 flex items-center justify-between border-t px-5 py-2.5 text-xs">
+                <Link to="/games/ongeki" className="text-app-brand hover:underline">
+                  {texts.layout.games} →
+                </Link>
+                <span className="text-app-subtle font-mono tabular-nums">
+                  {texts.homePage.lastPlayed(on9LastPlay)}
+                </span>
+              </div>
+            </SectionCard>
+          ) : null}
+        </div>
+      )}
+
+      <SectionCard
+        title={texts.homePage.games}
+        extra={
+          <div className="flex flex-wrap gap-1.5">
+            <Link to="/team">
+              <Button size="xs" variant="ghost" icon={<Trophy className="size-3.5" />}>
+                {texts.nav.team}
+              </Button>
+            </Link>
+            <Link to="/friends">
+              <Button size="xs" variant="ghost" icon={<UsersThree className="size-3.5" />}>
+                {texts.nav.friends}
+              </Button>
+            </Link>
+            <Link to="/friends/ongeki">
+              <Button size="xs" variant="ghost" icon={<UsersThree className="size-3.5" />}>
+                {texts.nav.on9Friends}
+              </Button>
+            </Link>
+            <Link to="/settings/profile">
+              <Button size="xs" variant="ghost" icon={<GearSix className="size-3.5" />}>
+                {texts.nav.settings}
+              </Button>
+            </Link>
           </div>
-          <div className="border-app-line bg-app-recessed flex justify-end border-t px-4 py-3">
-            <Text className="text-right text-sm font-medium">
-              {texts.homePage.lastPlayed(chu3LastPlay)}
-            </Text>
-          </div>
-        </SectionCard>
-      ) : null}
-      {showOn9CardSkeleton ? (
-        <On9ProfileCardSkeleton />
-      ) : showOn9Card ? (
-        <SectionCard className="mt-6 overflow-hidden">
-          <div className="border-app-line border-b px-5 py-5">
-            <div className="text-app-default truncate text-[clamp(1.5rem,4vw,2.35rem)] font-black tracking-[0.32em]">
-              {on9Name}
-            </div>
-          </div>
-          <div className="grid gap-5 px-4 py-4 md:grid-cols-[116px_minmax(0,1fr)] md:items-center">
-            <div className="border-app-line bg-app-recessed mx-auto flex aspect-[3/4] w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
-              {on9Avatar ? (
-                <img
-                  src={on9Avatar}
-                  crossOrigin={imgCross(on9Avatar)}
-                  alt={on9NameRaw}
-                  className="size-full object-cover object-top"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="text-app-subtle text-xs">{texts.homePage.noAvatar}</div>
-              )}
-            </div>
-            <dl className="grid min-w-0 grid-cols-[max-content_1fr] gap-x-5 gap-y-2 text-sm sm:text-base">
-              <dt className="font-semibold text-app-default">{texts.homePage.id}</dt>
-              <dd className="truncate text-app-default">{accessCardId}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.level}</dt>
-              <dd className="text-app-default">{on9LevelText}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.rating}</dt>
-              <dd className="text-app-default">{on9Rating}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.battlePoint}</dt>
-              <dd className="text-app-default">{on9BattlePoint ? on9BattlePoint.toLocaleString() : '—'}</dd>
-              <dt className="font-semibold text-app-default">{texts.gamesPage.playCount}</dt>
-              <dd className="text-app-default">{on9PlayCount ? on9PlayCount.toLocaleString() : '—'}</dd>
-              <dt className="font-semibold text-app-default">{texts.homePage.completion}</dt>
-              <dd className="text-app-default">{on9Complete}</dd>
-            </dl>
-          </div>
-          <div className="border-app-line bg-app-recessed flex justify-end border-t px-4 py-3">
-            <Text className="text-right text-sm font-medium">
-              {texts.homePage.lastPlayed(on9LastPlay)}
-            </Text>
-          </div>
-        </SectionCard>
-      ) : null}
-      <SectionCard title={<>{texts.homePage.games}</>} className="mt-6">
+        }
+      >
         {showSummarySkeleton ? (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <SummaryCardSkeleton key={i} />
+              <div key={i} className="border-app-line rounded-xl border px-4 py-3.5">
+                <SkeletonBox className="h-5 w-24 rounded-md" />
+                <SkeletonBox className="mt-3 h-4 w-32 rounded-md" />
+                <SkeletonBox className="mt-2 h-4 w-24 rounded-md" />
+                <SkeletonBox className="mt-2 h-3 w-40 rounded-md" />
+              </div>
             ))}
           </div>
         ) : summaryQuery.error ? (
-          <Text className="text-app-danger mt-2">
-            {summaryQuery.error instanceof Error ? summaryQuery.error.message : texts.common.error}
-          </Text>
+          <Alert
+            tone="danger"
+            description={
+              summaryQuery.error instanceof Error ? summaryQuery.error.message : texts.common.error
+            }
+          />
         ) : summary && hasSummary ? (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <CardSummaryGrid
               summary={summary}
               locale={locale === 'en' ? 'en' : 'zh'}
@@ -287,27 +332,10 @@ export function HomePage() {
             />
           </div>
         ) : (
-          <Text className="text-app-subtle mt-2">
+          <Text tone="subtle" className="text-sm">
             {texts.homePage.noGameData}
           </Text>
         )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link to="/cards">
-            <Button type="primary">{texts.nav.cards}</Button>
-          </Link>
-          <Link to="/team">
-            <Button>{texts.nav.team}</Button>
-          </Link>
-          <Link to="/friends">
-            <Button>{texts.nav.friends}</Button>
-          </Link>
-          <Link to="/friends/ongeki">
-            <Button>{texts.nav.on9Friends}</Button>
-          </Link>
-          <Link to="/settings/profile">
-            <Button>{texts.nav.settings}</Button>
-          </Link>
-        </div>
       </SectionCard>
     </div>
   )

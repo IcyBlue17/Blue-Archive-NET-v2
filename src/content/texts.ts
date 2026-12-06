@@ -1,5 +1,6 @@
 import { useI18n } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/datetime";
+import { SDX_TEXTS } from "@/content/sdxTexts";
 
 type TextLocale = "zh" | "en";
 
@@ -3442,11 +3443,16 @@ const TEXTS = {
     },
 };
 
-export type AppTexts = (typeof TEXTS)["zh"];
+export type AppTexts = (typeof TEXTS)["zh"] & {
+    sdx: (typeof SDX_TEXTS)["zh"];
+};
 
 export function getAppTexts(locale: string): AppTexts {
     const resolved: TextLocale = locale === "en" ? "en" : "zh";
-    return TEXTS[resolved];
+    return {
+        ...TEXTS[resolved],
+        sdx: SDX_TEXTS[resolved],
+    } as AppTexts;
 }
 
 export function useAppTexts() {

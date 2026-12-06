@@ -6,8 +6,7 @@ import { settingFieldLabel } from '@/lib/settingsFieldLabels'
 import type { SettingFieldLocale } from '@/lib/settingsFieldLabels'
 import { GameOptionFields } from '@/components/settings/GameOptionFields'
 import type { GameOption } from '@/lib/types'
-import { Checkbox, Select } from 'antd'
-import { Text } from '@/components/ui/Text'
+import { Checkbox, Select, Text } from '@/components/ui'
 
 const ROUNDING_KEY = 'rounding'
 
@@ -68,10 +67,16 @@ export function GlobalGameSettingsSection({
         {copy.globalSettings.webHint}
       </blockquote>
 
-      <Checkbox className="items-start" checked={rounding} onChange={(e) => ((c) => setRoundingPersist(c))(e.target.checked)}><span className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium">{r.name}</span>
-            <span className="text-app-subtle text-xs">{r.desc}</span>
-          </span></Checkbox>
+      <Checkbox
+        className="items-start"
+        checked={rounding}
+        onChange={setRoundingPersist}
+      >
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium">{r.name}</span>
+          <span className="text-app-subtle text-xs">{r.desc}</span>
+        </span>
+      </Checkbox>
 
       <div className="bg-app-line h-px w-full opacity-40" />
 
@@ -82,20 +87,20 @@ export function GlobalGameSettingsSection({
       <div className="flex max-w-md flex-col gap-2">
         <span className="text-sm font-medium">{copy.globalSettings.prefecture}</span>
         <span className="text-app-subtle text-xs">{copy.globalSettings.syncHint}</span>
-        <Select
+        <Select<number>
           className="max-w-md"
           aria-label={copy.globalSettings.prefecture}
           value={region}
           disabled={regionBusy}
           onChange={(v) => void onRegionChange(Number(v))}
-        >
-          <Select.Option value={0}>{copy.globalSettings.select}</Select.Option>
-          {copy.globalSettings.prefectures.slice(1).map((name, i) => (
-            <Select.Option key={name} value={i + 1}>
-              {name}
-            </Select.Option>
-          ))}
-        </Select>
+          options={[
+            { value: 0, label: copy.globalSettings.select },
+            ...copy.globalSettings.prefectures.slice(1).map((name, i) => ({
+              value: i + 1,
+              label: name,
+            })),
+          ]}
+        />
         {regionErr ? <Text className="text-app-danger text-sm">{regionErr}</Text> : null}
       </div>
 

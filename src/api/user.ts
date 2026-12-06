@@ -1,5 +1,5 @@
 import type { AquaNetUser } from '@/lib/types'
-import { setToken, userPost, userPostForm } from '@/api/client'
+import { clearToken, setToken, userPost, userPostForm } from '@/api/client'
 
 export interface BotBindingInfo {
   externalUserId: string
@@ -40,6 +40,16 @@ export async function login(p: { email: string; password: string; turnstile: str
   setToken(data.token)
 }
 
+export async function logout() {
+  try {
+    await userPost('/api/v2/user/logout', {})
+  } catch {
+    // ignore backend logout failures when clearing local session
+  } finally {
+    clearToken()
+  }
+}
+
 export async function resetPassword(p: { email: string; turnstile: string }) {
   return userPost('/api/v2/user/reset-password', {
     email: p.email,
@@ -56,6 +66,10 @@ export async function changePassword(p: { token: string; password: string }) {
 
 export async function confirmEmail(token: string) {
   return userPost('/api/v2/user/confirm-email', { token })
+}
+
+export async function resendConfirmation() {
+  return userPost('/api/v2/user/resend-confirmation', {})
 }
 
 export async function me(): Promise<AquaNetUser> {
@@ -81,6 +95,14 @@ export async function allocateKeychip(): Promise<string> {
   return r.keychipId
 }
 
+export async function addKeychip(keychipId: string) {
+  return userPost('/api/v2/user/keychip/add', { keychipId })
+}
+
+export async function deleteKeychip(keychipId: string) {
+  return userPost('/api/v2/user/keychip/delete', { keychipId })
+}
+
 export async function uploadPfp(file: File) {
   const fd = new FormData()
   fd.append('file', file)
@@ -97,4 +119,12 @@ export async function botBinding() {
 
 export async function issueBotBindCode() {
   return userPost('/api/v2/user/bot-binding/code', {}) as Promise<UserBotBindCode>
+}
+
+export async function unbindBot() {
+  return userPost('/api/v2/user/bot-binding/unbind', {})
+}
+
+export async function deleteAccount() {
+  return userPost('/api/v2/user/delete-account', {})
 }

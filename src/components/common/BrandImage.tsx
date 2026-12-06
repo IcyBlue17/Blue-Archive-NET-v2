@@ -1,4 +1,5 @@
 import { APP_NAME } from '@/lib/config'
+import { siteConfig } from '@/lib/siteConfig'
 import { imgCross, imgUrl } from '@/lib/imgSign'
 
 type BrandImageKind = 'logo' | 'mark'
@@ -8,18 +9,18 @@ const BRAND_IMAGES: Record<
   { path: string; alt: string; width: number; height: number; className: string }
 > = {
   logo: {
-    path: '/blue-archive-logo.png',
+    path: siteConfig.app.logoPath,
     alt: APP_NAME,
     width: 1804,
     height: 500,
-    className: 'h-16 w-auto',
+    className: 'h-14 w-auto',
   },
   mark: {
-    path: '/favicon.png',
-    alt: '',
+    path: siteConfig.app.markPath,
+    alt: APP_NAME,
     width: 32,
     height: 32,
-    className: 'h-8 w-8 shrink-0 object-contain',
+    className: 'h-7 w-7 shrink-0 rounded-md object-contain',
   },
 }
 
@@ -42,6 +43,9 @@ export function BrandImage({
       height={image.height}
       decoding="async"
       className={className ?? image.className}
+      onError={(e) => {
+        e.currentTarget.style.display = 'none'
+      }}
     />
   )
 }

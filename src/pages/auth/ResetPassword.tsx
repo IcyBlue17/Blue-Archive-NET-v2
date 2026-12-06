@@ -4,9 +4,7 @@ import { Turnstile } from '@marsidev/react-turnstile'
 import { TURNSTILE_SITE_KEY } from '@/lib/config'
 import * as userApi from '@/api/user'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Alert, Button, Input, SectionCard, Text } from '@/components/ui'
 
 export function ResetPasswordPage() {
   const texts = useAppTexts()
@@ -35,26 +33,32 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <SectionCard title={<>{texts.authPages.resetPassword}</>}>
-      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          <Text className="text-sm">{texts.authPages.email}</Text>
+    <SectionCard title={texts.authPages.resetPassword}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+        <label className="flex flex-col gap-1.5">
+          <Text tone="subtle" className="text-xs font-medium">
+            {texts.authPages.email}
+          </Text>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
-        {TURNSTILE_SITE_KEY ? (
-          <Turnstile siteKey={TURNSTILE_SITE_KEY} onSuccess={setTurnstile} />
-        ) : null}
-        {message ? <Text className="text-app-success">{message}</Text> : null}
-        {error ? <Text className="text-app-danger">{error}</Text> : null}
-        <Button htmlType="submit" disabled={pending || (!!TURNSTILE_SITE_KEY && !turnstile)}>
+        {TURNSTILE_SITE_KEY ? <Turnstile siteKey={TURNSTILE_SITE_KEY} onSuccess={setTurnstile} /> : null}
+        {message ? <Alert tone="success" description={message} /> : null}
+        {error ? <Alert tone="danger" description={error} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          block
+          loading={pending}
+          disabled={pending || (!!TURNSTILE_SITE_KEY && !turnstile)}
+        >
           {texts.authPages.submit}
         </Button>
       </form>
-      <Link to="/login" className="mt-4 inline-block">
-        <Text className="text-sm text-app-brand">
+      <div className="border-app-line mt-5 border-t pt-4 text-xs">
+        <Link to="/login" className="text-app-brand hover:underline">
           {texts.authPages.back}
-        </Text>
-      </Link>
+        </Link>
+      </div>
     </SectionCard>
   )
 }

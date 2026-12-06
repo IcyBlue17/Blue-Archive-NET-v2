@@ -6,7 +6,7 @@ import { AdminSection } from '@/features/admin/components/AdminSection'
 import { SkeletonBox } from '@/components/ui/Skeleton'
 import { useAppTexts } from '@/content/texts'
 import { qk } from '@/lib/query'
-import { Button, Input, Switch } from 'antd'
+import { Button, Input, Switch } from '@/components/ui'
 import { useToast } from '@/components/ui/toast'
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 import { Text } from '@/components/ui/Text'
@@ -236,7 +236,7 @@ export function AdminOngekiEventsPage() {
         <div className="flex justify-end">
           <Button
             danger
-            size="small"
+            size="sm"
             disabled={moviePending !== null}
             onClick={() => void disableAllMovies()}
           >
@@ -263,10 +263,10 @@ export function AdminOngekiEventsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Button size="small" disabled={pending} onClick={() => void setCurrentMovie(id)}>
+                    <Button size="sm" variant="outline" disabled={pending} onClick={() => void setCurrentMovie(id)}>
                       {t.setCurrent}
                     </Button>
-                    <Switch checked={row?.enable ?? false} disabled={pending} onChange={(v) => void setMovieEnable(id, v)} size="small" />
+                    <Switch checked={row?.enable ?? false} disabled={pending} onChange={(v) => void setMovieEnable(id, v)} size="sm" />
                   </div>
                 </div>
               )
@@ -284,7 +284,7 @@ export function AdminOngekiEventsPage() {
             {t.idLabel}
             <Input placeholder={t.idPlaceholder} value={newId} onChange={(e) => setNewId(e.target.value)} />
           </label>
-          <Button size="small" onClick={() => void createRow()}>
+          <Button size="sm" variant="primary" onClick={() => void createRow()}>
             {t.createRowForId}
           </Button>
         </div>
@@ -320,7 +320,7 @@ export function AdminOngekiEventsPage() {
                       checked={row.enable}
                       disabled={togglePending === row.id}
                       onChange={() => void toggleRowEnable(row)}
-                      size="small"
+                      size="sm"
                     />
                   ),
                 },
@@ -329,14 +329,12 @@ export function AdminOngekiEventsPage() {
                   key: 'action',
                   align: 'end',
                   render: (_, row) => (
-                    <Button size="small" onClick={() => startEdit(row)}>
+                    <Button size="sm" variant="outline" onClick={() => startEdit(row)}>
                       {texts.common.edit}
                     </Button>
                   ),
                 },
               ]}
-              // 编辑表单原来是一整行 colSpan=6 的单元格；antd 里对应的就是展开行，
-              // 隐掉展开箭头，仍由「编辑」按钮控制展开哪一行。
               expandable={{
                 showExpandColumn: false,
                 expandedRowKeys: editingId != null ? [editingId] : [],
@@ -370,13 +368,13 @@ export function AdminOngekiEventsPage() {
                     <Switch
                       checked={editForm.enable}
                       onChange={(v) => setEditForm({ ...editForm, enable: v })}
-                      size="small"
+                      size="sm"
                     />
                     <div className="flex gap-2">
-                      <Button size="small" onClick={() => setEditingId(null)}>
+                      <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                         {texts.common.cancel}
                       </Button>
-                      <Button size="small" onClick={() => void saveEdit()}>
+                      <Button size="sm" variant="primary" onClick={() => void saveEdit()}>
                         {texts.common.save}
                       </Button>
                     </div>
@@ -388,12 +386,13 @@ export function AdminOngekiEventsPage() {
         )}
 
         <div className="flex items-center gap-2">
-          <Button size="small" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
+          <Button size="sm" variant="outline" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
             {texts.common.previousPage}
           </Button>
           <Text className="text-sm">{texts.admin.totalPages(page + 1, totalPages, filtered.length)}</Text>
           <Button
-            size="small"
+            size="sm"
+            variant="outline"
             disabled={page + 1 >= totalPages}
             onClick={() => setPage((p) => p + 1)}
           >

@@ -1,11 +1,8 @@
 import { useState } from 'react'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { Alert, Button, Input, PageHeader, SectionCard, Text, Textarea } from '@/components/ui'
 import { useAppTexts } from '@/content/texts'
 import * as transferApi from '@/api/transfer'
 import type { AllNetClient, TrStreamMessage } from '@/lib/types'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
 
 export function TransferPage() {
   const copy = useAppTexts()
@@ -69,53 +66,66 @@ export function TransferPage() {
   }
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader title={copy.nav.transfer} crumbs={[{ label: copy.nav.home, href: '/home' }]} />
-      <SectionCard title={<>{copy.transfer.serverParams}</>} className="mb-6">
-        <Text className="text-app-subtle mt-2 text-sm">
-          {copy.transfer.serverParamsHint}
-        </Text>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
+
+      <SectionCard title={copy.transfer.serverParams} subtitle={copy.transfer.serverParamsHint}>
+        <div className="grid gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <Text className="text-sm">{copy.transfer.dns}</Text>
+            <Text tone="subtle" className="text-xs font-medium">
+              {copy.transfer.dns}
+            </Text>
             <Input value={dns} onChange={(e) => setDns(e.target.value)} placeholder="https://..." />
           </label>
           <label className="flex flex-col gap-1">
-            <Text className="text-sm">{copy.transfer.card}</Text>
-            <Input value={card} onChange={(e) => setCard(e.target.value)} />
+            <Text tone="subtle" className="text-xs font-medium">
+              {copy.transfer.card}
+            </Text>
+            <Input value={card} onChange={(e) => setCard(e.target.value)} className="font-mono" />
           </label>
           <label className="flex flex-col gap-1">
-            <Text className="text-sm">{copy.transfer.keychip}</Text>
-            <Input value={keychip} onChange={(e) => setKeychip(e.target.value)} />
+            <Text tone="subtle" className="text-xs font-medium">
+              {copy.transfer.keychip}
+            </Text>
+            <Input value={keychip} onChange={(e) => setKeychip(e.target.value)} className="font-mono" />
           </label>
           <label className="flex flex-col gap-1">
-            <Text className="text-sm">{copy.transfer.gameCode}</Text>
-            <Input value={game} onChange={(e) => setGame(e.target.value)} />
+            <Text tone="subtle" className="text-xs font-medium">
+              {copy.transfer.gameCode}
+            </Text>
+            <Input value={game} onChange={(e) => setGame(e.target.value)} className="font-mono" />
           </label>
           <label className="flex flex-col gap-1 md:col-span-2">
-            <Text className="text-sm">{copy.transfer.version}</Text>
-            <Input value={version} onChange={(e) => setVersion(e.target.value)} />
+            <Text tone="subtle" className="text-xs font-medium">
+              {copy.transfer.version}
+            </Text>
+            <Input value={version} onChange={(e) => setVersion(e.target.value)} className="font-mono" />
           </label>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={test} disabled={pending}>
+          <Button onClick={() => void test()} disabled={pending}>
             {copy.transfer.testConnection}
           </Button>
-          <Button onClick={pull} disabled={pending}>
+          <Button onClick={() => void pull()} disabled={pending}>
             {copy.transfer.pullExport}
           </Button>
-          <Button type="primary" onClick={push} disabled={pending}>
+          <Button variant="primary" loading={pending} onClick={() => void push()} disabled={pending}>
             {copy.transfer.pushJson}
           </Button>
         </div>
-        {err ? <Text className="text-app-danger mt-2">{err}</Text> : null}
+        {err ? <Alert tone="danger" description={err} className="mt-3" /> : null}
       </SectionCard>
-      <SectionCard title={<>{copy.transfer.logs}</>} className="mb-6">
-        <pre className="text-app-subtle mt-2 max-h-40 overflow-auto text-xs">{log.join('\n') || copy.common.empty}</pre>
+
+      <SectionCard title={copy.transfer.logs}>
+        <pre className="bg-app-recessed border-app-line text-app-subtle max-h-44 overflow-auto rounded-lg border p-3 font-mono text-xs">
+          {log.join('\n') || copy.common.empty}
+        </pre>
       </SectionCard>
-      <SectionCard title={<>{copy.transfer.exportData}</>}>
-        <Input.TextArea
-          className="mt-2 min-h-32 font-mono text-xs"
+
+      <SectionCard title={copy.transfer.exportData}>
+        <Textarea
+          rows={8}
+          className="font-mono text-xs"
           value={pushJson || exported}
           onChange={(e) => setPushJson(e.target.value)}
           placeholder={copy.transfer.exportPlaceholder}

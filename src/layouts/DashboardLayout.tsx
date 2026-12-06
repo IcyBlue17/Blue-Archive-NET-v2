@@ -1,71 +1,89 @@
 import { useMemo, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  House,
-  Cards,
-  GearSix,
-  Trophy,
-  Images,
+  ArrowsLeftRight,
   BookOpen,
-  Heart,
-  ShieldStar,
-  Sparkle,
-  IdentificationCard,
-  List,
+  Buildings,
+  Cards,
   CaretLeft,
   CaretRight,
-  Scroll,
-  UsersThree,
+  GearSix,
+  Heart,
+  House,
+  IdentificationCard,
+  Images,
+  Lifebuoy,
+  List,
+  Moon,
   MusicNotes,
+  Scroll,
+  ShieldStar,
+  SignOut,
+  Sparkle,
+  Sun,
+  Translate,
+  Trophy,
+  UsersThree,
 } from '@phosphor-icons/react'
-import { Button, Drawer, Grid, Layout, Menu } from 'antd'
-import type { MenuProps } from 'antd'
 import { BrandImage } from '@/components/common/BrandImage'
-import { SkeletonBox } from '@/components/ui/Skeleton'
-import { LabeledSwitch } from '@/components/ui/LabeledSwitch'
 import { DashboardMainScroll } from '@/components/layout/DashboardMainScroll'
+import { Badge, Button, Drawer, SkeletonBox, Tooltip, cn } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useAdmin } from '@/hooks/useAdmin'
 import { useI18n } from '@/lib/i18n'
 import { useTheme } from '@/lib/theme'
 import { useAppTexts } from '@/content/texts'
 import { APP_NAME } from '@/lib/config'
-import { Text } from '@/components/ui/Text'
 
 type NavEntry = {
-  /** Menu 的 key，同时也是点击后跳转的目标。 */
   key: string
   icon: typeof House
   label: string
-  /** 当前路径是否算命中这一项。 */
   match: (pathname: string) => boolean
   adminOnly?: boolean
+  badge?: string
 }
 
-type NavGroup = { label: string; entries: NavEntry[] }
+type NavGroup = {
+  id: string
+  label: string
+  entries: NavEntry[]
+}
 
 const exact = (p: string) => (path: string) => path === p
 const prefix = (p: string) => (path: string) => path.startsWith(p)
 
 function useNavGroups(): NavGroup[] {
   const texts = useAppTexts()
-  const { isAdmin } = useAdmin()
+  const { isAdmin, role } = useAdmin()
 
   return useMemo(() => {
     const groups: NavGroup[] = [
       {
+        id: 'basic',
         label: texts.nav.groups.basic,
         entries: [
           { key: '/home', icon: House, label: texts.nav.home, match: exact('/home') },
           { key: '/cards', icon: Cards, label: texts.nav.cards, match: prefix('/cards') },
-          { key: '/setup', icon: BookOpen, label: texts.nav.setup, match: exact('/setup') },
-          { key: '/ranking/chu3', icon: Trophy, label: texts.nav.ranking, match: prefix('/ranking') },
+          { key: '/arcades', icon: Buildings, label: texts.sdx.nav.arcades, match: prefix('/arcades') },
           { key: '/games/chu3', icon: Trophy, label: texts.layout.games, match: prefix('/games') },
+          { key: '/ranking/chu3', icon: Trophy, label: texts.nav.ranking, match: prefix('/ranking') },
+          { key: '/setup', icon: BookOpen, label: texts.nav.setup, match: exact('/setup') },
+          { key: '/transfer', icon: ArrowsLeftRight, label: texts.nav.transfer, match: exact('/transfer') },
+          { key: '/support', icon: Lifebuoy, label: texts.nav.support, match: exact('/support') },
           { key: '/settings/profile', icon: GearSix, label: texts.nav.settings, match: prefix('/settings') },
-          { key: '/admin', icon: ShieldStar, label: texts.nav.admin, match: prefix('/admin'), adminOnly: true },
+          {
+            key: '/admin',
+            icon: ShieldStar,
+            label: texts.nav.admin,
+            match: prefix('/admin'),
+            adminOnly: true,
+            badge: role ?? undefined,
+          },
         ],
       },
       {
+        id: 'maimai',
         label: texts.nav.groups.maimai,
         entries: [
           { key: '/pictures', icon: Images, label: texts.nav.pictures, match: exact('/pictures') },
@@ -82,6 +100,7 @@ function useNavGroups(): NavGroup[] {
         ],
       },
       {
+        id: 'chunithm',
         label: texts.nav.groups.chunithm,
         entries: [
           { key: '/collectibles', icon: Sparkle, label: texts.nav.collectibles, match: exact('/collectibles') },
@@ -91,6 +110,7 @@ function useNavGroups(): NavGroup[] {
         ],
       },
       {
+        id: 'ongeki',
         label: texts.nav.groups.ongeki,
         entries: [
           {
@@ -104,104 +124,88 @@ function useNavGroups(): NavGroup[] {
         ],
       },
     ]
+
     return groups
       .map((g) => ({ ...g, entries: g.entries.filter((e) => !e.adminOnly || isAdmin) }))
       .filter((g) => g.entries.length > 0)
-  }, [texts, isAdmin])
+  }, [texts, isAdmin, role])
 }
 
-function toMenuItems(groups: NavGroup[]): MenuProps['items'] {
-  return groups.map((g) => ({
-    type: 'group' as const,
-    key: g.label,
-    label: g.label,
-    children: g.entries.map((e) => ({
-      key: e.key,
-      icon: <e.icon className="size-4" weight="duotone" />,
-      label: e.label,
-    })),
-  }))
-}
-
-/**
- * 选中项。`/collectibles/ongeki` 这类更具体的路径要先于 `/collectibles` 判定，
- * 所以按「精确匹配优先于前缀匹配」来挑。
- */
-function selectedKey(groups: NavGroup[], pathname: string): string[] {
+function selectedKey(groups: NavGroup[], pathname: string): string | null {
   const all = groups.flatMap((g) => g.entries)
   const hit = all.find((e) => e.key === pathname) ?? all.find((e) => e.match(pathname))
-  return hit ? [hit.key] : []
+  return hit ? hit.key : null
 }
 
-function SidebarFooter({
+function SidebarNavList({
+  groups,
+  activeKey,
   collapsed,
-  onToggleCollapse,
+  onNavigate,
 }: {
+  groups: NavGroup[]
+  activeKey: string | null
   collapsed: boolean
-  onToggleCollapse?: () => void
+  onNavigate: (path: string) => void
 }) {
-  const { locale, setLocale } = useI18n()
-  const texts = useAppTexts()
-  const { theme, setTheme } = useTheme()
-  const { user, logout, loading } = useAuth()
-
-  // 收起时只留一个展开按钮，其余控件没地方摆
-  if (collapsed) {
-    return (
-      <div className="border-app-line flex justify-center border-t p-2">
-        <Button
-          type="text"
-          size="small"
-          aria-label={texts.layout.openMenu}
-          onClick={onToggleCollapse}
-          icon={<CaretRight className="size-4" weight="bold" />}
-        />
-      </div>
-    )
-  }
-
   return (
-    <div className="border-app-line flex flex-col gap-3 border-t px-4 py-3">
-      {loading && !user ? (
-        <SkeletonBox className="h-4 w-24 rounded-md" />
-      ) : (
-        <Text className="text-app-subtle truncate text-sm">{user?.username ?? '—'}</Text>
-      )}
-      <LabeledSwitch
-        size="small"
-        label={texts.layout.darkMode}
-        checked={theme === 'dark'}
-        onChange={(on) => setTheme(on ? 'dark' : 'light')}
-      />
-      {/* 语言 / 退出 / 收起挤在一行，省掉两行高度 */}
-      <div className="flex items-center gap-1">
-        <Button size="small" type="text" onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}>
-          {texts.nav.language}
-        </Button>
-        <Button danger size="small" type="text" onClick={logout}>
-          {texts.nav.logout}
-        </Button>
-        {onToggleCollapse ? (
-          <Button
-            type="text"
-            size="small"
-            className="ml-auto"
-            aria-label={texts.layout.collapseMenu}
-            onClick={onToggleCollapse}
-            icon={<CaretLeft className="size-4" weight="bold" />}
-          />
-        ) : null}
-      </div>
-    </div>
-  )
-}
+    <nav className="space-y-5 px-2.5 py-3">
+      {groups.map((group) => (
+        <div key={group.id}>
+          {!collapsed ? (
+            <div className="text-app-muted mb-1.5 px-2.5 text-[11px] font-semibold tracking-wider uppercase">
+              {group.label}
+            </div>
+          ) : (
+            <div className="border-app-line mx-2 my-2 border-t" />
+          )}
+          <div className="space-y-0.5">
+            {group.entries.map((entry) => {
+              const active = activeKey === entry.key
+              const Icon = entry.icon
+              const itemButton = (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => onNavigate(entry.key)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors duration-150',
+                    collapsed && 'justify-center px-2',
+                    active
+                      ? 'bg-app-tint text-app-brand'
+                      : 'text-app-subtle hover:bg-app-fill hover:text-app-default',
+                  )}
+                >
+                  <Icon
+                    className={cn('size-4 shrink-0', active ? 'text-app-brand' : 'text-app-muted')}
+                    weight={active ? 'fill' : 'duotone'}
+                    aria-hidden
+                  />
+                  {!collapsed ? (
+                    <>
+                      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                      {entry.badge ? (
+                        <Badge tone="accent" className="px-1.5 py-0 text-[10px]">
+                          {entry.badge}
+                        </Badge>
+                      ) : null}
+                    </>
+                  ) : null}
+                </button>
+              )
 
-function SidebarBrand() {
-  return (
-    <div className="border-app-line flex h-14 items-center gap-2 border-b px-4">
-      <BrandImage kind="mark" />
-      <Text className="truncate font-semibold">{APP_NAME}</Text>
-    </div>
+              return collapsed ? (
+                <Tooltip key={entry.key} content={entry.label}>
+                  {itemButton}
+                </Tooltip>
+              ) : (
+                itemButton
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
   )
 }
 
@@ -209,76 +213,179 @@ export function DashboardLayout() {
   const nav = useNavigate()
   const loc = useLocation()
   const texts = useAppTexts()
-  const screens = Grid.useBreakpoint()
-  // useBreakpoint 首帧可能返回空对象，此时按桌面处理，避免抽屉一闪而过
-  const isMobile = screens.md === false
+  const { locale, setLocale } = useI18n()
+  const { theme, toggle } = useTheme()
+  const { user, logout, loading } = useAuth()
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const groups = useNavGroups()
-  const items = useMemo(() => toMenuItems(groups), [groups])
-  const selected = selectedKey(groups, loc.pathname)
+  const activeKey = selectedKey(groups, loc.pathname)
 
-  const onSelect: MenuProps['onClick'] = (info) => {
-    nav(info.key)
+  function handleNavigate(path: string) {
+    nav(path)
     setDrawerOpen(false)
   }
 
-  // 行高 / 行距一律走 antd Menu 的默认值，不做压缩
-  const menu = (
-    <Menu mode="inline" items={items} selectedKeys={selected} onClick={onSelect} style={{ borderInlineEnd: 'none' }} />
+  const brandBlock = (isCollapsed: boolean) => (
+    <Link
+      to="/home"
+      className={cn(
+        'border-app-line flex h-14 shrink-0 items-center gap-2.5 border-b px-3.5 transition-colors hover:bg-app-recessed/60',
+        isCollapsed && 'justify-center px-2',
+      )}
+    >
+      <BrandImage kind="mark" />
+      {!isCollapsed ? (
+        <span className="text-app-strong truncate text-sm font-semibold tracking-tight">{APP_NAME}</span>
+      ) : null}
+    </Link>
+  )
+
+  const userFooter = (isCollapsed: boolean, showCollapseBtn: boolean) => (
+    <div className="border-app-line shrink-0 border-t p-2.5">
+      {isCollapsed ? (
+        <div className="flex flex-col items-center gap-1.5">
+          {showCollapseBtn ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label={texts.layout.openMenu}
+              onClick={() => setCollapsed(false)}
+              icon={<CaretRight className="size-4" weight="bold" />}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 px-1">
+            {loading && !user ? (
+              <SkeletonBox className="h-4 w-24 rounded-md" />
+            ) : (
+              <Link
+                to="/settings/profile"
+                className="text-app-default hover:text-app-brand min-w-0 flex-1 truncate text-xs font-medium"
+              >
+                {user?.displayName || user?.username || '—'}
+              </Link>
+            )}
+            {showCollapseBtn ? (
+              <button
+                type="button"
+                aria-label={texts.layout.collapseMenu}
+                onClick={() => setCollapsed(true)}
+                className="text-app-muted hover:bg-app-fill hover:text-app-default flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors"
+              >
+                <CaretLeft className="size-3.5" weight="bold" />
+              </button>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
+              icon={<Translate className="size-3.5" />}
+            >
+              {locale === 'zh' ? 'EN' : '中文'}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label={texts.layout.darkMode}
+              onClick={toggle}
+              icon={theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            />
+            <Button
+              size="xs"
+              variant="ghost"
+              danger
+              className="ml-auto"
+              onClick={logout}
+              icon={<SignOut className="size-3.5" />}
+            >
+              {texts.nav.logout}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 
   return (
-    <Layout className="bg-app-surface h-dvh w-full overflow-hidden">
-      {isMobile ? (
-        <Drawer
-          placement="left"
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          size={260}
-          closable={false}
-          styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}
-        >
-          <SidebarBrand />
-          <div className="min-h-0 flex-1 overflow-y-auto">{menu}</div>
-          <SidebarFooter collapsed={false} />
-        </Drawer>
-      ) : (
-        <Layout.Sider
-          className="bg-app-base border-app-line h-dvh border-r"
-          width={200}
-          collapsible
-          collapsed={collapsed}
-          onCollapse={setCollapsed}
-          // 默认触发条是一根深色横杠，跟主题完全不搭；关掉它，折叠入口放进页脚自己画
-          trigger={null}
-        >
-          <div className="flex h-full flex-col">
-            <SidebarBrand />
-            <div className="min-h-0 flex-1 overflow-y-auto">{menu}</div>
-            <SidebarFooter collapsed={collapsed} onToggleCollapse={() => setCollapsed((v) => !v)} />
-          </div>
-        </Layout.Sider>
-      )}
+    <div className="bg-app-surface flex h-dvh w-full overflow-hidden">
+      {/* Desktop Rail Sidebar */}
+      <aside
+        className={cn(
+          'border-app-line bg-app-base hidden h-dvh shrink-0 flex-col border-r transition-[width] duration-200 md:flex',
+          collapsed ? 'w-16' : 'w-[236px]',
+        )}
+      >
+        {brandBlock(collapsed)}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SidebarNavList
+            groups={groups}
+            activeKey={activeKey}
+            collapsed={collapsed}
+            onNavigate={handleNavigate}
+          />
+        </div>
+        {userFooter(collapsed, true)}
+      </aside>
 
-      <DashboardMainScroll>
-        {isMobile ? (
-          <div className="mb-4 flex items-center justify-between gap-3">
+      {/* Mobile Drawer */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        side="left"
+        widthClassName="w-72"
+      >
+        {brandBlock(false)}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SidebarNavList
+            groups={groups}
+            activeKey={activeKey}
+            collapsed={false}
+            onNavigate={handleNavigate}
+          />
+        </div>
+        {userFooter(false, false)}
+      </Drawer>
+
+      {/* Main Content Area */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="border-app-line bg-app-base/90 flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-sm md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Button
-              type="text"
+              size="sm"
+              variant="ghost"
               aria-label={texts.layout.openMenu}
               onClick={() => setDrawerOpen(true)}
               icon={<List className="size-4" weight="bold" />}
             />
-            <div className="flex min-w-0 items-center gap-2">
-              <BrandImage kind="mark" />
-              <Text className="truncate text-sm">{APP_NAME}</Text>
-            </div>
+            <BrandImage kind="mark" />
+            <span className="text-app-strong truncate text-sm font-semibold">{APP_NAME}</span>
           </div>
-        ) : null}
-        <Outlet />
-      </DashboardMainScroll>
-    </Layout>
+          <div className="flex items-center gap-1">
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
+              icon={<Translate className="size-3.5" />}
+            />
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={toggle}
+              icon={theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            />
+          </div>
+        </header>
+
+        <DashboardMainScroll>
+          <Outlet />
+        </DashboardMainScroll>
+      </div>
+    </div>
   )
 }

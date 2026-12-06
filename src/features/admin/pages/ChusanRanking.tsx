@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Checkbox, Input, Segmented, Switch } from 'antd'
+import { Button, Checkbox, Input, Segmented, Switch } from '@/components/ui'
 import * as api from '@/features/admin/api/chusanRanking'
 import type { Chu3RankingEntry } from '@/features/admin/api/chusanRanking'
 import * as dataApi from '@/api/data'
@@ -228,7 +228,8 @@ export function AdminChusanRankingPage() {
             {suggestionsFor(formSearch).map((m) => (
               <Button
                 key={m.id}
-                size="small"
+                size="sm"
+                variant="outline"
                 onClick={() => {
                   setForm((old) => ({ ...old, musicId: String(m.id) }))
                   setFormSearch('')
@@ -239,11 +240,11 @@ export function AdminChusanRankingPage() {
             ))}
           </div>
         ) : null}
-        <Checkbox className="text-sm" checked={form.enable} onChange={(e) => setForm({ ...form, enable: e.target.checked })}>
+        <Checkbox className="text-sm" checked={form.enable} onChange={(v) => setForm({ ...form, enable: v })}>
           {texts.common.enabled}
         </Checkbox>
         <div>
-          <Button onClick={() => void createEntry()}>{texts.common.create}</Button>
+          <Button variant="primary" onClick={() => void createEntry()}>{texts.common.create}</Button>
         </div>
       </AdminSection>
 
@@ -252,7 +253,7 @@ export function AdminChusanRankingPage() {
           {t.effectHint}
         </div>
         <div className="mb-3 flex justify-end">
-          <Button danger size="small" onClick={() => void clearAll()}>
+          <Button danger size="sm" onClick={() => void clearAll()}>
             {t.clearAll}
           </Button>
         </div>
@@ -304,7 +305,7 @@ export function AdminChusanRankingPage() {
                 title: texts.common.enabled,
                 key: 'enable',
                 render: (_, row) => (
-                  <Switch checked={row.enable} onChange={() => void toggleEnable(row)} size="small" />
+                  <Switch checked={row.enable} onChange={() => void toggleEnable(row)} size="sm" />
                 ),
               },
               {
@@ -313,10 +314,10 @@ export function AdminChusanRankingPage() {
                 align: 'end',
                 render: (_, row) => (
                   <div className="flex flex-wrap justify-end gap-1">
-                    <Button size="small" onClick={() => startEdit(row)}>
+                    <Button size="sm" variant="outline" onClick={() => startEdit(row)}>
                       {texts.common.edit}
                     </Button>
-                    <Button size="small" danger onClick={() => void removeEntry(row.id)}>
+                    <Button size="sm" danger onClick={() => void removeEntry(row.id)}>
                       {texts.common.delete}
                     </Button>
                   </div>
@@ -363,15 +364,15 @@ export function AdminChusanRankingPage() {
                   <Checkbox
                     className="text-sm"
                     checked={editForm.enable}
-                    onChange={(e) => setEditForm({ ...editForm, enable: e.target.checked })}
+                    onChange={(v) => setEditForm({ ...editForm, enable: v })}
                   >
                     {texts.common.enabled}
                   </Checkbox>
                   <div className="flex gap-2">
-                    <Button size="small" onClick={() => setEditingId(null)}>
+                    <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                       {texts.common.cancel}
                     </Button>
-                    <Button size="small" onClick={() => void saveEdit()}>
+                    <Button size="sm" variant="primary" onClick={() => void saveEdit()}>
                       {texts.common.save}
                     </Button>
                   </div>

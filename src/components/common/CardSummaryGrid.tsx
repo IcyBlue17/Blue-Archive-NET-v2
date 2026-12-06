@@ -3,15 +3,24 @@ import { cardSummaryKeyToGame, formatDisplayRating } from '@/lib/gameRatingDispl
 import { gameTitle } from '@/lib/gameTitles'
 import type { AppTexts } from '@/content/texts'
 import { formatDateTimeMaybe } from '@/lib/format'
+import { Badge, type BadgeTone } from '@/components/ui'
 
 const SUMMARY_KEYS: (keyof CardSummary)[] = ['chu3', 'mai2', 'ongeki', 'wacca', 'diva']
+
+function gameTone(key: keyof CardSummary): BadgeTone {
+  if (key === 'chu3') return 'chu3'
+  if (key === 'mai2') return 'mai2'
+  if (key === 'ongeki') return 'ongeki'
+  if (key === 'wacca') return 'wacca'
+  return 'neutral'
+}
 
 export function CardSummaryGrid({
   summary,
   locale,
   texts,
-  itemClassName = 'border-app-line rounded-lg border px-4 py-3',
-  nameClassName = 'text-app-subtle mt-2 text-sm',
+  itemClassName = 'border-app-line bg-app-base rounded-xl border px-4 py-3.5 transition-colors hover:bg-app-recessed/50',
+  nameClassName = 'text-app-default mt-2.5 text-sm font-medium',
   detailClassName = 'text-app-subtle mt-1 text-xs',
   ratingLabel,
   lastLoginLabel,
@@ -40,15 +49,28 @@ export function CardSummaryGrid({
               : '—'
         return (
           <div key={String(key)} className={itemClassName}>
-            <div className="text-app-default font-semibold">{title}</div>
+            <div className="flex items-center justify-between gap-2">
+              <Badge tone={gameTone(key)} dot>
+                {title}
+              </Badge>
+              <span className="text-app-strong font-mono text-sm font-semibold tabular-nums">
+                {ratingStr}
+              </span>
+            </div>
             <div className={nameClassName}>
-              {texts.homePage.inGameName}: {row.name || '—'}
+              <span className="text-app-muted mr-1.5 text-xs font-normal">
+                {texts.homePage.inGameName}
+              </span>
+              {row.name || '—'}
             </div>
             <div className={detailClassName}>
-              {ratingLabel}: {ratingStr}
+              {ratingLabel}: <span className="font-mono tabular-nums">{ratingStr}</span>
             </div>
             <div className={detailClassName}>
-              {lastLoginLabel}: {formatDateTimeMaybe(row.lastLogin, locale)}
+              {lastLoginLabel}:{' '}
+              <span className="font-mono tabular-nums">
+                {formatDateTimeMaybe(row.lastLogin, locale)}
+              </span>
             </div>
           </div>
         )

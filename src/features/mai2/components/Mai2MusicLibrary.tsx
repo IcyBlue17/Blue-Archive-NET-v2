@@ -24,9 +24,7 @@ import type {
   Mai2UserMusicDetail,
 } from "@/lib/types";
 import type { MusicMetaLite } from "@/lib/scoring";
-import { Button, Checkbox, Input, Select, Typography } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Button, Checkbox, Input, SectionCard, Select, SkeletonBox, Text } from '@/components/ui'
 import { DifficultyBadge, RankText } from '@/components/ui/ScoreLabels'
 
 const PAGE_SIZE = 12;
@@ -122,7 +120,7 @@ function NationwideSection({ stats, texts }: { stats: Mai2ChartStats | undefined
   return (
     <div className="border-app-line mt-3 rounded-lg border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Text strong className="text-sm">{texts.mai2MusicLibrary.nationwide}</Text>
+        <Text tone="strong" className="text-sm font-semibold">{texts.mai2MusicLibrary.nationwide}</Text>
         {stats.myRank != null ? (
           <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand">
             {texts.mai2MusicLibrary.myNationwideRank(stats.myRank)}
@@ -326,56 +324,59 @@ export function Mai2MusicLibrary({
       <SectionCard className="min-w-0">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <Typography.Title level={4} style={{ margin: 0 }}>{texts.mai2MusicLibrary.title}</Typography.Title>
+            <h4 className="text-app-strong text-base font-semibold">{texts.mai2MusicLibrary.title}</h4>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Input
+                size="sm"
+                className="sm:w-48"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
                 placeholder={texts.mai2MusicLibrary.searchPlaceholder}
               />
               <Select
+                size="sm"
+                className="sm:w-36"
+                searchable={false}
                 value={diff}
                 onChange={(value) => setDiff(String(value ?? ""))}
                 aria-label={texts.mai2MusicLibrary.diffFilter}
-              >
-                <Select.Option value="">{texts.mai2MusicLibrary.allDiffs}</Select.Option>
-                {DIFF_IDS.map((idx) => (
-                  <Select.Option key={idx} value={String(idx)}>
-                    {diffLabel(idx)}
-                  </Select.Option>
-                ))}
-              </Select>
+                options={[
+                  { value: "", label: texts.mai2MusicLibrary.allDiffs },
+                  ...DIFF_IDS.map((idx) => ({ value: String(idx), label: diffLabel(idx) })),
+                ]}
+              />
               <Select
+                size="sm"
+                className="sm:w-40"
+                searchable={versionList.length > 10}
                 value={version}
                 onChange={(value) => setVersion(String(value ?? ""))}
                 aria-label={texts.mai2MusicLibrary.versionFilter}
-              >
-                <Select.Option value="">{texts.mai2MusicLibrary.allVersions}</Select.Option>
-                {versionList.map((one) => (
-                  <Select.Option key={one} value={one}>
-                    {one}
-                  </Select.Option>
-                ))}
-              </Select>
+                options={[
+                  { value: "", label: texts.mai2MusicLibrary.allVersions },
+                  ...versionList.map((one) => ({ value: one, label: one })),
+                ]}
+              />
               <Select
+                size="sm"
+                className="sm:w-40"
+                searchable={genreList.length > 10}
                 value={genre}
                 onChange={(value) => setGenre(String(value ?? ""))}
                 aria-label={texts.mai2MusicLibrary.genreFilter}
-              >
-                <Select.Option value="">{texts.mai2MusicLibrary.allGenres}</Select.Option>
-                {genreList.map((one) => (
-                  <Select.Option key={one} value={one}>
-                    {one}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Checkbox checked={onlyPlayed} onChange={(e) => setOnlyPlayed(e.target.checked)}>{texts.mai2MusicLibrary.onlyPlayed}</Checkbox>
+                options={[
+                  { value: "", label: texts.mai2MusicLibrary.allGenres },
+                  ...genreList.map((one) => ({ value: one, label: one })),
+                ]}
+              />
+              <Checkbox checked={onlyPlayed} onChange={setOnlyPlayed}>{texts.mai2MusicLibrary.onlyPlayed}</Checkbox>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="small"
+              size="sm"
+              variant="outline"
               disabled={page <= 1}
               onClick={() => setPage((x) => Math.max(1, x - 1))}
             >
@@ -384,15 +385,16 @@ export function Mai2MusicLibrary({
             {buildPageNumbers(page, totalPage).map((n) => (
               <Button
                 key={n}
-                size="small"
-                type={n === page ? "primary" : "default"}
+                size="sm"
+                variant={n === page ? "primary" : "outline"}
                 onClick={() => setPage(n)}
               >
                 {n}
               </Button>
             ))}
             <Button
-              size="small"
+              size="sm"
+              variant="outline"
               disabled={page >= totalPage}
               onClick={() => setPage((x) => Math.min(totalPage, x + 1))}
             >
@@ -402,7 +404,7 @@ export function Mai2MusicLibrary({
         </div>
 
         {error ? (
-          <Text className="text-app-danger mt-4 text-sm">
+          <Text className="text-app-danger mt-4 block text-sm">
             {error}
           </Text>
         ) : null}
@@ -410,7 +412,7 @@ export function Mai2MusicLibrary({
         <div className="mt-4 flex flex-col gap-3">
           {loading && !detailRows.length ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="aq-skeleton h-24 rounded-xl" />
+              <SkeletonBox key={i} className="h-24 w-full rounded-xl" />
             ))
           ) : list.length ? (
             list.map((row) => {
@@ -421,10 +423,10 @@ export function Mai2MusicLibrary({
                   key={row.musicId}
                   type="button"
                   onClick={() => setPickMusicId(row.musicId)}
-                  className={`border-app-line rounded-xl border p-3 text-left transition-colors ${
+                  className={`border-app-line cursor-pointer rounded-xl border p-3 text-left transition-colors ${
                     row.musicId === picked?.musicId
-                      ? "bg-app-fill"
-                      : "bg-app-recessed hover:bg-app-tint"
+                      ? "border-app-brand/50 bg-app-tint"
+                      : "bg-app-recessed hover:bg-app-fill"
                   }`}
                 >
                   <div className="flex gap-3">
@@ -440,16 +442,16 @@ export function Mai2MusicLibrary({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-app-subtle text-xs">
+                        <span className="text-app-subtle font-mono text-xs">
                           #{row.musicId}
                         </span>
                         {row.playCount > 0 ? (
-                          <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand">
+                          <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand tabular-nums">
                             {texts.mai2MusicLibrary.playCount(row.playCount)}
                           </span>
                         ) : null}
                         {wide ? (
-                          <span className="text-app-subtle rounded-full bg-app-fill px-2 py-0.5 text-xs">
+                          <span className="text-app-subtle rounded-full bg-app-fill px-2 py-0.5 text-xs tabular-nums">
                             {texts.mai2MusicLibrary.nationwidePlays(wide.plays)}
                           </span>
                         ) : null}
@@ -503,13 +505,13 @@ export function Mai2MusicLibrary({
                 className="h-28 w-28 shrink-0 rounded-xl object-cover"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-app-subtle text-xs">
+                <div className="text-app-subtle font-mono text-xs">
                   #{picked.musicId}
                 </div>
-                <Typography.Title level={4} className="mt-1 break-words" style={{ margin: 0 }}>
+                <h4 className="text-app-strong mt-1 break-words text-lg font-semibold leading-snug">
                   {picked.meta.name ?? texts.common.musicWithId(picked.musicId)}
-                </Typography.Title>
-                <Text className="text-app-subtle mt-2 text-sm">
+                </h4>
+                <Text className="text-app-subtle mt-2 block text-sm">
                   {picked.meta.composer || texts.mai2MusicLibrary.unknownComposer}
                 </Text>
                 <div className="text-app-subtle mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">

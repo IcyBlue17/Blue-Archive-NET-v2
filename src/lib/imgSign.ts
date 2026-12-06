@@ -1,20 +1,13 @@
-const imgHost = String(import.meta.env.VITE_IMAGE_HOST ?? '')
-  .trim()
-  .replace(/\/$/, '')
-const authOn = bool(import.meta.env.VITE_IMAGE_AUTH ?? import.meta.env.VITE_IMAGE_AUTHING)
-const cookieName = String(import.meta.env.VITE_IMAGE_COOKIE_NAME ?? 'aqua_jwt').trim() || 'aqua_jwt'
-const cookieDomain = String(import.meta.env.VITE_IMAGE_COOKIE_DOMAIN ?? '').trim()
-const cookiePath = String(import.meta.env.VITE_IMAGE_COOKIE_PATH ?? '/').trim() || '/'
-const cookieSameSite = fixSameSite((import.meta.env.VITE_IMAGE_COOKIE_SAMESITE as string) || 'None')
-const cookieSecure = bool(import.meta.env.VITE_IMAGE_COOKIE_SECURE ?? true)
-const cookieMaxAge = fixMaxAge(import.meta.env.VITE_IMAGE_COOKIE_MAX_AGE)
+import { siteConfig } from '@/lib/siteConfig'
 
-function bool(raw: unknown): boolean {
-  const s = String(raw ?? '')
-    .trim()
-    .toLowerCase()
-  return s === '1' || s === 'true' || s === 'on' || s === 'yes'
-}
+const imgHost = siteConfig.assets.imageHost
+const authOn = siteConfig.assets.imageAuth
+const cookieName = siteConfig.assets.imageCookieName
+const cookieDomain = siteConfig.assets.imageCookieDomain
+const cookiePath = siteConfig.assets.imageCookiePath
+const cookieSameSite = siteConfig.assets.imageCookieSameSite
+const cookieSecure = siteConfig.assets.imageCookieSecure
+const cookieMaxAge = siteConfig.assets.imageCookieMaxAge
 
 export function imageCdnOn(): boolean {
   return !!imgHost
@@ -26,18 +19,6 @@ export function imageAuthOn(): boolean {
 
 export function imageCookieOn(): boolean {
   return imageAuthOn()
-}
-
-function fixSameSite(raw: string): 'Lax' | 'Strict' | 'None' {
-  const s = raw.trim().toLowerCase()
-  if (s === 'strict') return 'Strict'
-  if (s === 'none') return 'None'
-  return 'Lax'
-}
-
-function fixMaxAge(raw: unknown): number {
-  const n = Number.parseInt(String(raw ?? ''), 10)
-  return Number.isFinite(n) && n > 0 ? n : 7 * 86400
 }
 
 function host(raw: string): string {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { GameSummaryPanel } from '@/components/game/GameSummaryPanel'
+import { ReportModal } from '@/components/moderation/ReportModal'
 import { BuildInfoFooter } from '@/components/layout/buildinfo'
 import * as userApi from '@/api/user'
 import * as gameApi from '@/api/game'
@@ -11,10 +12,7 @@ import { isLoggedIn } from '@/api/client'
 import { gameTitle } from '@/lib/gameTitles'
 import { useI18n } from '@/lib/i18n'
 import { useAppTexts } from '@/content/texts'
-import { Button, Tabs } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import { Alert, Button, SectionCard, Tabs, Text, useToast } from '@/components/ui'
 
 const GAMES: GameName[] = ['chu3', 'mai2', 'ongeki', 'wacca']
 
@@ -139,45 +137,65 @@ export function UserProfilePage() {
         : texts.userProfile.addRival
 
   return (
-    <div className="bg-app-surface flex min-h-screen flex-col">
-      <main className="flex-1 p-6">
-        <div className="mx-auto max-w-3xl">
+    <div className="bg-app-surface flex min-h-dvh flex-col">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
+        <div className="mb-4">
           <Link to="/home">
-            <Text className="text-app-brand mb-4 inline-block">{texts.nav.home}</Text>
+            <Button size="xs" variant="ghost">
+              ← {texts.nav.home}
+            </Button>
           </Link>
-          <SectionCard title={<>{display}</>}>
-            <Text className="text-app-subtle mt-1">@{username}</Text>
-            {publicInfo?.profileBio ? (
-              <Text className="text-app-default mt-3 block text-sm">{publicInfo.profileBio}</Text>
-            ) : null}
-            {publicInfo?.country ? (
-              <Text className="text-app-subtle mt-2 block text-xs">
-                {publicInfo.country}
-                {publicInfo.region ? ` · ${publicInfo.region}` : ''}
-              </Text>
-            ) : null}
-            {err ? <Text className="text-app-danger mt-2">{err}</Text> : null}
-          </SectionCard>
-          <div className="mt-6">
-            <Tabs
-              items={GAMES.map((g) => ({ key: g, label: gameTitle(g, loc) }))}
-              activeKey={game}
-              onChange={(v) => setGame(v as GameName)}
-            />
-          </div>
-          <div className="mt-4">
-            <GameSummaryPanel game={game} summary={summary} title={texts.userProfile.gameDataTitle(game)} />
-          </div>
-          <div className="mt-4">
-            {showRivalBtn ? (
-              <Button size="small" onClick={toggleRival} disabled={rivalBusy}>
-                {rivalBusy ? texts.common.working : rivalText}
-              </Button>
-            ) : null}
-          </div>
+        </div>
+
+        <SectionCard
+          title={display}
+          subtitle={<span className="font-mono">@{username}</span>}
+          extra={
+            <div className="flex items-center gap-2">
+              {showRivalBtn ? (
+                <Button size="xs" variant="primary" onClick={() => void toggleRival()} disabled={rivalBusy}>
+                  {rivalBusy ? texts.common.working : rivalText}
+                </Button>
+              ) : null}
+              {isLoggedIn() ? (
+                <ReportModal
+                  kind="user_name"
+                  targetId={username}
+                  content={summary?.name || display}
+                />
+              ) : null}
+            </div>
+          }
+        >
+          {publicInfo?.profileBio ? (
+            <p className="text-app-default text-sm">{publicInfo.profileBio}</p>
+          ) : null}
+          {publicInfo?.country ? (
+            <p className="text-app-subtle mt-2 text-xs">
+              {publicInfo.country}
+              {publicInfo.region ? ` · ${publicInfo.region}` : ''}
+            </p>
+          ) : null}
+          {err ? <Alert tone="danger" description={err} className="mt-3" /> : null}
+        </SectionCard>
+
+        <div className="mt-6">
+          <Tabs
+            items={GAMES.map((g) => ({ key: g, label: gameTitle(g, loc) }))}
+            activeKey={game}
+            onChange={(v) => setGame(v as GameName)}
+          />
+        </div>
+
+        <div className="mt-4">
+          <GameSummaryPanel
+            game={game}
+            summary={summary}
+            title={texts.userProfile.gameDataTitle(game)}
+          />
         </div>
       </main>
-      <BuildInfoFooter className="px-6 pb-6" />
+      <BuildInfoFooter className="mx-auto w-full max-w-3xl px-6 pb-6" />
     </div>
   )
 }

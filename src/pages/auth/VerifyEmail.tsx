@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as userApi from '@/api/user'
 import { useAppTexts } from '@/content/texts'
-import { Spin } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Alert, SectionCard, Spinner, Text } from '@/components/ui'
 
 export function VerifyEmailPage() {
   const texts = useAppTexts()
@@ -37,16 +35,24 @@ export function VerifyEmailPage() {
   ])
 
   return (
-    <SectionCard title={<>{texts.authPages.verifyEmail}</>}>
-      <div className="mt-4 flex items-center gap-3">
-        {status === 'loading' ? <Spin /> : null}
-        <Text>{msg}</Text>
-      </div>
-      <Link to="/login" className="mt-4 inline-block">
-        <Text className="text-sm text-app-brand">
+    <SectionCard title={texts.authPages.verifyEmail}>
+      {status === 'loading' ? (
+        <div className="flex items-center gap-3 py-2">
+          <Spinner size="sm" />
+          <Text tone="subtle" className="text-sm">
+            {texts.common.working}
+          </Text>
+        </div>
+      ) : status === 'ok' ? (
+        <Alert tone="success" description={msg} />
+      ) : (
+        <Alert tone="danger" description={msg} />
+      )}
+      <div className="border-app-line mt-5 border-t pt-4 text-xs">
+        <Link to="/login" className="text-app-brand hover:underline">
           {texts.authPages.login}
-        </Text>
-      </Link>
+        </Link>
+      </div>
     </SectionCard>
   )
 }

@@ -1,10 +1,6 @@
 import type { ReactNode } from 'react'
-import { css } from '@emotion/react'
+import { cn } from '@/components/ui/cn'
 
-/**
- * 难度色沿用街机的配色：BASIC 绿、ADVANCED 橙、EXPERT 红、MASTER 紫、ULTIMA 黑红，
- * WORLD'S END 没有固定色，用彩虹渐变对应它花里胡哨的选曲框。
- */
 const RAINBOW = 'linear-gradient(90deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7)'
 
 const DIFF_BG: Record<number, string> = {
@@ -16,10 +12,8 @@ const DIFF_BG: Record<number, string> = {
   10: RAINBOW,
 }
 
-/** オンゲキ の 4 は ULTIMA ではなく LUNATIC——白抜きの紫。 */
 const ON9_DIFF_BG: Record<number, string> = { ...DIFF_BG, 4: '#4c1d95' }
 
-/** maimai DX: basic 绿 / advanced 黄 / expert 红 / master 紫 / Re:MASTER 粉白; slot 5 = 宴会场 (rainbow). */
 const MAI2_DIFF_BG: Record<number, string> = {
   0: '#16a34a',
   1: '#d97706',
@@ -28,18 +22,6 @@ const MAI2_DIFF_BG: Record<number, string> = {
   4: '#db2777',
   5: RAINBOW,
 }
-
-const badgeStyle = css`
-  display: inline-flex;
-  align-items: center;
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 0.75rem;
-  line-height: 1.2;
-  font-weight: 600;
-  color: #fff;
-  white-space: nowrap;
-`
 
 export function DifficultyBadge({
   level,
@@ -52,33 +34,26 @@ export function DifficultyBadge({
 }) {
   const bg = (game === 'ongeki' ? ON9_DIFF_BG : game === 'mai2' ? MAI2_DIFF_BG : DIFF_BG)[level] ?? '#64748b'
   return (
-    <span css={badgeStyle} style={{ background: bg }}>
+    <span
+      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] leading-tight font-semibold whitespace-nowrap text-white"
+      style={{ background: bg }}
+    >
       {children}
     </span>
   )
 }
 
-/** SSS 起金、S 段蓝、再往下紫。传进来的评级已经是 `SSS+` 这种展示形态。 */
-function rankColor(rank: string, dark: boolean): string {
+function rankToneClass(rank: string): string {
   const r = rank.trim().toUpperCase()
-  if (r.startsWith('SSS')) return dark ? '#fbbf24' : '#d97706'
-  if (r.startsWith('S')) return dark ? '#38bdf8' : '#0284c7'
-  return dark ? '#c084fc' : '#9333ea'
+  if (r.startsWith('SSS')) return 'text-amber-600 dark:text-amber-400'
+  if (r.startsWith('S')) return 'text-sky-600 dark:text-sky-400'
+  return 'text-zinc-600 dark:text-zinc-300'
 }
-
-const rankStyle = (rank: string) => css`
-  font-weight: 600;
-  color: ${rankColor(rank, false)};
-
-  [data-mode='dark'] & {
-    color: ${rankColor(rank, true)};
-  }
-`
 
 export function RankText({ rank, className = '' }: { rank: string; className?: string }) {
   if (!rank || rank === '—') return <span className={className}>{rank || '—'}</span>
   return (
-    <span css={rankStyle(rank)} className={className}>
+    <span className={cn('font-semibold font-mono tabular-nums', rankToneClass(rank), className)}>
       {rank}
     </span>
   )

@@ -1,9 +1,36 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type HtmlTagDescriptor } from 'vite'
 import react from '@vitejs/plugin-react'
 import Icons from 'unplugin-icons/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+
+type BuildSiteConfig = {
+  app?: {
+    name?: string
+    title?: string
+    description?: string
+    favicon?: string
+  }
+  api?: {
+    host?: string
+    devProxyTarget?: string
+  }
+  analytics?: {
+    umamiScriptUrl?: string
+    umamiWebsiteId?: string
+  }
+}
+
+function loadSiteConfig(): BuildSiteConfig {
+  try {
+    const raw = readFileSync(new URL('./site.config.json', import.meta.url), 'utf8')
+    return JSON.parse(raw) as BuildSiteConfig
+  } catch {
+    return {}
+  }
+}
 
 function commandOutput(command: string) {
   try {
@@ -18,22 +45,24 @@ function commandOutput(command: string) {
 
 function formatBuildTime(date: Date) {
   const pad = (value: number) => String(value).padStart(2, '0')
-  return [
-    date.getFullYear(),
-    pad(date.getMonth() + 1),
-    pad(date.getDate()),
-  ].join('/') + ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  return (
+    [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('/') +
+    ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  )
 }
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const siteCfg = loadSiteConfig()
+
   const proxy =
     env.VITE_DEV_PROXY_TARGET?.trim() ||
     env.VITE_AQUA_HOST?.trim() ||
+    siteCfg.api?.devProxyTarget?.trim() ||
+    siteCfg.api?.host?.trim() ||
     'http://127.0.0.1:8080'
   const target = proxy.replace(/\/$/, '')
-  // Vercel CLI 部署时源码不带 .git，构建容器里 git rev-parse 会失败。
-  // 优先用 VERCEL_GIT_COMMIT_SHA(Vercel git 集成自动注入;CLI 部署可用 --build-env 传入)。
+
   const envCommit = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').trim()
   const buildInfo = {
     commit: envCommit.slice(0, 7) || commandOutput('git rev-parse --short=7 HEAD') || 'unknown',
@@ -41,39 +70,72 @@ export default defineConfig(({ mode }) => {
     bunVersion: process.versions.bun || commandOutput('bun --version') || 'unknown',
   }
 
+  const pageTitle = siteCfg.app?.title?.trim() || siteCfg.app?.name?.trim() || 'Blue Archive NET'
+  const pageDesc = siteCfg.app?.description?.trim() || 'SorutoDX Arcade Network Portal'
+  const favicon = siteCfg.app?.favicon?.trim()
+  const umamiUrl = siteCfg.analytics?.umamiScriptUrl?.trim()
+  const umamiId = siteCfg.analytics?.umamiWebsiteId?.trim()
+
   return {
     resolve: {
-      // 目录按功能分组后相对路径会越写越长，统一用 @/ 指向 src
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
     define: {
       __BUILD_INFO__: JSON.stringify(buildInfo),
     },
     plugins: [
-      // plugin-react v6 用 oxc 而非 babel，没有 babel 选项；
-      // Emotion 的 css prop 靠 jsx runtime 即可，无需额外插件。
-      react({ jsxImportSource: '@emotion/react' }),
+      react(),
       Icons({
         autoInstall: false,
         compiler: 'jsx',
         jsx: 'react',
       }),
       tailwindcss(),
+      {
+        name: 'banet-site-config-html',
+        transformIndexHtml(html) {
+          const tags: HtmlTagDescriptor[] = [
+            {
+              tag: 'meta',
+              attrs: { name: 'description', content: pageDesc },
+              injectTo: 'head',
+            },
+          ]
+          if (favicon) {
+            tags.push({
+              tag: 'link',
+              attrs: { rel: 'icon', type: 'image/png', href: favicon },
+              injectTo: 'head',
+            })
+          }
+          if (umamiUrl && umamiId) {
+            tags.push({
+              tag: 'script',
+              attrs: { defer: true, src: umamiUrl, 'data-website-id': umamiId },
+              injectTo: 'head',
+            })
+          }
+          return {
+            html: html.replace(/<title>.*?<\/title>/i, `<title>${pageTitle}</title>`),
+            tags,
+          }
+        },
+      },
     ],
     server: {
       proxy: {
         '/api': {
-          target: target,
+          target,
           changeOrigin: true,
           secure: target.startsWith('https://'),
         },
         '/uploads': {
-          target: target,
+          target,
           changeOrigin: true,
           secure: target.startsWith('https://'),
         },
         '/d': {
-          target: target,
+          target,
           changeOrigin: true,
           secure: target.startsWith('https://'),
         },

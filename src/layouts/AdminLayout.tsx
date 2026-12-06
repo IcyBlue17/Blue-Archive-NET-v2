@@ -1,39 +1,84 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useMemo } from 'react'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { NavLink, Outlet } from 'react-router-dom'
+import { ShieldCheck } from '@phosphor-icons/react'
+import { Badge, PageHeader } from '@/components/ui'
+import { cn } from '@/components/ui/cn'
+import { useAdmin } from '@/hooks/useAdmin'
 import { useAppTexts } from '@/content/texts'
-import { Tabs } from 'antd'
 
-const ADMIN_TABS = [
-  { path: '/admin', value: 'overview', labelKey: 'overview' },
-  { path: '/admin/users', value: 'users', labelKey: 'users' },
-  { path: '/admin/login-bonus', value: 'login-bonus', labelKey: 'loginBonus' },
-  { path: '/admin/unlock-challenge', value: 'unlock', labelKey: 'unlock' },
-  { path: '/admin/download-order', value: 'download-order', labelKey: 'downloadOrder' },
-  { path: '/admin/config-reload', value: 'config-reload', labelKey: 'configReload' },
-  { path: '/admin/ongeki-ranking', value: 'ongeki-ranking', labelKey: 'ongekiRanking' },
-  { path: '/admin/chusan-ranking', value: 'chusan-ranking', labelKey: 'chusanRanking' },
-  { path: '/admin/allnet-title-tls', value: 'allnet-title-tls', labelKey: 'allnetTitleTls' },
-  { path: '/admin/ongeki-events', value: 'ongeki-events', labelKey: 'ongekiEvents' },
-] as const
+type AdminNavItem = {
+  path: string
+  label: string
+  end?: boolean
+  visible: boolean
+}
+
+function AdminNavBar({ title, items }: { title: string; items: AdminNavItem[] }) {
+  const visibleItems = items.filter((it) => it.visible)
+  if (!visibleItems.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-app-muted mr-1 text-[11px] font-medium uppercase tracking-wider">
+        {title}
+      </span>
+      <nav className="flex flex-wrap gap-1.5">
+        {visibleItems.map((item) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.end}
+            className={({ isActive }) =>
+              cn(
+                'inline-flex h-7 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                isActive
+                  ? 'border-app-brand/40 bg-app-tint text-app-brand'
+                  : 'border-app-line bg-app-base text-app-subtle hover:bg-app-recessed hover:text-app-default',
+              )
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}
 
 export function AdminLayout() {
   const texts = useAppTexts()
-  const loc = useLocation()
-  const nav = useNavigate()
+  const { isSdxAdmin, role, hasPerm } = useAdmin()
 
-  const active = useMemo(() => {
-    if (loc.pathname.startsWith('/admin/users')) return 'users'
-    if (loc.pathname.startsWith('/admin/login-bonus')) return 'login-bonus'
-    if (loc.pathname.startsWith('/admin/unlock-challenge')) return 'unlock'
-    if (loc.pathname.startsWith('/admin/download-order')) return 'download-order'
-    if (loc.pathname.startsWith('/admin/config-reload')) return 'config-reload'
-    if (loc.pathname.startsWith('/admin/ongeki-ranking')) return 'ongeki-ranking'
-    if (loc.pathname.startsWith('/admin/chusan-ranking')) return 'chusan-ranking'
-    if (loc.pathname.startsWith('/admin/allnet-title-tls')) return 'allnet-title-tls'
-    if (loc.pathname.startsWith('/admin/ongeki-events')) return 'ongeki-events'
-    return 'overview'
-  }, [loc.pathname])
+  const sdxItems: AdminNavItem[] = [
+    { path: '/admin', label: texts.sdx.adminTabs.dashboard, end: true, visible: isSdxAdmin },
+    { path: '/admin/users', label: texts.sdx.adminTabs.users, visible: isSdxAdmin && hasPerm('user.read') },
+    { path: '/admin/cards', label: texts.sdx.adminTabs.cards, visible: isSdxAdmin && hasPerm('user.read') },
+    {
+      path: '/admin/sessions',
+      label: texts.sdx.adminTabs.sessions,
+      visible: isSdxAdmin && (hasPerm('session.kick') || hasPerm('keychip.edit') || hasPerm('system.read')),
+    },
+    { path: '/admin/arcades', label: texts.sdx.adminTabs.arcades, visible: isSdxAdmin && hasPerm('arcade.read') },
+    {
+      path: '/admin/moderation',
+      label: texts.sdx.adminTabs.moderation,
+      visible: isSdxAdmin && hasPerm('moderation.review'),
+    },
+    { path: '/admin/roles', label: texts.sdx.adminTabs.roles, visible: isSdxAdmin && hasPerm('role.grant') },
+    { path: '/admin/audit', label: texts.sdx.adminTabs.audit, visible: isSdxAdmin && hasPerm('audit.read') },
+  ]
+
+  const legacyAllowed = !isSdxAdmin || hasPerm('game.config')
+  const legacyItems: AdminNavItem[] = [
+    { path: '/admin', label: texts.admin.tabs.overview, end: true, visible: !isSdxAdmin },
+    { path: '/admin/users', label: texts.admin.tabs.users, visible: !isSdxAdmin },
+    { path: '/admin/login-bonus', label: texts.admin.tabs.loginBonus, visible: legacyAllowed },
+    { path: '/admin/unlock-challenge', label: texts.admin.tabs.unlock, visible: legacyAllowed },
+    { path: '/admin/download-order', label: texts.admin.tabs.downloadOrder, visible: legacyAllowed },
+    { path: '/admin/config-reload', label: texts.admin.tabs.configReload, visible: legacyAllowed },
+    { path: '/admin/ongeki-ranking', label: texts.admin.tabs.ongekiRanking, visible: legacyAllowed },
+    { path: '/admin/chusan-ranking', label: texts.admin.tabs.chusanRanking, visible: legacyAllowed },
+    { path: '/admin/allnet-title-tls', label: texts.admin.tabs.allnetTitleTls, visible: legacyAllowed },
+    { path: '/admin/ongeki-events', label: texts.admin.tabs.ongekiEvents, visible: legacyAllowed },
+  ]
 
   return (
     <div>
@@ -43,20 +88,21 @@ export function AdminLayout() {
           { label: texts.nav.home, href: '/home' },
           { label: texts.nav.admin, href: '/admin' },
         ]}
+        actions={
+          role ? (
+            <Badge tone="accent" dot>
+              <ShieldCheck className="mr-1 size-3" weight="bold" />
+              {texts.sdx.adminOps.roleLabel}: {role}
+            </Badge>
+          ) : null
+        }
       />
-      {/*
-        原来这里是 Segmented 风格的标签条 + 下面一整行重复的 NavLink。九个入口在手机上
-        两种都会挤爆，所以合并成一条 antd Tabs——它自带溢出滚动与左右箭头。
-      */}
-      <Tabs
-        className="mb-6"
-        items={ADMIN_TABS.map((x) => ({ key: x.value, label: texts.admin.tabs[x.labelKey] }))}
-        activeKey={active}
-        onChange={(v) => {
-          const item = ADMIN_TABS.find((x) => x.value === v)
-          if (item) nav(item.path)
-        }}
-      />
+
+      <div className="border-app-line bg-app-recessed/50 mb-6 flex flex-col gap-2.5 rounded-xl border p-3">
+        {isSdxAdmin ? <AdminNavBar title={texts.sdx.nav.adminOpsGroup} items={sdxItems} /> : null}
+        {legacyAllowed ? <AdminNavBar title={texts.sdx.nav.adminLegacyGroup} items={legacyItems} /> : null}
+      </div>
+
       <Outlet />
     </div>
   )

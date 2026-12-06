@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '@/features/admin/api/downloadOrder'
 import type { DownloadAssignment, DownloadIni } from '@/features/admin/api/downloadOrder'
 import { useAppTexts } from '@/content/texts'
-import { Button, Checkbox, Input } from 'antd'
+import { Button, Checkbox, Input } from '@/components/ui'
 import { SectionCard } from '@/components/ui/SectionCard'
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 import { Text } from '@/components/ui/Text'
@@ -238,10 +238,10 @@ export function AdminDownloadOrderPage() {
           />
         </label>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => void refreshPreview()}>
+          <Button variant="outline" onClick={() => void refreshPreview()}>
             {texts.admin.downloadOrder.preview}
           </Button>
-          <Button onClick={() => void createIni()}>{texts.common.create}</Button>
+          <Button variant="primary" onClick={() => void createIni()}>{texts.common.create}</Button>
         </div>
         {preview ? (
           <pre className="mt-4 max-h-96 overflow-auto rounded-md border border-app-line p-3 text-xs">
@@ -294,10 +294,10 @@ export function AdminDownloadOrderPage() {
             />
           </label>
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => setEditingIni(null)}>
+            <Button variant="outline" onClick={() => setEditingIni(null)}>
               {texts.common.cancel}
             </Button>
-            <Button onClick={() => void saveIni()}>{texts.common.save}</Button>
+            <Button variant="primary" onClick={() => void saveIni()}>{texts.common.save}</Button>
           </div>
         </SectionCard>
       ) : null}
@@ -322,10 +322,10 @@ export function AdminDownloadOrderPage() {
               align: 'end',
               render: (_, row) => (
                 <div className="flex flex-wrap justify-end gap-1">
-                  <Button size="small" onClick={() => setEditingIni({ ...row })}>
+                  <Button size="sm" variant="outline" onClick={() => setEditingIni({ ...row })}>
                     {texts.common.edit}
                   </Button>
-                  <Button size="small" danger onClick={() => void removeIni(row.id)}>
+                  <Button size="sm" danger onClick={() => void removeIni(row.id)}>
                     {texts.common.delete}
                   </Button>
                 </div>
@@ -355,9 +355,9 @@ export function AdminDownloadOrderPage() {
               ))}
             </select>
           </label>
-          <Checkbox className="self-end text-sm" checked={assignmentForm.enabled} onChange={(e) => ((v) => setAssignmentForm({ ...assignmentForm, enabled: v }))(e.target.checked)}>{texts.common.enabled}</Checkbox>
+          <Checkbox className="self-end text-sm" checked={assignmentForm.enabled} onChange={(v) => setAssignmentForm({ ...assignmentForm, enabled: v })}>{texts.common.enabled}</Checkbox>
         </div>
-        <Button className="mt-4" onClick={() => void createAssignment()}>
+        <Button variant="primary" className="mt-4" onClick={() => void createAssignment()}>
           {texts.admin.downloadOrder.createAssignment}
         </Button>
       </SectionCard>
@@ -382,13 +382,13 @@ export function AdminDownloadOrderPage() {
                 ))}
               </select>
             </label>
-            <Checkbox className="self-end text-sm" checked={editingAssignment.enabled} onChange={(e) => ((v) => setEditingAssignment({ ...editingAssignment, enabled: v }))(e.target.checked)}>{texts.common.enabled}</Checkbox>
+            <Checkbox className="self-end text-sm" checked={editingAssignment.enabled} onChange={(v) => setEditingAssignment({ ...editingAssignment, enabled: v })}>{texts.common.enabled}</Checkbox>
           </div>
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => setEditingAssignment(null)}>
+            <Button variant="outline" onClick={() => setEditingAssignment(null)}>
               {texts.common.cancel}
             </Button>
-            <Button onClick={() => void saveAssignment()}>{texts.common.save}</Button>
+            <Button variant="primary" onClick={() => void saveAssignment()}>{texts.common.save}</Button>
           </div>
         </SectionCard>
       ) : null}
@@ -413,10 +413,10 @@ export function AdminDownloadOrderPage() {
               align: 'end',
               render: (_, row) => (
                 <div className="flex flex-wrap justify-end gap-1">
-                  <Button size="small" onClick={() => setEditingAssignment({ ...row })}>
+                  <Button size="sm" variant="outline" onClick={() => setEditingAssignment({ ...row })}>
                     {texts.common.edit}
                   </Button>
-                  <Button size="small" danger onClick={() => void removeAssignment(row.id)}>
+                  <Button size="sm" danger onClick={() => void removeAssignment(row.id)}>
                     {texts.common.delete}
                   </Button>
                 </div>

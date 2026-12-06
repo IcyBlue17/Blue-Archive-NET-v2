@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
-import { Key, Moon, Sun } from '@phosphor-icons/react'
+import { Key } from '@phosphor-icons/react'
 import { startAuthentication } from '@simplewebauthn/browser'
 import { Turnstile } from '@marsidev/react-turnstile'
 import * as oauthApi from '@/api/oauth'
@@ -10,17 +10,13 @@ import { setToken } from '@/api/client'
 import { OAuthButtons } from '@/components/auth/OAuthButtons'
 import { TURNSTILE_SITE_KEY } from '@/lib/config'
 import { qk } from '@/lib/query'
-import { useTheme } from '@/lib/theme'
 import { useAuth } from '@/hooks/useAuth'
 import * as userApi from '@/api/user'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Alert, Button, Input, SectionCard, Text } from '@/components/ui'
 
 export function LoginPage() {
   const texts = useAppTexts()
-  const { theme, toggle } = useTheme()
   const { refresh } = useAuth()
   const nav = useNavigate()
   const [email, setEmail] = useState('')
@@ -51,7 +47,6 @@ export function LoginPage() {
       await refresh()
       nav('/home', { replace: true })
     } catch (err) {
-
       const msg = err instanceof Error ? err.message : texts.authPages.loginFailed
       setError(msg.replace(/<[^>]*>/g, '').slice(0, 200))
     } finally {
@@ -71,7 +66,6 @@ export function LoginPage() {
       await refresh()
       nav('/home', { replace: true })
     } catch (err) {
-
       const msg = err instanceof Error ? err.message : texts.authPages.passkeyError
       setPkErr(msg.replace(/<[^>]*>/g, '').slice(0, 200))
     } finally {
@@ -80,14 +74,18 @@ export function LoginPage() {
   }
 
   return (
-    <SectionCard>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          <Text className="text-sm">{texts.authPages.email}</Text>
+    <SectionCard title={texts.authPages.login}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+        <label className="flex flex-col gap-1.5">
+          <Text tone="subtle" className="text-xs font-medium">
+            {texts.authPages.email}
+          </Text>
           <Input value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
         </label>
-        <label className="flex flex-col gap-1">
-          <Text className="text-sm">{texts.authPages.password}</Text>
+        <label className="flex flex-col gap-1.5">
+          <Text tone="subtle" className="text-xs font-medium">
+            {texts.authPages.password}
+          </Text>
           <Input
             type="password"
             value={password}
@@ -99,70 +97,53 @@ export function LoginPage() {
         {TURNSTILE_SITE_KEY ? (
           <Turnstile siteKey={TURNSTILE_SITE_KEY} onSuccess={setTurnstile} />
         ) : (
-          <Text className="text-sm text-app-warning">
+          <Text tone="warning" className="text-xs">
             {texts.authPages.turnstileRequired}
           </Text>
         )}
-        {error ? (
-          <Text className="text-sm text-app-danger">
-            {error}
-          </Text>
-        ) : null}
-        <Button htmlType="submit" type="primary" disabled={pending || (!!TURNSTILE_SITE_KEY && !turnstile)}>
+        {error ? <Alert tone="danger" description={error} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          block
+          loading={pending}
+          disabled={pending || (!!TURNSTILE_SITE_KEY && !turnstile)}
+        >
           {texts.authPages.login}
         </Button>
       </form>
 
       <div className="my-5 flex items-center gap-3">
         <div className="border-app-line flex-1 border-t" />
-        <Text className="text-sm shrink-0 text-app-subtle">
+        <Text tone="muted" className="shrink-0 text-xs">
           {texts.authPages.dividerOr}
         </Text>
         <div className="border-app-line flex-1 border-t" />
       </div>
+
       <OAuthButtons mode="login" enabledProviderIds={oauthProviders} />
 
-      <div className="my-5 flex items-center gap-3">
-        <div className="border-app-line flex-1 border-t" />
-        <Text className="text-sm shrink-0 text-app-subtle">
-          {texts.authPages.dividerOr}
-        </Text>
-        <div className="border-app-line flex-1 border-t" />
-      </div>
-
-      <div>
-        {pkErr ? (
-          <Text className="text-sm text-app-danger mb-2">
-            {pkErr}
-          </Text>
-        ) : null}
+      <div className="mt-3 space-y-2">
+        {pkErr ? <Alert tone="danger" description={pkErr} /> : null}
         <Button
-          htmlType="button"
-          className="w-full gap-2"
+          variant="secondary"
+          block
+          loading={pkPending}
           disabled={pkPending}
           onClick={() => void onPasskeyLogin()}
+          icon={<Key className="size-4" weight="duotone" aria-hidden />}
         >
-          <Key className="size-5" weight="duotone" aria-hidden />
           {texts.authPages.passkeyLogin}
         </Button>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        <RouterLink to="/register" className="text-sm text-app-brand">
+      <div className="border-app-line mt-5 flex items-center justify-between border-t pt-4 text-xs">
+        <RouterLink to="/register" className="text-app-brand hover:underline">
           {texts.authPages.register}
         </RouterLink>
-        <RouterLink to="/reset-password" className="text-sm text-app-brand">
+        <RouterLink to="/reset-password" className="text-app-subtle hover:text-app-default">
           {texts.authPages.resetPassword}
         </RouterLink>
-        <Button
-          htmlType="button"
-          type="text"
-          size="small"
-          aria-label={theme === 'dark' ? texts.authPages.switchLightMode : texts.authPages.switchDarkMode}
-          onClick={toggle}
-        >
-          {theme === 'dark' ? <Sun className="size-5" weight="regular" /> : <Moon className="size-5" weight="regular" />}
-        </Button>
       </div>
     </SectionCard>
   )

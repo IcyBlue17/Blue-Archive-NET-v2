@@ -1,4 +1,5 @@
 import { imgUrl } from '@/lib/imgSign'
+import { siteConfig } from '@/lib/siteConfig'
 
 export type Chu3JsonEntry = { id: number; name: string; category?: number }
 export type Chu3MateReward = {
@@ -47,10 +48,11 @@ const inflight = new Map<string, Promise<unknown>>()
 function fixBase(raw: unknown): string {
   const s = String(raw ?? '').trim()
   if (!s) return ''
+  if (/^https?:\/\//i.test(s)) return s.replace(/\/+$/g, '')
   return `/${s.replace(/^\/+|\/+$/g, '')}`
 }
 
-const BASE = fixBase(import.meta.env.VITE_CHU3_ASSET_BASE ?? '')
+const BASE = fixBase(siteConfig.assets.chu3Base)
 
 function assetPath(one: string): string {
   return BASE ? `${BASE}/${one}` : `/${one}`

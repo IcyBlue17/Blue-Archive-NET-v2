@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import { formatDateTimeMaybe } from '@/lib/format'
 import { formatDisplayRating } from '@/lib/gameRatingDisplay'
@@ -11,10 +9,15 @@ import { chu3CharacterImageUrl } from '@/lib/chu3Assets'
 import { imgCross } from '@/lib/imgSign'
 import type { Chu3RivalEntry } from '@/lib/types'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import {
+  Button,
+  Input,
+  PageHeader,
+  SectionCard,
+  SkeletonBox,
+  Text,
+  useToast,
+} from '@/components/ui'
 import { timeValue } from '@/lib/datetime'
 
 function RivalCardSkeleton() {
@@ -164,7 +167,7 @@ export function Chu3FriendsPage() {
               }
             }}
           />
-          <Button type="primary" onClick={() => void addOne()} disabled={adding || !addName.trim()}>
+          <Button variant="primary" loading={adding} onClick={() => void addOne()} disabled={adding || !addName.trim()}>
             {adding ? texts.friendsPage.adding : texts.friendsPage.add}
           </Button>
         </div>
@@ -172,7 +175,7 @@ export function Chu3FriendsPage() {
 
       <SectionCard className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Text strong>{texts.friendsPage.list}</Text>
+          <Text tone="strong" className="font-semibold">{texts.friendsPage.list}</Text>
           <Text className="text-app-subtle text-sm">
             {texts.friendsPage.count(rows.length)}
           </Text>
@@ -188,7 +191,7 @@ export function Chu3FriendsPage() {
             ))}
           </div>
         ) : rivalQuery.error ? (
-          <Text className="text-app-danger mt-3">
+          <Text className="text-app-danger mt-3 block text-sm">
             {rivalQuery.error instanceof Error ? rivalQuery.error.message : texts.common.error}
           </Text>
         ) : rows.length ? (
@@ -231,8 +234,9 @@ export function Chu3FriendsPage() {
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <Button
-                            type={row.isFavorite ? 'default' : 'primary'}
-                            size="small"
+                            variant={row.isFavorite ? 'outline' : 'primary'}
+                            size="sm"
+                            loading={favBusy}
                             onClick={() => void toggleFav(row)}
                             disabled={favBusy || !canAddFav}
                           >
@@ -242,7 +246,7 @@ export function Chu3FriendsPage() {
                                 ? texts.friendsPage.unpin
                                 : texts.friendsPage.pin}
                           </Button>
-                          <Button size="small" onClick={() => void removeOne(row)} disabled={removing}>
+                          <Button variant="danger-outline" size="sm" loading={removing} onClick={() => void removeOne(row)} disabled={removing}>
                             {removing ? texts.friendsPage.removing : texts.friendsPage.remove}
                           </Button>
                         </div>

@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import { on9CardImageUrl } from '@/lib/on9Assets'
 import { imgCross } from '@/lib/imgSign'
@@ -9,10 +7,7 @@ import { formatDisplayRating } from '@/lib/gameRatingDisplay'
 import { qk } from '@/lib/query'
 import type { OngekiRivalEntry } from '@/lib/types'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, PageHeader, SectionCard, SkeletonBox, Text, useToast } from '@/components/ui'
 
 function RivalCardSkeleton() {
   return (
@@ -112,7 +107,7 @@ export function On9FriendsPage() {
               }
             }}
           />
-          <Button type="primary" onClick={() => void addOne()} disabled={adding || !addName.trim()}>
+          <Button variant="primary" loading={adding} onClick={() => void addOne()} disabled={adding || !addName.trim()}>
             {adding ? copy.adding : copy.add}
           </Button>
         </div>
@@ -120,7 +115,7 @@ export function On9FriendsPage() {
 
       <SectionCard className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Text strong>{copy.list}</Text>
+          <Text tone="strong" className="font-semibold">{copy.list}</Text>
           <Text className="text-app-subtle text-sm">{copy.count(rows.length)}</Text>
         </div>
 
@@ -129,7 +124,7 @@ export function On9FriendsPage() {
             {Array.from({ length: 4 }).map((_, i) => <RivalCardSkeleton key={i} />)}
           </div>
         ) : rivalQuery.error ? (
-          <Text className="text-app-danger mt-3">
+          <Text className="text-app-danger mt-3 block text-sm">
             {rivalQuery.error instanceof Error ? rivalQuery.error.message : texts.common.error}
           </Text>
         ) : rows.length ? (
@@ -159,7 +154,7 @@ export function On9FriendsPage() {
                           <div className="truncate text-base font-semibold text-app-default">{row.userName}</div>
                           <div className="text-app-subtle mt-1 text-sm">{copy.level(row.level)}</div>
                         </div>
-                        <Button size="small" onClick={() => void removeOne(row)} disabled={removing}>
+                        <Button variant="danger-outline" size="sm" loading={removing} onClick={() => void removeOne(row)} disabled={removing}>
                           {removing ? copy.removing : copy.remove}
                         </Button>
                       </div>

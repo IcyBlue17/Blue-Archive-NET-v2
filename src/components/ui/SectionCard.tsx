@@ -1,37 +1,47 @@
 import type { ReactNode } from 'react'
-import { Card } from 'antd'
+import { cn } from '@/components/ui/cn'
 
 export type SectionCardProps = {
-  /** 卡片标题。留空则不渲染标题栏，整张卡就是一块内容容器。 */
   title?: ReactNode
-  /** 标题栏右侧的操作区。 */
+  subtitle?: ReactNode
   extra?: ReactNode
   className?: string
   bodyClassName?: string
+  padding?: 'default' | 'none'
   children: ReactNode
 }
 
-/**
- * 页面里最常出现的分节容器。包一层是为了把「标题 + 内容」这个固定搭配收敛成一个组件，
- * 免得每处都手写 Card 的 title/styles，也方便日后统一调间距。
- */
 export function SectionCard({
   title,
+  subtitle,
   extra,
   className,
   bodyClassName,
+  padding = 'default',
   children,
 }: SectionCardProps) {
   return (
-    <Card
-      className={className}
-      title={title}
-      extra={extra}
-      size="small"
-      variant="outlined"
-      styles={{ header: { fontWeight: 600 } }}
+    <section
+      className={cn(
+        'border-app-line bg-app-base rounded-xl border',
+        className,
+      )}
+      style={{ boxShadow: 'var(--app-shadow-sm)' }}
     >
-      {bodyClassName ? <div className={bodyClassName}>{children}</div> : children}
-    </Card>
+      {title || extra || subtitle ? (
+        <header className="border-app-line flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
+            {title ? (
+              <h2 className="text-app-strong truncate text-sm font-semibold sm:text-[15px]">
+                {title}
+              </h2>
+            ) : null}
+            {subtitle ? <p className="text-app-subtle mt-0.5 text-xs">{subtitle}</p> : null}
+          </div>
+          {extra ? <div className="flex shrink-0 flex-wrap items-center gap-2">{extra}</div> : null}
+        </header>
+      ) : null}
+      <div className={cn(padding === 'default' && 'p-4 sm:p-5', bodyClassName)}>{children}</div>
+    </section>
   )
 }

@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { Button, Input, Select } from 'antd'
 import { detailSet } from '@/api/settings'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, Select, Text, useToast } from '@/components/ui'
 
 export type Mai2CollectionCopy = {
   title: string
@@ -63,18 +61,17 @@ export function Mai2CollectionSettings({ copy }: { copy: Mai2CollectionCopy }) {
       <div className="flex max-w-xl flex-col gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-app-subtle text-xs">{copy.fieldLabel}</span>
-          <Select
+          <Select<FieldKey>
             aria-label={copy.fieldLabel}
+            searchable={false}
             disabled={busy}
             value={field}
-            onChange={(v) => setField(v as FieldKey)}
-          >
-            {FIELD_KEYS.map((k) => (
-              <Select.Option key={k} value={k}>
-                {copy.fields[k]}
-              </Select.Option>
-            ))}
-          </Select>
+            onChange={setField}
+            options={FIELD_KEYS.map((k) => ({
+              value: k,
+              label: copy.fields[k],
+            }))}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-app-subtle text-xs">{copy.idLabel}</span>
@@ -88,7 +85,12 @@ export function Mai2CollectionSettings({ copy }: { copy: Mai2CollectionCopy }) {
           />
         </label>
         <div>
-          <Button disabled={busy || !idInput.trim()} onClick={() => void apply()}>
+          <Button
+            variant="primary"
+            loading={busy}
+            disabled={busy || !idInput.trim()}
+            onClick={() => void apply()}
+          >
             {busy ? copy.applying : copy.apply}
           </Button>
         </div>

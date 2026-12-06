@@ -9,9 +9,7 @@ import { fmtNameErr } from '@/lib/censor'
 import { qk } from '@/lib/query'
 import * as userApi from '@/api/user'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Alert, Button, Input, SectionCard, Text } from '@/components/ui'
 
 export function RegisterPage() {
   const texts = useAppTexts()
@@ -50,26 +48,32 @@ export function RegisterPage() {
   }
 
   return (
-    <SectionCard title={<>{texts.authPages.register}</>}>
+    <SectionCard title={texts.authPages.register}>
       <OAuthButtons mode="login" enabledProviderIds={oauthProviders} />
       <div className="my-5 flex items-center gap-3">
         <div className="border-app-line flex-1 border-t" />
-        <Text className="text-sm shrink-0 text-app-subtle">
+        <Text tone="muted" className="shrink-0 text-xs">
           {texts.authPages.dividerOr}
         </Text>
         <div className="border-app-line flex-1 border-t" />
       </div>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          <Text className="text-sm">{texts.authPages.username}</Text>
+      <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+        <label className="flex flex-col gap-1.5">
+          <Text tone="subtle" className="text-xs font-medium">
+            {texts.authPages.username}
+          </Text>
           <Input value={username} onChange={(e) => setUsername(e.target.value)} required />
         </label>
-        <label className="flex flex-col gap-1">
-          <Text className="text-sm">{texts.authPages.email}</Text>
+        <label className="flex flex-col gap-1.5">
+          <Text tone="subtle" className="text-xs font-medium">
+            {texts.authPages.email}
+          </Text>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
-        <label className="flex flex-col gap-1">
-          <Text className="text-sm">{texts.authPages.password}</Text>
+        <label className="flex flex-col gap-1.5">
+          <Text tone="subtle" className="text-xs font-medium">
+            {texts.authPages.password}
+          </Text>
           <Input
             type="password"
             value={password}
@@ -81,21 +85,23 @@ export function RegisterPage() {
         {TURNSTILE_SITE_KEY ? (
           <Turnstile siteKey={TURNSTILE_SITE_KEY} onSuccess={setTurnstile} />
         ) : (
-          <Text className="text-sm text-app-warning">
+          <Text tone="warning" className="text-xs">
             {texts.authPages.turnstileMissing}
           </Text>
         )}
-        {error ? (
-          <Text className="text-sm text-app-danger">
-            {error}
-          </Text>
-        ) : null}
-        <Button htmlType="submit" disabled={pending || (!!TURNSTILE_SITE_KEY && !turnstile)}>
+        {error ? <Alert tone="danger" description={error} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          block
+          loading={pending}
+          disabled={pending || (!!TURNSTILE_SITE_KEY && !turnstile)}
+        >
           {texts.authPages.register}
         </Button>
       </form>
-      <div className="mt-4">
-        <RouterLink to="/login" className="text-sm text-app-brand">
+      <div className="border-app-line mt-5 border-t pt-4 text-xs">
+        <RouterLink to="/login" className="text-app-brand hover:underline">
           {texts.authPages.login}
         </RouterLink>
       </div>

@@ -3,7 +3,7 @@ import * as api from '@/features/admin/api/unlockChallenge'
 import type { UnlockChallengeRow } from '@/features/admin/api/unlockChallenge'
 import { AdminSection } from '@/features/admin/components/AdminSection'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
+import { Button, Input } from '@/components/ui'
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 import { Text } from '@/components/ui/Text'
 
@@ -127,7 +127,7 @@ export function AdminUnlockChallengePage() {
           {numField('rewardType', 'rewardType', form, setForm)}
           {numField('version', 'version', form, setForm)}
         </div>
-        <Button className="mt-4" onClick={create}>
+        <Button variant="primary" className="mt-4" onClick={() => void create()}>
           {texts.common.create}
         </Button>
       </AdminSection>
@@ -159,10 +159,12 @@ export function AdminUnlockChallengePage() {
             )}
           </div>
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => setEditing(null)}>
+            <Button variant="outline" onClick={() => setEditing(null)}>
               {texts.common.cancel}
             </Button>
-            <Button onClick={saveEdit}>{texts.common.save}</Button>
+            <Button variant="primary" onClick={() => void saveEdit()}>
+              {texts.common.save}
+            </Button>
           </div>
         </AdminSection>
       ) : null}
@@ -181,10 +183,10 @@ export function AdminUnlockChallengePage() {
                 align: 'end',
                 render: (_, r) => (
                   <div className="flex flex-wrap justify-end gap-1">
-                    <Button size="small" onClick={() => setEditing({ ...r })}>
+                    <Button size="sm" variant="outline" onClick={() => setEditing({ ...r })}>
                       {texts.common.edit}
                     </Button>
-                    <Button size="small" danger onClick={() => remove(r.id)}>
+                    <Button size="sm" danger onClick={() => void remove(r.id)}>
                       {texts.common.delete}
                     </Button>
                   </div>

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import * as configReloadApi from '@/features/admin/api/configReload'
+import * as sdxAdmin from '@/features/admin/api/sdxAdmin'
 import { AdminSection } from '@/features/admin/components/AdminSection'
+import { useAdmin } from '@/hooks/useAdmin'
 import { useAppTexts } from '@/content/texts'
-import { Button } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import { Badge, Button, Text, useToast } from '@/components/ui'
 
 function ValueRow({ label, value }: { label: string; value: string | number }) {
   return (
@@ -32,14 +32,24 @@ function BoolRow({
 export function AdminConfigReloadPage() {
   const texts = useAppTexts()
   const toast = useToast()
+  const { isSdxAdmin } = useAdmin()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<configReloadApi.ConfigReloadResponse | null>(null)
+  const [sdxReloadedAt, setSdxReloadedAt] = useState<string | null>(null)
 
   async function runReload() {
     setLoading(true)
     setError(null)
     try {
+      if (isSdxAdmin) {
+        try {
+          const sdxRes = await sdxAdmin.reloadConfig()
+          setSdxReloadedAt(sdxRes.reloadedAt)
+        } catch {
+          // Fall through cleanly so v2 detailed summary still runs if available.
+        }
+      }
       const next = await configReloadApi.reloadServerConfig()
       setResult(next)
       toast.add({
@@ -47,12 +57,16 @@ export function AdminConfigReloadPage() {
         variant: 'success',
       })
     } catch (e) {
-      const message = e instanceof Error ? e.message : texts.common.failed
-      setError(message)
-      toast.add({
-        title: texts.admin.configReload.failedTitle,
-        variant: 'error',
-      })
+      if (sdxReloadedAt) {
+        toast.add({ title: texts.admin.configReload.successTitle, variant: 'success' })
+      } else {
+        const message = e instanceof Error ? e.message : texts.common.failed
+        setError(message)
+        toast.add({
+          title: texts.admin.configReload.failedTitle,
+          variant: 'error',
+        })
+      }
     } finally {
       setLoading(false)
     }
@@ -61,12 +75,17 @@ export function AdminConfigReloadPage() {
   return (
     <div className="flex flex-col gap-6">
       <AdminSection title={texts.admin.configReload.title} bodyClassName="mt-4">
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button disabled={loading} onClick={() => void runReload()}>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button variant="primary" loading={loading} disabled={loading} onClick={() => void runReload()}>
             {loading ? texts.admin.configReload.running : texts.admin.configReload.run}
           </Button>
+          {sdxReloadedAt ? (
+            <Badge tone="success" dot>
+              SDX: {sdxReloadedAt}
+            </Badge>
+          ) : null}
         </div>
-        {error ? <Text className="text-app-danger mt-3">{error}</Text> : null}
+        {error ? <Text className="text-app-danger mt-3 block text-sm">{error}</Text> : null}
       </AdminSection>
 
       {result ? (

@@ -6,9 +6,7 @@ import { buildPageNumbers } from '@/lib/pagination'
 import { getAppTexts } from '@/content/texts'
 import type { MusicMetaLite } from '@/lib/scoring'
 import type { GamePlayRecord } from '@/lib/types'
-import { Button, Input, Typography } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, SectionCard, SkeletonBox, Text } from '@/components/ui'
 import { DifficultyBadge, RankText } from '@/components/ui/ScoreLabels'
 
 const PAGE_SIZE = 12
@@ -126,30 +124,36 @@ export function Chu3PlaylogExplorer({
       <SectionCard className="min-w-0">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <Typography.Title level={4} style={{ margin: 0 }}>{texts.playlogExplorer.title}</Typography.Title>
-            <Input value={key} onChange={(e) => setKey(e.target.value)} placeholder={texts.playlogExplorer.searchPlaceholder} />
+            <h4 className="text-app-strong text-base font-semibold">{texts.playlogExplorer.title}</h4>
+            <Input
+              size="sm"
+              className="lg:w-64"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder={texts.playlogExplorer.searchPlaceholder}
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="small" disabled={page <= 1} onClick={() => setPage((x) => Math.max(1, x - 1))}>
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((x) => Math.max(1, x - 1))}>
               {texts.common.previousPage}
             </Button>
             {buildPageNumbers(page, totalPage).map((n) => (
-              <Button key={n} size="small" type={n === page ? 'primary' : 'default'} onClick={() => setPage(n)}>
+              <Button key={n} size="sm" variant={n === page ? 'primary' : 'outline'} onClick={() => setPage(n)}>
                 {n}
               </Button>
             ))}
-            <Button size="small" disabled={page >= totalPage} onClick={() => setPage((x) => Math.min(totalPage, x + 1))}>
+            <Button size="sm" variant="outline" disabled={page >= totalPage} onClick={() => setPage((x) => Math.min(totalPage, x + 1))}>
               {texts.common.nextPage}
             </Button>
           </div>
         </div>
 
-        {error ? <Text className="text-app-danger mt-4 text-sm">{error}</Text> : null}
+        {error ? <Text className="text-app-danger mt-4 block text-sm">{error}</Text> : null}
 
         <div className="mt-4 flex flex-col gap-3">
           {loading && !records.length ? (
-            Array.from({ length: 6 }).map((_, i) => <div key={i} className="aq-skeleton h-24 rounded-xl" />)
+            Array.from({ length: 6 }).map((_, i) => <SkeletonBox key={i} className="h-24 w-full rounded-xl" />)
           ) : list.length ? (
             list.map(({ row, meta, key }) => {
               const cover = musicJacketUrl('chu3', row.musicId)
@@ -159,15 +163,15 @@ export function Chu3PlaylogExplorer({
                   key={key}
                   type="button"
                   onClick={() => setPickKey(key)}
-                  className={`border-app-line rounded-xl border p-3 text-left transition-colors ${
-                    key === picked?.key ? 'bg-app-fill' : 'bg-app-recessed hover:bg-app-tint'
+                  className={`border-app-line cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                    key === picked?.key ? 'border-app-brand/50 bg-app-tint' : 'bg-app-recessed hover:bg-app-fill'
                   }`}
                 >
                   <div className="flex gap-3">
                     <img src={cover} crossOrigin={imgCross(cover)} alt="" width={56} height={56} loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{meta.name ?? texts.common.musicWithId(row.musicId)}</div>
-                      <div className="text-app-subtle mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <div className="text-app-subtle mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
                         <DifficultyBadge level={row.level}>{diffLabel(row.level, meta)}</DifficultyBadge>
                         <span>Lv {formatLv(meta, row.level)}</span>
                         <span>{fmtScore(scoreNow)}</span>
@@ -191,11 +195,11 @@ export function Chu3PlaylogExplorer({
             <div className="flex gap-3">
               <img src={cover} crossOrigin={imgCross(cover)} alt="" width={88} height={88} className="h-[88px] w-[88px] shrink-0 rounded-xl object-cover" />
               <div className="min-w-0 flex-1">
-                <div className="text-app-subtle text-xs">#{row.musicId}</div>
-                <Typography.Title level={4} className="mt-1 break-words text-[1.35rem]" style={{ margin: 0 }}>
+                <div className="text-app-subtle font-mono text-xs">#{row.musicId}</div>
+                <h4 className="text-app-strong mt-1 break-words text-lg font-semibold leading-snug">
                   {meta?.name ?? texts.common.musicWithId(row.musicId)}
-                </Typography.Title>
-                <Text className="text-app-subtle mt-1 text-sm">{meta?.composer || texts.playlogExplorer.unknownComposer}</Text>
+                </h4>
+                <Text className="text-app-subtle mt-1 block text-sm">{meta?.composer || texts.playlogExplorer.unknownComposer}</Text>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   <DifficultyBadge level={row.level}>{diffLabel(row.level, meta)}</DifficultyBadge>
                   <span className="rounded-full bg-app-fill px-2 py-1">Lv {formatLv(meta, row.level)}</span>

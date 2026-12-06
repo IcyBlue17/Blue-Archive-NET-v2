@@ -1,8 +1,7 @@
-
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AquaNetUser } from '@/lib/types'
-import { clearToken, isLoggedIn, syncImageJwtCookie } from '@/api/client'
+import { isLoggedIn, syncImageJwtCookie } from '@/api/client'
 import { qk } from '@/lib/query'
 import * as userApi from '@/api/user'
 
@@ -46,10 +45,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [qc])
 
   const logout = useCallback(() => {
-    clearToken()
-    qc.clear()
-    setAuthVer((v) => v + 1)
-    window.location.href = '/login'
+    void userApi.logout().finally(() => {
+      qc.clear()
+      setAuthVer((v) => v + 1)
+      window.location.href = '/login'
+    })
   }, [qc])
 
   const value = useMemo(

@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
+import { PageHeader, SectionCard, Segmented, SkeletonBox, Tabs } from '@/components/ui'
 import { Chu3MusicLibrary } from '@/features/chu3/components/Chu3MusicLibrary'
 import { Chu3PlaylogExplorer } from '@/features/chu3/components/Chu3PlaylogExplorer'
 import { On9MusicLibrary } from '@/features/ongeki/components/On9MusicLibrary'
@@ -32,8 +31,6 @@ import type { MusicMetaLite } from '@/lib/scoring'
 import { gameTitle } from '@/lib/gameTitles'
 import { useI18n } from '@/lib/i18n'
 import { useAppTexts } from '@/content/texts'
-import { Segmented, Tabs } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
 
 const GAMES: GameName[] = ['chu3', 'mai2', 'ongeki', 'wacca']
 const CHU3_SECTIONS = ['overview', 'songs', 'plays'] as const

@@ -1,7 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import { detailSet } from '@/api/settings'
 import { qk } from '@/lib/query'
@@ -35,10 +33,7 @@ import {
   type Chu3UserboxSelectRow,
 } from '@/lib/chu3Userbox'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input, Modal } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { LabeledSwitch } from '@/components/ui/LabeledSwitch'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, LabeledSwitch, Modal, PageHeader, SkeletonBox, Text, useToast } from '@/components/ui'
 import { TrophyPlate } from '@/features/chu3/components/TrophyPlate'
 
 const UNLOCK_ALL_STORAGE_KEY = 'chu3-collectibles-unlock-all'
@@ -983,13 +978,15 @@ export function CollectiblesPage() {
 
       <div className="mb-6 flex max-w-md flex-col gap-3">
         <LabeledSwitch label={texts.collectibles.unlockAll} checked={unlockAll} onChange={onUnlockAllChange} />
-        <Button disabled={!hasDirty || saving} onClick={() => void saveCollectibles()}>
-          {texts.collectibles.save}
-        </Button>
+        <div>
+          <Button variant="primary" loading={saving} disabled={!hasDirty || saving} onClick={() => void saveCollectibles()}>
+            {texts.collectibles.save}
+          </Button>
+        </div>
       </div>
 
       {err || loadErr ? (
-        <Text className="text-app-danger mb-4 text-sm">{err ?? loadErr}</Text>
+        <Text className="text-app-danger mb-4 block text-sm">{err ?? loadErr}</Text>
       ) : null}
 
       <section>
@@ -1057,8 +1054,8 @@ export function CollectiblesPage() {
                   </div>
                   <Button
                     className="mt-auto"
-                    size="small"
-                    type="primary"
+                    size="sm"
+                    variant="primary"
                     disabled={!canChange}
                     onClick={() => openModal(row.field)}
                   >
@@ -1071,37 +1068,77 @@ export function CollectiblesPage() {
         </div>
       </section>
 
-      {/*
-        换成 antd Modal：缩放淡入动画、ESC 关闭、焦点陷阱、背景滚动锁定都由它接管，
-        原来那套手写遮罩全部删掉。body 做成纵向 flex，让中间的列表区自己滚。
-      */}
       <Modal
         open={!!(modalField && activeRow)}
-        onCancel={closeModal}
+        onClose={closeModal}
         title={activeRow ? label(activeRow.field) : ''}
-        footer={null}
-        centered
-        destroyOnHidden
-        width={{ xs: '100%', sm: '92%', lg: 960 }}
-        styles={{
-          body: {
-            padding: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            maxHeight: 'min(78vh, 760px)',
-          },
-        }}
+        size="xl"
+        footer={
+          activeRow && totalPages > 1 && filteredOptions.length > 0 ? (
+            <div className="flex w-full flex-wrap items-center justify-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 0 || saving || unlockingCharaId != null}
+                onClick={() => setModalPage(0)}
+              >
+                «
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 0 || saving || unlockingCharaId != null}
+                onClick={() => setModalPage((p) => Math.max(0, p - 1))}
+              >
+                {texts.common.previousPage}
+              </Button>
+              {pageItems.map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span key={`e-${idx}`} className="text-app-subtle px-2 text-sm">
+                    …
+                  </span>
+                ) : (
+                  <Button
+                    key={item}
+                    size="sm"
+                    variant={item === safePage ? 'primary' : 'outline'}
+                    disabled={saving || unlockingCharaId != null}
+                    onClick={() => setModalPage(item)}
+                  >
+                    {item + 1}
+                  </Button>
+                ),
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages - 1 || saving || unlockingCharaId != null}
+                onClick={() => setModalPage((p) => Math.min(totalPages - 1, p + 1))}
+              >
+                {texts.common.nextPage}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages - 1 || saving || unlockingCharaId != null}
+                onClick={() => setModalPage(totalPages - 1)}
+              >
+                »
+              </Button>
+            </div>
+          ) : undefined
+        }
       >
         {activeRow ? (
-          <>
-            <div className="border-app-line bg-app-base shrink-0 border-b px-4 py-3">
+          <div className="space-y-4">
+            <div className="border-app-line bg-app-elevated/95 sticky -top-4 z-10 -mx-5 -mt-4 border-b px-5 py-3 backdrop-blur-sm">
               <div className={`grid items-end gap-3 ${activeRow.field === 'characterId' ? 'md:grid-cols-[minmax(0,1fr)_220px]' : ''}`}>
                 <label className="flex flex-col gap-1">
                   <span className="text-app-subtle text-xs">
                     {texts.collectibles.searchLabel}
                   </span>
                   <Input
-                    className="h-11"
+                    className="h-10"
                     value={modalSearch}
                     onChange={(e) => setModalSearch(e.target.value)}
                     placeholder={texts.collectibles.searchPlaceholder}
@@ -1114,7 +1151,7 @@ export function CollectiblesPage() {
                     <select
                       value={charaWorksFilter}
                       onChange={(e) => setCharaWorksFilter(e.target.value)}
-                      className="border-app-line bg-app-base h-11 rounded-xl border px-3 text-sm text-app-default"
+                      className="border-app-line bg-app-base h-10 rounded-lg border px-3 text-sm text-app-default"
                       aria-label={texts.collectibles.worksFilter}
                     >
                       <option value="">{texts.collectibles.allWorks}</option>
@@ -1134,7 +1171,7 @@ export function CollectiblesPage() {
                     <label className="flex flex-col gap-1">
                       <span className="text-app-subtle text-xs">{texts.collectibles.customIdLabel}</span>
                       <Input
-                        className="h-11"
+                        className="h-10"
                         type="number"
                         min={0}
                         value={customIdInput}
@@ -1146,7 +1183,7 @@ export function CollectiblesPage() {
                       <label className="flex flex-col gap-1">
                         <span className="text-app-subtle text-xs">{texts.collectibles.characterLevel}</span>
                         <Input
-                          className="h-11"
+                          className="h-10"
                           type="number"
                           min={1}
                           max={999}
@@ -1157,8 +1194,8 @@ export function CollectiblesPage() {
                     ) : null}
                     <div className="flex items-end">
                       <Button
-                        size="small"
-                        className="h-11 px-4"
+                        size="md"
+                        variant="secondary"
                         disabled={saving || unlockingCharaId != null}
                         onClick={() => void applyCustomCollectibleId()}
                       >
@@ -1172,7 +1209,7 @@ export function CollectiblesPage() {
               </div>
             </div>
 
-            <div className="bg-app-recessed min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div>
               {activeRow.field === 'characterId' && pickedCharaId != null ? (
                 <div className="mb-4 rounded-xl border border-app-line bg-app-base p-4">
                   <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
@@ -1202,7 +1239,7 @@ export function CollectiblesPage() {
                         </div>
                         <div>
                           <span className="text-app-subtle">ID: </span>
-                          <span>{pickedCharaId}</span>
+                          <span className="font-mono">{pickedCharaId}</span>
                         </div>
                       </div>
 
@@ -1211,7 +1248,7 @@ export function CollectiblesPage() {
                           <Text className="text-sm">{texts.collectibles.characterLevel}</Text>
                           <Input
                             type="number"
-                            className="h-11"
+                            className="h-10"
                             min={1}
                             max={999}
                             value={charaLv}
@@ -1220,8 +1257,8 @@ export function CollectiblesPage() {
                         </label>
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
-                            size="small"
-                            className="h-11 px-4"
+                            size="md"
+                            variant="primary"
                             disabled={saving || unlockingCharaId != null}
                             onClick={() => void applyCharacterChoice()}
                           >
@@ -1230,8 +1267,8 @@ export function CollectiblesPage() {
                               : texts.collectibles.unlockAndSelect}
                           </Button>
                           <Button
-                            size="small"
-                            className="h-11 px-4"
+                            size="md"
+                            variant="outline"
                             // 后端要求先解锁：喜爱一个没拥有的角色，游戏那边会读到一条解析不出的条目。
                             disabled={favorites.busy || !pickedCharaOwned}
                             onClick={() =>
@@ -1452,12 +1489,12 @@ export function CollectiblesPage() {
                     const isCharacter = activeRow.field === 'characterId'
                     const isWidePreview = isWidePreviewField(activeRow.field)
                     return (
-                      <Button
+                      <button
                         key={o.itemId}
-                        htmlType="button"
+                        type="button"
                         disabled={saving || unlockingCharaId != null}
                         onClick={() => void selectCollectible(activeRow.field, o.itemId)}
-                        className={`border-app-line !bg-app-base !text-app-default h-auto min-h-0 w-full flex-col items-stretch gap-0 overflow-hidden rounded-xl border p-0 text-left shadow-sm transition-colors hover:border-app-brand ${
+                        className={`border-app-line bg-app-base text-app-default flex w-full cursor-pointer flex-col items-stretch overflow-hidden rounded-xl border p-0 text-left shadow-sm transition-colors hover:border-app-brand disabled:cursor-not-allowed disabled:opacity-50 ${
                           isPicked || isEquipped ? 'ring-app-brand ring-2 ring-offset-2 ring-offset-app-base' : ''
                         }`}
                       >
@@ -1535,63 +1572,13 @@ export function CollectiblesPage() {
                             ) : null}
                           </div>
                         )}
-                      </Button>
+                      </button>
                     )
                   })}
                 </div>
               )}
             </div>
-
-            {totalPages > 1 && filteredOptions.length > 0 ? (
-              <div className="border-app-line bg-app-base flex shrink-0 flex-wrap items-center justify-center gap-1 border-t px-4 py-3">
-                <Button
-                  size="small"
-                  disabled={safePage <= 0 || saving || unlockingCharaId != null}
-                  onClick={() => setModalPage(0)}
-                >
-                  «
-                </Button>
-                <Button
-                  size="small"
-                  disabled={safePage <= 0 || saving || unlockingCharaId != null}
-                  onClick={() => setModalPage((p) => Math.max(0, p - 1))}
-                >
-                  {texts.common.previousPage}
-                </Button>
-                {pageItems.map((item, idx) =>
-                  item === 'ellipsis' ? (
-                    <span key={`e-${idx}`} className="text-app-subtle px-2 text-sm">
-                      …
-                    </span>
-                  ) : (
-                    <Button
-                      key={item}
-                      size="small"
-                      type={item === safePage ? 'primary' : 'default'}
-                      disabled={saving || unlockingCharaId != null}
-                      onClick={() => setModalPage(item)}
-                    >
-                      {item + 1}
-                    </Button>
-                  ),
-                )}
-                <Button
-                  size="small"
-                  disabled={safePage >= totalPages - 1 || saving || unlockingCharaId != null}
-                  onClick={() => setModalPage((p) => Math.min(totalPages - 1, p + 1))}
-                >
-                  {texts.common.nextPage}
-                </Button>
-                <Button
-                  size="small"
-                  disabled={safePage >= totalPages - 1 || saving || unlockingCharaId != null}
-                  onClick={() => setModalPage(totalPages - 1)}
-                >
-                  »
-                </Button>
-              </div>
-            ) : null}
-          </>
+          </div>
         ) : null}
       </Modal>
     </div>

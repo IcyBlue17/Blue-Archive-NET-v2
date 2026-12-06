@@ -1,7 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import { qk } from '@/lib/query'
 import {
@@ -11,10 +9,7 @@ import {
   type On9StoryJsonEntry,
 } from '@/lib/on9Assets'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { LabeledSwitch } from '@/components/ui/LabeledSwitch'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, LabeledSwitch, PageHeader, SkeletonBox, Text, useToast } from '@/components/ui'
 
 function buildPaginationItems(current: number, total: number): (number | 'ellipsis')[] {
   if (total <= 1) return []
@@ -430,6 +425,7 @@ export function On9StoryPage() {
             </select>
           </label>
           <Button
+            variant="danger-outline"
             disabled={bulkChapterProgress != null || chapterRows.length === 0}
             onClick={() => void clearAllChapters()}
           >
@@ -461,7 +457,7 @@ export function On9StoryPage() {
                     key={row.chapterId}
                     className="border-app-line flex flex-wrap items-center gap-3 border-b p-3 last:border-b-0"
                   >
-                    <div className="text-app-subtle w-14 shrink-0 text-xs">#{row.chapterId}</div>
+                    <div className="text-app-subtle w-14 shrink-0 font-mono text-xs">#{row.chapterId}</div>
                     <div className="text-app-default min-w-[160px] flex-1 truncate text-sm font-medium">
                       {row.name}
                     </div>
@@ -490,17 +486,17 @@ export function On9StoryPage() {
                         }
                       />
                     </label>
-                    <LabeledSwitch size="small" label={texts.story.storyWatchedLabel} checked={isStoryWatched} onChange={(on) =>
+                    <LabeledSwitch size="sm" label={texts.story.storyWatchedLabel} checked={isStoryWatched} onChange={(on) =>
                         setChapterDraft((m) => ({ ...m, [row.chapterId]: { jewelCount, isStoryWatched: on, isClear } }))
                       } />
-                    <LabeledSwitch size="small" label={texts.story.clearedLabel} checked={isClear} onChange={(on) =>
+                    <LabeledSwitch size="sm" label={texts.story.clearedLabel} checked={isClear} onChange={(on) =>
                         setChapterDraft((m) => ({
                           ...m,
                           [row.chapterId]: { jewelCount, isStoryWatched, isClear: on },
                         }))
                       } />
                     {dirty ? (
-                      <Button size="small" disabled={busy} onClick={() => void saveChapter(row)}>
+                      <Button size="sm" variant="primary" disabled={busy} onClick={() => void saveChapter(row)}>
                         {texts.common.save}
                       </Button>
                     ) : null}
@@ -511,7 +507,8 @@ export function On9StoryPage() {
             {chapterTotalPages > 1 ? (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-1">
                 <Button
-                  size="small"
+                  size="sm"
+                  variant="outline"
                   disabled={safeChapterPage <= 0}
                   onClick={() => setChapterPage((p) => Math.max(0, p - 1))}
                 >
@@ -525,8 +522,8 @@ export function On9StoryPage() {
                   ) : (
                     <Button
                       key={item}
-                      size="small"
-                      type={item === safeChapterPage ? 'primary' : 'default'}
+                      size="sm"
+                      variant={item === safeChapterPage ? 'primary' : 'outline'}
                       onClick={() => setChapterPage(item)}
                     >
                       {item + 1}
@@ -534,7 +531,8 @@ export function On9StoryPage() {
                   ),
                 )}
                 <Button
-                  size="small"
+                  size="sm"
+                  variant="outline"
                   disabled={safeChapterPage >= chapterTotalPages - 1}
                   onClick={() => setChapterPage((p) => Math.min(chapterTotalPages - 1, p + 1))}
                 >
@@ -566,7 +564,7 @@ export function On9StoryPage() {
                   key={row.storyId}
                   className="border-app-line flex flex-wrap items-center gap-3 border-b p-3 last:border-b-0"
                 >
-                  <div className="text-app-subtle w-14 shrink-0 text-xs">#{row.storyId}</div>
+                  <div className="text-app-subtle w-14 shrink-0 font-mono text-xs">#{row.storyId}</div>
                   <div className="text-app-default min-w-[160px] flex-1 truncate text-sm font-medium">
                     {row.name || texts.story.storyFallbackName(row.storyId)}
                   </div>
@@ -595,7 +593,7 @@ export function On9StoryPage() {
                     />
                   </label>
                   {dirty ? (
-                    <Button size="small" disabled={busy} onClick={() => void saveStory(row)}>
+                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void saveStory(row)}>
                       {texts.common.save}
                     </Button>
                   ) : null}
@@ -611,6 +609,7 @@ export function On9StoryPage() {
         <Text className="text-app-subtle mb-3 block text-sm">{texts.story.memoryHint}</Text>
         <div className="mb-4">
           <Button
+            variant="danger-outline"
             disabled={bulkMemoryProgress != null || memoryRows.length === 0}
             onClick={() => void clearAllMemory()}
           >
@@ -700,14 +699,14 @@ export function On9StoryPage() {
                     </label>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-2">
-                    <LabeledSwitch size="small" label={texts.story.dialogWatchedLabel} checked={isDialogWatched} onChange={(on) => setPatch({ isDialogWatched: on })} />
-                    <LabeledSwitch size="small" label={texts.story.storyWatchedLabel} checked={isStoryWatched} onChange={(on) => setPatch({ isStoryWatched: on })} />
-                    <LabeledSwitch size="small" label={texts.story.bossWatchedLabel} checked={isBossWatched} onChange={(on) => setPatch({ isBossWatched: on })} />
-                    <LabeledSwitch size="small" label={texts.story.clearedLabel} checked={isClear} onChange={(on) => setPatch({ isClear: on })} />
-                    <LabeledSwitch size="small" label={texts.story.endingWatchedLabel} checked={isEndingWatched} onChange={(on) => setPatch({ isEndingWatched: on })} />
+                    <LabeledSwitch size="sm" label={texts.story.dialogWatchedLabel} checked={isDialogWatched} onChange={(on) => setPatch({ isDialogWatched: on })} />
+                    <LabeledSwitch size="sm" label={texts.story.storyWatchedLabel} checked={isStoryWatched} onChange={(on) => setPatch({ isStoryWatched: on })} />
+                    <LabeledSwitch size="sm" label={texts.story.bossWatchedLabel} checked={isBossWatched} onChange={(on) => setPatch({ isBossWatched: on })} />
+                    <LabeledSwitch size="sm" label={texts.story.clearedLabel} checked={isClear} onChange={(on) => setPatch({ isClear: on })} />
+                    <LabeledSwitch size="sm" label={texts.story.endingWatchedLabel} checked={isEndingWatched} onChange={(on) => setPatch({ isEndingWatched: on })} />
                   </div>
                   {dirty ? (
-                    <Button size="small" disabled={busy} onClick={() => void saveMemory(row)}>
+                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void saveMemory(row)}>
                       {texts.common.save}
                     </Button>
                   ) : null}

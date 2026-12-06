@@ -1,8 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAdmin } from '@/hooks/useAdmin'
 import { useAppTexts } from '@/content/texts'
-import { Spin } from 'antd'
-import { Text } from '@/components/ui/Text'
+import { Spinner, Text } from '@/components/ui'
 
 export function AdminGuard() {
   const { isAdmin, loading, error } = useAdmin()
@@ -11,8 +10,8 @@ export function AdminGuard() {
   if (loading) {
     return (
       <div className="flex items-center gap-3 p-8">
-        <Spin />
-        <Text>{texts.admin.checking}</Text>
+        <Spinner />
+        <Text tone="subtle" className="text-sm">{texts.admin.checking}</Text>
       </div>
     )
   }

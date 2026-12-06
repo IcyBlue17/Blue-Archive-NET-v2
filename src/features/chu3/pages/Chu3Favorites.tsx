@@ -1,11 +1,15 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Input, Segmented } from 'antd'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { SkeletonBox } from '@/components/ui/Skeleton'
-import { Text } from '@/components/ui/Text'
-import { useToast } from '@/components/ui/toast'
+import {
+  Button,
+  Input,
+  PageHeader,
+  SectionCard,
+  Segmented,
+  SkeletonBox,
+  Text,
+  useToast,
+} from '@/components/ui'
 import * as dataApi from '@/api/data'
 import * as gameApi from '@/api/game'
 import { CHU3_FAV_CHARACTER, CHU3_FAV_MUSIC, useChu3Favorites } from '@/hooks/useChu3Favorites'
@@ -187,8 +191,8 @@ export function Chu3FavoritesPage() {
 
       <SectionCard>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Text className="font-semibold">{texts.chu3Favorites.pinnedSection}</Text>
-          <Text className="text-app-subtle text-sm">
+          <Text tone="strong" className="font-semibold">{texts.chu3Favorites.pinnedSection}</Text>
+          <Text className="text-app-subtle font-mono text-sm tabular-nums">
             {texts.chu3Favorites.count(pinnedIds.length, max)}
           </Text>
         </div>
@@ -223,7 +227,8 @@ export function Chu3FavoritesPage() {
                     <div className="text-app-subtle truncate text-xs">{row?.sub || `ID ${id}`}</div>
                   </div>
                   <Button
-                    size="small"
+                    size="sm"
+                    variant="outline"
                     disabled={favorites.busy}
                     onClick={() => void toggle(id, name)}
                   >
@@ -242,8 +247,9 @@ export function Chu3FavoritesPage() {
 
       <SectionCard className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Text className="font-semibold">{texts.chu3Favorites.addSection}</Text>
+          <Text tone="strong" className="font-semibold">{texts.chu3Favorites.addSection}</Text>
           <Input
+            size="sm"
             className="sm:w-72"
             value={key}
             onChange={(e) => setKey(e.target.value)}
@@ -292,8 +298,8 @@ export function Chu3FavoritesPage() {
                     <div className="text-app-subtle truncate text-xs">{row.sub}</div>
                   </div>
                   <Button
-                    size="small"
-                    type="primary"
+                    size="sm"
+                    variant="primary"
                     disabled={favorites.busy || full}
                     onClick={() => void toggle(row.id, row.name)}
                   >
@@ -305,16 +311,17 @@ export function Chu3FavoritesPage() {
 
             {totalPage > 1 ? (
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Button size="small" disabled={page <= 1} onClick={() => setPage((x) => Math.max(1, x - 1))}>
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((x) => Math.max(1, x - 1))}>
                   {texts.common.previousPage}
                 </Button>
                 {buildPageNumbers(page, totalPage).map((n) => (
-                  <Button key={n} size="small" type={n === page ? 'primary' : 'default'} onClick={() => setPage(n)}>
+                  <Button key={n} size="sm" variant={n === page ? 'primary' : 'outline'} onClick={() => setPage(n)}>
                     {n}
                   </Button>
                 ))}
                 <Button
-                  size="small"
+                  size="sm"
+                  variant="outline"
                   disabled={page >= totalPage}
                   onClick={() => setPage((x) => Math.min(totalPage, x + 1))}
                 >

@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button } from 'antd'
 import * as gameApi from '@/api/game'
 import { imgCross } from '@/lib/imgSign'
 import { portraitImageUrl } from '@/lib/mai2Portrait'
-import { useToast } from '@/components/ui/toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from '@/lib/query'
-import { Text } from '@/components/ui/Text'
+import { Button, Text, useToast } from '@/components/ui'
 import { Mai2PortraitCropper, type PortraitCropCopy } from './Mai2PortraitCropper'
 
 export type Mai2PortraitCopy = PortraitCropCopy & {
@@ -94,7 +92,7 @@ export function Mai2PortraitSettings({ copy }: { copy: Mai2PortraitCopy }) {
               e.currentTarget.value = ''
             }}
           />
-          <Button disabled={busy || !!cropFile} onClick={() => fileRef.current?.click()}>
+          <Button variant="secondary" loading={busy} disabled={busy || !!cropFile} onClick={() => fileRef.current?.click()}>
             {busy ? copy.uploading : copy.upload}
           </Button>
           {hasPortrait && updatedAtMs ? (

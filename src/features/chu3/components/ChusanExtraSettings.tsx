@@ -10,9 +10,7 @@ import { Chu3AppearanceSettings } from "@/features/chu3/components/Chu3Appearanc
 import { Chu3UserGameOptionSettings } from "@/features/chu3/components/Chu3UserGameOptionSettings";
 import { ChusanLoginRewardSettings } from "@/features/chu3/components/ChusanLoginRewardSettings";
 import { GameOptionFields } from "@/components/settings/GameOptionFields";
-import { Button, Input, Modal, Select, Typography } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, Modal, Select, Text, useToast } from '@/components/ui';
 
 /**
  * 全国对战服务器的可选卡片。原来是拿 kumo 的 buttonVariants 套一个按钮的皮，
@@ -237,7 +235,7 @@ export function ChusanExtraSettings({
           {copy.chusanExtra.team}
         </h3>
         <RouterLink to="/team">
-          <Button size="small">{copy.chusanExtra.openTeamPage}</Button>
+          <Button size="sm" variant="secondary">{copy.chusanExtra.openTeamPage}</Button>
         </RouterLink>
       </section>
 
@@ -259,7 +257,8 @@ export function ChusanExtraSettings({
 
         <div className="mt-4">
           <Button
-            size="small"
+            size="sm"
+            variant="outline"
             onClick={() => setOverlay(true)}
           >
             {copy.chusanExtra.choosePreset}
@@ -293,25 +292,26 @@ export function ChusanExtraSettings({
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 className="min-w-[12rem]"
+                searchable={symbolSelectOptions.length > 10}
                 aria-label={copy.chusanExtra.symbolChatSlot(slot)}
                 value={symbols[slot] ?? ""}
                 onChange={(v) => {
                   setSymbols((s) => ({ ...s, [slot]: String(v ?? "") }));
                   setSymbolDirty((d) => ({ ...d, [slot]: true }));
                 }}
-              >
-                <Select.Option value="">
-                  {copy.chusanExtra.defaultOption}
-                </Select.Option>
-                {symbolSelectOptions.map(([id, meta]) => (
-                  <Select.Option key={id} value={id}>
-                    {meta?.name ?? id}
-                  </Select.Option>
-                ))}
-              </Select>
+                options={[
+                  { value: "", label: copy.chusanExtra.defaultOption },
+                  ...symbolSelectOptions.map(([id, meta]) => ({
+                    value: id,
+                    label: meta?.name ?? id,
+                  })),
+                ]}
+              />
               {symbolDirty[slot] ? (
                 <Button
-                  size="small"
+                  size="sm"
+                  variant="primary"
+                  loading={symSaving === slot}
                   disabled={symSaving === slot}
                   onClick={() => void saveSymbol(slot)}
                 >
@@ -326,7 +326,7 @@ export function ChusanExtraSettings({
       <Chu3AppearanceSettings locale={locale} />
 
       <div className="mt-2">
-        <RouterLink to="/collectibles" className="text-app-brand text-sm font-medium text-app-brand">
+        <RouterLink to="/collectibles" className="text-app-brand hover:underline text-sm font-medium">
           {copy.chusanExtra.openCollectibles}
         </RouterLink>
       </div>
@@ -348,12 +348,16 @@ export function ChusanExtraSettings({
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button
+            variant="secondary"
+            loading={importing}
             disabled={importing}
             onClick={() => inputRef.current?.click()}
           >
             {importing ? copy.chusanExtra.importBusy : copy.chusanExtra.importSave}
           </Button>
           <Button
+            variant="outline"
+            loading={exporting}
             disabled={exporting}
             onClick={() => void doExport()}
           >
@@ -394,7 +398,8 @@ export function ChusanExtraSettings({
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <Button
-              type="primary"
+              variant="primary"
+              loading={lxnsImporting}
               disabled={lxnsImporting || !lxnsToken.trim()}
               onClick={() => void doLxnsImport()}
             >
@@ -404,10 +409,10 @@ export function ChusanExtraSettings({
         </div>
         {lxnsResult ? (
           <div className="border-app-line mt-4 rounded-xl border p-4">
-            <Text className="mb-3 font-medium">
+            <Text tone="strong" className="mb-3 block font-medium">
               {copy.chusanExtra.lxnsResult}
             </Text>
-            <div className="grid gap-2 text-sm sm:grid-cols-2">
+            <div className="grid gap-2 text-sm tabular-nums sm:grid-cols-2">
               <Text>{copy.chusanExtra.lxnsPlayerName}: {lxnsResult.playerName || "—"}</Text>
               <Text>{copy.chusanExtra.lxnsFriendCodeUsed}: {lxnsResult.friendCodeUsed ?? "—"}</Text>
               <Text>{copy.chusanExtra.lxnsScoresFetched}: {lxnsResult.scoresFetched}</Text>
@@ -423,12 +428,12 @@ export function ChusanExtraSettings({
             </div>
             {lxnsResult.warnings.length ? (
               <div className="mt-3">
-                <Text className="mb-1 font-medium text-app-warning">
+                <Text tone="warning" className="mb-1 block font-medium">
                   {copy.chusanExtra.lxnsWarnings}
                 </Text>
                 <div className="space-y-1">
                   {lxnsResult.warnings.map((one, idx) => (
-                    <Text key={`${idx}-${one}`} className="text-app-subtle text-sm">
+                    <Text key={`${idx}-${one}`} className="text-app-subtle block text-sm">
                       {one}
                     </Text>
                   ))}
@@ -441,82 +446,78 @@ export function ChusanExtraSettings({
 
       <Modal
         open={overlay}
-        onCancel={() => setOverlay(false)}
+        onClose={() => setOverlay(false)}
         title={copy.chusanExtra.matchingDialogTitle}
-        footer={null}
-        centered
-        destroyOnHidden
-        width={{ xs: '100%', sm: '92%', lg: 768 }}
+        size="lg"
+        footer={
+          <Button variant="outline" onClick={() => setOverlay(false)}>
+            {copy.common.close}
+          </Button>
+        }
       >
-        <div>
-          <div>
-            <div className="flex flex-wrap gap-3">
-              {CHU3_MATCHINGS.map((opt) => {
-                const preset = copy.chusanExtra.matchingPresets[opt.id as keyof typeof copy.chusanExtra.matchingPresets]
-                return (
-                <div
-                  key={opt.matching}
-                  role="button"
-                  tabIndex={0}
-                  className={optionCardClass(!custom && matchingUrl === opt.matching)}
-                  onClick={() => void pickMatching(opt)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      void pickMatching(opt);
-                    }
-                  }}
-                >
-                  <div className="font-semibold">{preset?.name ?? opt.id}</div>
-                  <div className="text-app-brand mt-2 text-xs">
-                    <Typography.Link
-                      href={opt.ui}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {copy.chusanExtra.ui}
-                    </Typography.Link>
-                    {" · "}
-                    <Typography.Link
-                      href={opt.guide}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {copy.chusanExtra.guide}
-                    </Typography.Link>
-                  </div>
-                  <div className="text-app-subtle mt-2 text-xs">
-                    {(preset?.coop ?? []).join(" / ")}
-                  </div>
-                </div>
-                )
-              })}
+        <div className="flex flex-wrap gap-3">
+          {CHU3_MATCHINGS.map((opt) => {
+            const preset = copy.chusanExtra.matchingPresets[opt.id as keyof typeof copy.chusanExtra.matchingPresets]
+            return (
               <div
+                key={opt.matching}
                 role="button"
                 tabIndex={0}
-                className={optionCardClass(custom)}
-                onClick={clickCustom}
+                className={optionCardClass(!custom && matchingUrl === opt.matching)}
+                onClick={() => void pickMatching(opt)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    clickCustom();
+                    void pickMatching(opt);
                   }
                 }}
               >
-                <div className="font-semibold">
-                  {copy.chusanExtra.custom}
+                <div className="font-semibold">{preset?.name ?? opt.id}</div>
+                <div className="text-app-brand mt-2 text-xs">
+                  <a
+                    href={opt.ui}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {copy.chusanExtra.ui}
+                  </a>
+                  {" · "}
+                  <a
+                    href={opt.guide}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {copy.chusanExtra.guide}
+                  </a>
                 </div>
-                <p className="text-app-subtle mt-1 text-xs">
-                  {copy.chusanExtra.customHint}
-                </p>
+                <div className="text-app-subtle mt-2 text-xs">
+                  {(preset?.coop ?? []).join(" / ")}
+                </div>
               </div>
+            )
+          })}
+          <div
+            role="button"
+            tabIndex={0}
+            className={optionCardClass(custom)}
+            onClick={clickCustom}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                clickCustom();
+              }
+            }}
+          >
+            <div className="font-semibold">
+              {copy.chusanExtra.custom}
             </div>
-            <Button
-              className="mt-6"
-              onClick={() => setOverlay(false)}
-            >
-              {copy.common.close}
-            </Button>
+            <p className="text-app-subtle mt-1 text-xs">
+              {copy.chusanExtra.customHint}
+            </p>
           </div>
         </div>
       </Modal>

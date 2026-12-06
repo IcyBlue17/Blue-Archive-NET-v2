@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { SkeletonBox } from '@/components/ui/Skeleton'
 import * as gameApi from '@/api/game'
 import { useAuth } from '@/hooks/useAuth'
 import { chu3CharacterImageUrl } from '@/lib/chu3Assets'
@@ -12,10 +10,16 @@ import { imgCross } from '@/lib/imgSign'
 import { qk } from '@/lib/query'
 import type { Chu3TeamDetail, Chu3TeamJoinIncoming, Chu3TeamMember } from '@/lib/types'
 import { useAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import {
+  Button,
+  Input,
+  PageHeader,
+  SectionCard,
+  SkeletonBox,
+  Text,
+  useToast,
+} from '@/components/ui'
+import { ReportModal } from '@/components/moderation/ReportModal'
 
 function int(raw: string) {
   const n = Number.parseInt(raw, 10)
@@ -140,10 +144,10 @@ function JoinReqRow({
             {texts.teamPage.requested(formatDateTimeMaybe(row.createdAt, locale))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="small" disabled={busy} onClick={onApprove}>
+            <Button size="sm" variant="primary" disabled={busy} onClick={onApprove}>
               {texts.teamPage.approve}
             </Button>
-            <Button size="small" disabled={busy} onClick={onReject}>
+            <Button size="sm" variant="danger-outline" disabled={busy} onClick={onReject}>
               {texts.teamPage.reject}
             </Button>
           </div>
@@ -385,11 +389,19 @@ export function Chu3TeamPage() {
       ) : myTeam ? (
         <>
           <SectionCard title={<>{texts.teamPage.currentTeam}</>}>
-            <div className="mt-3">
-              <div className="text-app-default text-2xl font-bold">{myTeam.teamName || texts.common.teamWithId(myTeam.teamId)}</div>
-              <div className="text-app-subtle mt-1 text-sm">
-                {texts.common.id} {myTeam.teamId} · {texts.teamPage.leaderValue(myTeam.leaderName || '—')}
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-app-default text-2xl font-bold">{myTeam.teamName || texts.common.teamWithId(myTeam.teamId)}</div>
+                <div className="text-app-subtle mt-1 text-sm">
+                  {texts.common.id} {myTeam.teamId} · {texts.teamPage.leaderValue(myTeam.leaderName || '—')}
+                </div>
               </div>
+              <ReportModal
+                kind="chu3_team_name"
+                targetId={String(myTeam.teamId)}
+                content={myTeam.teamName}
+                size="sm"
+              />
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-4">
               <StatBox label={texts.teamPage.totalExp} value={(myTeam.teamPoint ?? 0).toLocaleString()} />
@@ -405,21 +417,21 @@ export function Chu3TeamPage() {
                 <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px] md:items-end">
                   <label className="flex flex-col gap-1">
                     <Text className="text-sm">{texts.teamPage.teamName}</Text>
-                    <Input className="h-11" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={texts.teamPage.teamName} />
+                    <Input className="h-10" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={texts.teamPage.teamName} />
                   </label>
                   <label className="flex flex-col gap-1">
                     <Text className="text-sm">{texts.teamPage.teamColorRank}</Text>
-                    <Input className="h-11" value={editEmblem} type="number" onChange={(e) => setEditEmblem(e.target.value)} placeholder={texts.teamPage.teamRank} />
+                    <Input className="h-10" value={editEmblem} type="number" onChange={(e) => setEditEmblem(e.target.value)} placeholder={texts.teamPage.teamRank} />
                   </label>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button disabled={busy === 'update'} onClick={() => void updateTeam()}>
+                  <Button variant="primary" loading={busy === 'update'} disabled={busy === 'update'} onClick={() => void updateTeam()}>
                     {busy === 'update' ? texts.teamPage.saving : texts.teamPage.saveTeam}
                   </Button>
-                  <Button disabled={busy === 'leave'} onClick={() => void leaveTeam()}>
+                  <Button variant="outline" loading={busy === 'leave'} disabled={busy === 'leave'} onClick={() => void leaveTeam()}>
                     {texts.teamPage.leaveTeam}
                   </Button>
-                  <Button disabled={busy === 'disband'} onClick={() => void disbandTeam()}>
+                  <Button variant="danger-outline" loading={busy === 'disband'} disabled={busy === 'disband'} onClick={() => void disbandTeam()}>
                     {texts.teamPage.disbandTeam}
                   </Button>
                 </div>
@@ -430,7 +442,7 @@ export function Chu3TeamPage() {
                   {texts.teamPage.memberViewHint(myTeam.leaderName || '—')}
                 </Text>
                 <div className="mt-4">
-                  <Button disabled={busy === 'leave'} onClick={() => void leaveTeam()}>
+                  <Button variant="outline" loading={busy === 'leave'} disabled={busy === 'leave'} onClick={() => void leaveTeam()}>
                     {texts.teamPage.leaveTeam}
                   </Button>
                 </div>
@@ -441,7 +453,7 @@ export function Chu3TeamPage() {
           {myTeam.canManage ? (
             <SectionCard className="mt-6">
               <div className="flex items-center justify-between gap-3">
-                <Text strong>{texts.teamPage.joinRequests}</Text>
+                <Text tone="strong" className="font-semibold">{texts.teamPage.joinRequests}</Text>
                 <Text className="text-app-subtle text-sm">
                   {texts.teamPage.pendingRequests(incoming.length)}
                 </Text>
@@ -469,7 +481,7 @@ export function Chu3TeamPage() {
 
           <SectionCard className="mt-6">
             <div className="flex items-center justify-between gap-3">
-              <Text strong>{texts.teamPage.memberList}</Text>
+              <Text tone="strong" className="font-semibold">{texts.teamPage.memberList}</Text>
               <Text className="text-app-subtle text-sm">
                 {texts.teamPage.membersCount(members.length)}
               </Text>
@@ -496,15 +508,15 @@ export function Chu3TeamPage() {
             <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px] md:items-end">
               <label className="flex flex-col gap-1">
                 <Text className="text-sm">{texts.teamPage.teamName}</Text>
-                <Input className="h-11" value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder={texts.teamPage.teamName} />
+                <Input className="h-10" value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder={texts.teamPage.teamName} />
               </label>
               <label className="flex flex-col gap-1">
                 <Text className="text-sm">{texts.teamPage.teamColorRank}</Text>
-                <Input className="h-11" value={createEmblem} type="number" onChange={(e) => setCreateEmblem(e.target.value)} placeholder={texts.teamPage.optionalTeamRank} />
+                <Input className="h-10" value={createEmblem} type="number" onChange={(e) => setCreateEmblem(e.target.value)} placeholder={texts.teamPage.optionalTeamRank} />
               </label>
             </div>
             <div className="mt-4">
-              <Button disabled={busy === 'create'} onClick={() => void createTeam()}>
+              <Button variant="primary" loading={busy === 'create'} disabled={busy === 'create'} onClick={() => void createTeam()}>
                 {busy === 'create' ? texts.teamPage.creating : texts.teamPage.createTeam}
               </Button>
             </div>
@@ -515,8 +527,10 @@ export function Chu3TeamPage() {
               {texts.teamPage.joinHint}
             </Text>
             <div className="mt-4 flex gap-3">
-              <Input value={joinId} type="number" onChange={(e) => setJoinId(e.target.value)} placeholder={texts.teamPage.teamId} />
+              <Input className="flex-1" value={joinId} type="number" onChange={(e) => setJoinId(e.target.value)} placeholder={texts.teamPage.teamId} />
               <Button
+                variant="primary"
+                loading={busy === 'join'}
                 disabled={busy === 'join' || !previewTeam}
                 onClick={() => previewTeam && void joinTeam(previewTeam.teamId)}
               >
@@ -539,7 +553,7 @@ export function Chu3TeamPage() {
                   {texts.teamPage.requestTime(formatDateTimeMaybe(outgoing.createdAt, locale))}
                 </div>
                 <div className="mt-3">
-                  <Button disabled={busy === 'cancel-request'} onClick={() => void cancelReq()}>
+                  <Button variant="outline" size="sm" loading={busy === 'cancel-request'} disabled={busy === 'cancel-request'} onClick={() => void cancelReq()}>
                     {texts.teamPage.cancelRequest}
                   </Button>
                 </div>

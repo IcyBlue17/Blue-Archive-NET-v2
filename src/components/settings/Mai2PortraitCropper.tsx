@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button } from 'antd'
+import { Button } from '@/components/ui'
 
 export type PortraitCropCopy = {
   cropTitle: string
@@ -91,17 +91,17 @@ export function Mai2PortraitCropper({ file, copy, busy, onConfirm, onCancel, onE
       onLostPointerCapture={(event) => { if (drag.current?.id === event.pointerId) drag.current = null }}
     />
     <label className="text-app-default flex flex-col gap-1 text-sm">{copy.zoom}
-      <input type="range" min={1} max={4} step={0.01} value={zoom} disabled={disabled || !image}
+      <input type="range" className="accent-app-brand cursor-pointer" min={1} max={4} step={0.01} value={zoom} disabled={disabled || !image}
         onChange={(e) => setZoom(Number(e.target.value))} />
     </label>
     {(['x', 'y'] as const).map((axis) => <label key={axis} className="text-app-default flex flex-col gap-1 text-sm">
       {axis === 'x' ? copy.horizontal : copy.vertical}
-      <input type="range" min={0} max={1} step={0.001} value={position[axis]} disabled={disabled || !image}
+      <input type="range" className="accent-app-brand cursor-pointer" min={0} max={1} step={0.001} value={position[axis]} disabled={disabled || !image}
         onChange={(e) => setPosition((p) => ({ ...p, [axis]: Number(e.target.value) }))} />
     </label>)}
     <div className="flex flex-wrap gap-2">
-      <Button disabled={disabled || !image} loading={disabled} onClick={() => void confirm()}>{copy.confirmCrop}</Button>
-      <Button disabled={disabled} onClick={onCancel}>{copy.cancelCrop}</Button>
+      <Button variant="primary" disabled={disabled || !image} loading={disabled} onClick={() => void confirm()}>{copy.confirmCrop}</Button>
+      <Button variant="outline" disabled={disabled} onClick={onCancel}>{copy.cancelCrop}</Button>
     </div>
   </div>
 }

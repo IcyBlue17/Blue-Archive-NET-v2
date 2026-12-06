@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Blue-Archive-NET Site Configuration",
+  "description": "Unified configuration for Blue-Archive-NET (SorutoDX / AquaDX web frontend).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "default": "Blue Archive NET" },
+        "shortName": { "type": "string", "default": "BANET" },
+        "title": { "type": "string", "default": "Blue Archive NET" },
+        "description": { "type": "string", "default": "SorutoDX Arcade Network Portal" },
+        "favicon": { "type": "string", "default": "https://cdn.icyblue.ink/favicon.png" },
+        "logoPath": { "type": "string", "default": "/blue-archive-logo.png" },
+        "markPath": { "type": "string", "default": "/favicon.png" },
+        "defaultLocale": { "type": "string", "enum": ["zh", "en"], "default": "zh" },
+        "defaultTheme": { "type": "string", "enum": ["system", "light", "dark"], "default": "system" }
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string", "default": "" },
+        "oauthHost": { "type": "string", "default": "" },
+        "dataHost": { "type": "string", "default": "https://aquadx.net" },
+        "devProxyTarget": { "type": "string", "default": "http://127.0.0.1:8080" }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "primary": { "type": "string", "default": "" },
+        "accel": { "type": "string", "default": "" },
+        "sampleKeychip": { "type": "string", "default": "A39E-01R94432534" }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imageHost": { "type": "string", "default": "" },
+        "imageAuth": { "type": "boolean", "default": false },
+        "imageCookieName": { "type": "string", "default": "aqua_jwt" },
+        "imageCookieDomain": { "type": "string", "default": "" },
+        "imageCookiePath": { "type": "string", "default": "/" },
+        "imageCookieSameSite": { "type": "string", "enum": ["None", "Lax", "Strict"], "default": "None" },
+        "imageCookieSecure": { "type": "boolean", "default": true },
+        "imageCookieMaxAge": { "type": "integer", "minimum": 1, "default": 604800 },
+        "chu3Base": { "type": "string", "default": "" },
+        "on9Base": { "type": "string", "default": "" },
+        "mai2Base": { "type": "string", "default": "" }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "turnstileSiteKey": { "type": "string", "default": "" }
+      }
+    },
+    "community": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "discord": { "type": "string", "default": "" },
+        "telegram": { "type": "string", "default": "" },
+        "qq": { "type": "string", "default": "" },
+        "github": { "type": "string", "default": "" }
+      }
+    },
+    "analytics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sentryDsn": { "type": "string", "default": "" },
+        "sentryTracesSampleRate": { "type": "number", "minimum": 0, "maximum": 1, "default": 1.0 },
+        "umamiScriptUrl": { "type": "string", "default": "" },
+        "umamiWebsiteId": { "type": "string", "default": "" },
+        "vercelAnalytics": { "type": "boolean", "default": false }
+      }
+    },
+    "matching": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chu3": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "ui", "guide", "matching", "reflector"],
+            "properties": {
+              "id": { "type": "string" },
+              "ui": { "type": "string" },
+              "guide": { "type": "string" },
+              "matching": { "type": "string" },
+              "reflector": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sorutoSdx": { "type": "boolean", "default": true },
+        "sdgbBridge": { "type": "string", "enum": ["auto", "on", "off"], "default": "auto" }
+      }
+    }
+  }
+}

@@ -1,7 +1,6 @@
 
 import { getAppTexts } from '@/content/texts'
-import { Button, Input } from 'antd'
-import { Text } from '@/components/ui/Text'
+import { Button, Input, Text } from '@/components/ui'
 
 const MAX_SEGA_USERNAME_LENGTH = 8
 
@@ -53,12 +52,19 @@ export function SegaUsernameEditor({
         <span className="text-sm font-medium">{label}</span>
         <div className="flex flex-wrap items-center gap-2">
           <Input
+            className="min-w-48 max-w-xs flex-1"
             value={value}
             maxLength={MAX_SEGA_USERNAME_LENGTH}
             onChange={(e) => onChange(normalizeSegaUsername(e.target.value))}
             placeholder={copy.segaUsernameEditor.placeholder}
           />
-          <Button size="small" disabled={saving || saveDisabled} onClick={onSave}>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={saving}
+            disabled={saving || saveDisabled}
+            onClick={onSave}
+          >
             {copy.segaUsernameEditor.save}
           </Button>
         </div>
@@ -73,7 +79,7 @@ export function SegaUsernameEditor({
           <button
             key={symbol}
             type="button"
-            className="border-app-line bg-app-base hover:bg-app-recessed text-app-default rounded-md border px-3 py-2 text-lg leading-none"
+            className="border-app-line bg-app-base hover:bg-app-recessed text-app-default cursor-pointer rounded-md border px-3 py-2 text-lg leading-none transition-colors"
             onClick={() => appendSymbol(symbol)}
           >
             {symbol}

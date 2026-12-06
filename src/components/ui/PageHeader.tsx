@@ -1,27 +1,46 @@
-import { Breadcrumb, Typography } from 'antd'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { CaretRight } from '@phosphor-icons/react'
 
 export type Crumb = { label: string; href?: string }
 
-/**
- * 面包屑用 react-router 的 Link 而不是裸 href——原来的实现会整页刷新，
- * 在 SPA 里等于把已缓存的 query 全丢了。
- */
-export function PageHeader({ title, crumbs }: { title: string; crumbs: Crumb[] }) {
-  const items = [
-    ...crumbs.map((c) => ({
-      key: `${c.label}-${c.href ?? ''}`,
-      title: c.href ? <Link to={c.href}>{c.label}</Link> : c.label,
-    })),
-    { key: '__current', title },
-  ]
-
+export function PageHeader({
+  title,
+  subtitle,
+  crumbs,
+  actions,
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  crumbs?: Crumb[]
+  actions?: ReactNode
+}) {
   return (
-    <div className="mb-6 flex flex-col gap-2">
-      <Breadcrumb items={items} />
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        {title}
-      </Typography.Title>
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 space-y-1.5">
+        {crumbs && crumbs.length > 0 ? (
+          <nav aria-label="Breadcrumb" className="text-app-muted flex flex-wrap items-center gap-1 text-xs">
+            {crumbs.map((c, idx) => (
+              <span key={`${c.label}-${idx}`} className="inline-flex items-center gap-1">
+                {c.href ? (
+                  <Link to={c.href} className="hover:text-app-default transition-colors">
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span>{c.label}</span>
+                )}
+                <CaretRight className="size-3 opacity-60" weight="bold" aria-hidden />
+              </span>
+            ))}
+            <span className="text-app-subtle font-medium">{title}</span>
+          </nav>
+        ) : null}
+        <h1 className="text-app-strong truncate text-xl font-semibold tracking-tight sm:text-2xl">
+          {title}
+        </h1>
+        {subtitle ? <p className="text-app-subtle text-sm">{subtitle}</p> : null}
+      </div>
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )
 }

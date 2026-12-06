@@ -1,4 +1,5 @@
 import { imgUrl } from '@/lib/imgSign'
+import { siteConfig } from '@/lib/siteConfig'
 
 export type Mai2JsonEntry = { id: number; name: string }
 export type Mai2AllItemMeta = {
@@ -24,7 +25,7 @@ function fixBase(raw: unknown): string {
   return `/${s.replace(/^\/+|\/+$/g, '')}`
 }
 
-const BASE = fixBase(import.meta.env.VITE_MAI2_ASSET_BASE ?? '')
+const BASE = fixBase(siteConfig.assets.mai2Base)
 
 function assetPath(one: string): string {
   return BASE ? `${BASE}/${one}` : `/${one}`

@@ -15,10 +15,7 @@ import { buildPageNumbers } from "@/lib/pagination";
 import { getAppTexts } from "@/content/texts";
 import type { MusicMetaLite } from "@/lib/scoring";
 import type { Chu3UserMusicDetail, GamePlayRecord } from "@/lib/types";
-import { Button, Checkbox, Input, Select, Typography } from 'antd'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { Text } from '@/components/ui/Text'
-import { useToast } from '@/components/ui/toast'
+import { Button, Checkbox, Input, SectionCard, Select, SkeletonBox, Text, useToast } from '@/components/ui'
 import { DifficultyBadge, RankText } from '@/components/ui/ScoreLabels'
 
 const PAGE_SIZE = 12;
@@ -248,34 +245,34 @@ export function Chu3MusicLibrary({
       <SectionCard className="min-w-0">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <Typography.Title level={4} style={{ margin: 0 }}>
+            <h4 className="text-app-strong text-base font-semibold">
               {texts.musicLibrary.title}
-            </Typography.Title>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            </h4>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Input
+                size="sm"
+                className="sm:w-52"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
                 placeholder={texts.musicLibrary.searchPlaceholder}
               />
               <Select
+                size="sm"
+                className="sm:w-44"
+                searchable={genreList.length > 10}
                 value={genre}
                 onChange={(value) => setGenre(String(value ?? ""))}
                 aria-label={texts.musicLibrary.genreFilter}
-              >
-                <Select.Option value="">
-                  {texts.musicLibrary.allGenres}
-                </Select.Option>
-                {genreList.map((one) => (
-                  <Select.Option key={one} value={one}>
-                    {one}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Checkbox checked={onlyPlayed} onChange={(e) => setOnlyPlayed(e.target.checked)}>
+                options={[
+                  { value: "", label: texts.musicLibrary.allGenres },
+                  ...genreList.map((one) => ({ value: one, label: one })),
+                ]}
+              />
+              <Checkbox checked={onlyPlayed} onChange={setOnlyPlayed}>
                 {texts.musicLibrary.onlyPlayed}
               </Checkbox>
               {canFavorite ? (
-                <Checkbox checked={onlyFavorite} onChange={(e) => setOnlyFavorite(e.target.checked)}>
+                <Checkbox checked={onlyFavorite} onChange={setOnlyFavorite}>
                   {texts.musicLibrary.onlyFavorite}
                 </Checkbox>
               ) : null}
@@ -283,7 +280,7 @@ export function Chu3MusicLibrary({
           </div>
 
           {canFavorite ? (
-            <Text className="text-app-subtle text-sm">
+            <Text className="text-app-subtle font-mono text-sm tabular-nums">
               {texts.musicLibrary.favoriteCount(
                 favorites.box.music.length,
                 favorites.box.musicMax,
@@ -293,7 +290,8 @@ export function Chu3MusicLibrary({
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="small"
+              size="sm"
+              variant="outline"
               disabled={page <= 1}
               onClick={() => setPage((x) => Math.max(1, x - 1))}
             >
@@ -302,15 +300,16 @@ export function Chu3MusicLibrary({
             {buildPageNumbers(page, totalPage).map((n) => (
               <Button
                 key={n}
-                size="small"
-                type={n === page ? "primary" : "default"}
+                size="sm"
+                variant={n === page ? "primary" : "outline"}
                 onClick={() => setPage(n)}
               >
                 {n}
               </Button>
             ))}
             <Button
-              size="small"
+              size="sm"
+              variant="outline"
               disabled={page >= totalPage}
               onClick={() => setPage((x) => Math.min(totalPage, x + 1))}
             >
@@ -320,7 +319,7 @@ export function Chu3MusicLibrary({
         </div>
 
         {error ? (
-          <Text className="text-app-danger mt-4 text-sm">
+          <Text className="text-app-danger mt-4 block text-sm">
             {error}
           </Text>
         ) : null}
@@ -328,7 +327,7 @@ export function Chu3MusicLibrary({
         <div className="mt-4 flex flex-col gap-3">
           {loading && !detailRows.length ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="aq-skeleton h-24 rounded-xl" />
+              <SkeletonBox key={i} className="h-24 w-full rounded-xl" />
             ))
           ) : list.length ? (
             list.map((row) => {
@@ -351,8 +350,8 @@ export function Chu3MusicLibrary({
                   }}
                   className={`border-app-line cursor-pointer rounded-xl border p-3 text-left transition-colors ${
                     row.musicId === picked?.musicId
-                      ? "bg-app-fill"
-                      : "bg-app-recessed hover:bg-app-tint"
+                      ? "border-app-brand/50 bg-app-tint"
+                      : "bg-app-recessed hover:bg-app-fill"
                   }`}
                 >
                   <div className="flex gap-3">
@@ -368,11 +367,11 @@ export function Chu3MusicLibrary({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-app-subtle text-xs">
+                        <span className="text-app-subtle font-mono text-xs">
                           #{row.musicId}
                         </span>
                         {row.playCount > 0 ? (
-                          <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand">
+                          <span className="rounded-full bg-app-fill px-2 py-0.5 text-xs text-app-brand tabular-nums">
                             {texts.musicLibrary.playCount(row.playCount)}
                           </span>
                         ) : null}
@@ -395,7 +394,7 @@ export function Chu3MusicLibrary({
                               e.stopPropagation();
                               void toggleFavorite(row.musicId, rowName);
                             }}
-                            className={`ml-auto rounded-full px-1.5 text-lg leading-none transition-colors disabled:opacity-50 ${
+                            className={`ml-auto cursor-pointer rounded-full px-1.5 text-lg leading-none transition-colors disabled:opacity-50 ${
                               isFav
                                 ? "text-amber-500"
                                 : "text-app-subtle hover:text-amber-500"
@@ -452,13 +451,13 @@ export function Chu3MusicLibrary({
                 className="h-28 w-28 shrink-0 rounded-xl object-cover"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-app-subtle text-xs">
+                <div className="text-app-subtle font-mono text-xs">
                   #{picked.musicId}
                 </div>
-                <Typography.Title level={4} className="mt-1 break-words" style={{ margin: 0 }}>
+                <h4 className="text-app-strong mt-1 break-words text-lg font-semibold leading-snug">
                   {picked.meta.name ?? texts.common.musicWithId(picked.musicId)}
-                </Typography.Title>
-                <Text className="text-app-subtle mt-2 text-sm">
+                </h4>
+                <Text className="text-app-subtle mt-2 block text-sm">
                   {picked.meta.composer || texts.musicLibrary.unknownComposer}
                 </Text>
                 <div className="text-app-subtle mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
@@ -479,8 +478,8 @@ export function Chu3MusicLibrary({
                 {canFavorite ? (
                   <div className="mt-3">
                     <Button
-                      size="small"
-                      type={favorites.musicSet.has(picked.musicId) ? "default" : "primary"}
+                      size="sm"
+                      variant={favorites.musicSet.has(picked.musicId) ? "outline" : "primary"}
                       disabled={favorites.busy}
                       onClick={() =>
                         void toggleFavorite(

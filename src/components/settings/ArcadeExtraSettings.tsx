@@ -10,9 +10,7 @@ import { GameOptionFields } from '@/components/settings/GameOptionFields'
 import { Mai2CollectionSettings } from '@/components/settings/Mai2CollectionSettings'
 import { Mai2PortraitSettings } from '@/components/settings/Mai2PortraitSettings'
 import { SegaUsernameEditor, normalizeSegaUsername } from '@/components/settings/SegaUsernameEditor'
-import { Button } from 'antd'
-import { useToast } from '@/components/ui/toast'
-import { Text } from '@/components/ui/Text'
+import { Button, Text, useToast } from '@/components/ui'
 
 type ArcadeGame = 'mai2' | 'ongeki'
 
@@ -198,9 +196,11 @@ export function ArcadeExtraSettings({
       {game === 'mai2' ? <Mai2CollectionSettings copy={copy.mai2Extra.collection} /> : null}
 
       {config.exportLabel && config.exportSave && !ioCopy ? (
-        <Button disabled={exporting} onClick={() => void exportSave()}>
-          {config.exportLabel(copy)}
-        </Button>
+        <div>
+          <Button variant="secondary" loading={exporting} disabled={exporting} onClick={() => void exportSave()}>
+            {config.exportLabel(copy)}
+          </Button>
+        </div>
       ) : null}
 
       {ioCopy ? (
@@ -224,13 +224,15 @@ export function ArcadeExtraSettings({
           />
           <div className="flex flex-wrap items-center gap-3">
             <Button
+              variant="primary"
+              loading={importing}
               disabled={importing}
               onClick={() => fileRef.current?.click()}
             >
               {importing ? ioCopy.importBusy : ioCopy.importSave}
             </Button>
             {config.exportSave ? (
-              <Button disabled={exporting} onClick={() => void exportSave()}>
+              <Button variant="outline" loading={exporting} disabled={exporting} onClick={() => void exportSave()}>
                 {ioCopy.exportSave}
               </Button>
             ) : null}

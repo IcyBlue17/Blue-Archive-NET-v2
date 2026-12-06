@@ -1,5 +1,5 @@
-
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { siteConfig } from '@/lib/siteConfig'
 
 type Locale = 'zh' | 'en'
 
@@ -13,7 +13,7 @@ const I18nContext = createContext<I18nContextValue | null>(null)
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Locale>(() => {
     const s = localStorage.getItem('locale') as Locale | null
-    return s === 'en' || s === 'zh' ? s : 'zh'
+    return s === 'en' || s === 'zh' ? s : siteConfig.app.defaultLocale
   })
 
   const setLocalePersist = useCallback((l: Locale) => {
