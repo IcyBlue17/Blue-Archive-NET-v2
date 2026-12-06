@@ -187,13 +187,11 @@ function TrophyPlate({
   title,
   explain,
   rareType,
-  itemId,
   compact = false,
 }: {
   title: string
   explain?: string
   rareType?: number
-  itemId: number
   compact?: boolean
 }) {
   const frameUrl = chu3TrophyFrameUrl(rareType)
@@ -220,9 +218,6 @@ function TrophyPlate({
         >
           {title}
         </span>
-        {itemId > 0 && !compact ? (
-          <span className="text-[10px] font-mono text-slate-700/80">#{itemId}</span>
-        ) : null}
       </div>
     </div>
   )
@@ -595,7 +590,7 @@ export function CollectiblesPage({
 
   // Helpers
   const resolveName = (field: string, itemId: number): string => {
-    if (game === 'chu3') return resolveChu3ItemName(field, itemId, chu3Catalog, bi('无', 'None'))
+    if (game === 'chu3') return resolveChu3ItemName(field, itemId, chu3Catalog, bi('未设置', 'None'))
     if (game === 'mai2') return resolveMai2ItemName(field, itemId, mai2Catalog)
     return resolveOn9ItemName(field, itemId, on9Catalog)
   }
@@ -1108,7 +1103,6 @@ export function CollectiblesPage({
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {meta?.rarity ? <Badge tone={rarityTone(meta.rarity)}>{meta.rarity}</Badge> : null}
                             {meta?.attribute ? <Badge tone="neutral">{meta.attribute}</Badge> : null}
-                            <span className="text-[11px] font-mono text-fg-subtle">#{cardId}</span>
                           </div>
                           <div className="text-xs font-semibold text-fg truncate">
                             {meta?.name ?? `#${cardId}`}
@@ -1211,7 +1205,6 @@ export function CollectiblesPage({
                       ) : null}
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold text-fg truncate">{name}</div>
-                        <div className="text-[11px] font-mono text-fg-subtle">#{charaId}</div>
                       </div>
                       <Badge tone="accent" mono>
                         Intimacy {intVal}
@@ -1269,7 +1262,7 @@ export function CollectiblesPage({
                           <option value="0">—</option>
                           {costumes.map((c) => (
                             <option key={c.id} value={String(c.id)}>
-                              {c.name} (#{c.id})
+                              {c.name || `#${c.id}`}
                             </option>
                           ))}
                         </Select>
@@ -1287,7 +1280,7 @@ export function CollectiblesPage({
                           <option value="0">—</option>
                           {attachments.map((a) => (
                             <option key={a.id} value={String(a.id)}>
-                              {a.name} (#{a.id})
+                              {a.name || `#${a.id}`}
                             </option>
                           ))}
                         </Select>
@@ -1394,8 +1387,6 @@ export function CollectiblesPage({
                             <div className="text-[10px] font-mono text-fg-subtle">
                               Lv.{stats.level} ★{stats.awakening ?? 0}
                             </div>
-                          ) : cid > 0 ? (
-                            <div className="text-[10px] font-mono text-fg-subtle">#{cid}</div>
                           ) : null}
                         </div>
                         <Button
@@ -1596,9 +1587,6 @@ export function CollectiblesPage({
               <span className="text-xs font-medium text-fg truncate">
                 {resolveName('characterId', modalCurrentValue)}
               </span>
-              <Badge tone="neutral" mono>
-                #{modalCurrentValue}
-              </Badge>
               <Badge tone={charLevelMap.has(modalCurrentValue) ? 'success' : 'neutral'} mono>
                 {charLevelMap.has(modalCurrentValue)
                   ? `Lv.${charLevelMap.get(modalCurrentValue)!.level}`
@@ -1687,7 +1675,6 @@ export function CollectiblesPage({
                         title={opt.name}
                         explain={meta?.explainText}
                         rareType={meta?.rareType}
-                        itemId={opt.itemId}
                         compact
                       />
                     ) : img ? (
@@ -1711,7 +1698,7 @@ export function CollectiblesPage({
                     <div className="min-w-0 w-full space-y-1">
                       <div className="text-xs font-medium text-fg truncate">{opt.name}</div>
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11px] font-mono text-fg-subtle">#{opt.itemId}</span>
+                        <span />
                         <div className="flex items-center gap-1">
                           {isSelected ? (
                             <Badge tone="accent">{bi('已装备', 'Equipped')}</Badge>
@@ -1737,7 +1724,7 @@ export function CollectiblesPage({
         onClose={() => setTrainingModal(null)}
         title={
           trainingModal
-            ? `${resolveName('cardId', trainingModal.cardId)} (#${trainingModal.cardId})`
+            ? resolveName('cardId', trainingModal.cardId)
             : ''
         }
         size="md"
@@ -1980,12 +1967,17 @@ function LoadoutGrid({
             )}
           >
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-fg-muted">
+              <span className="min-w-0 max-w-[46%] shrink truncate text-[11px] font-medium text-fg-muted">
                 {getCollectibleFieldLabel(field, locale)}
               </span>
-              {kind === 'hero' || kind === 'wide' ? (
-                <span className="min-w-0 max-w-[40%] truncate text-[11px] text-fg">{name}</span>
-              ) : null}
+              {/* Trophies and text tiles already show the name in their body. */}
+              {!isTrophy && kind !== 'text' ? (
+                <span className="min-w-0 flex-1 truncate text-[11px] text-fg" title={name}>
+                  {name}
+                </span>
+              ) : (
+                <span className="min-w-0 flex-1" />
+              )}
               <div className="flex shrink-0 items-center gap-1">
                 {charLv != null ? (
                   <Badge tone="info" mono>
@@ -1993,17 +1985,11 @@ function LoadoutGrid({
                   </Badge>
                 ) : null}
                 {isEdited ? <Badge tone="accent">{bi('已修改', 'Modified')}</Badge> : null}
-                {kind !== 'square' ? (
-                  <span className="font-mono text-[10px] text-fg-subtle">#{currentId}</span>
-                ) : null}
                 <Button size="xs" variant="outline" className="h-6 px-1.5" onClick={() => onPick(field)}>
                   {bi('更改', 'Change')}
                 </Button>
               </div>
             </div>
-            {kind === 'square' ? (
-              <span className="truncate font-mono text-[10px] leading-none text-fg-subtle">#{currentId}</span>
-            ) : null}
 
             {isTrophy ? (
               <button
@@ -2015,7 +2001,6 @@ function LoadoutGrid({
                   title={name}
                   explain={trophyMeta?.explainText}
                   rareType={trophyMeta?.rareType}
-                  itemId={currentId}
                   compact
                 />
               </button>
