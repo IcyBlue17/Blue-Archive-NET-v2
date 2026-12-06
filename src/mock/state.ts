@@ -1610,6 +1610,9 @@ export function createInitialMockState(): MockState {
       { key: 'chu3.unlimited_tickets', value: false, type: 'boolean', game: 'chu3' },
       { key: 'ongeki.unlock_all_cards', value: true, type: 'boolean', game: 'ongeki' },
       { key: 'general.auto_rival_sync', value: true, type: 'boolean', game: 'general' },
+      { key: 'chusanLoginRewardItems', value: '5:402', type: 'String', game: 'chu3-login-reward' },
+      { key: 'chusanMatchingServer', value: '', type: 'String', game: 'chu3-matching' },
+      { key: 'chusanMatchingReflector', value: '', type: 'String', game: 'chu3-matching' },
     ],
     regions: {
       countries: [

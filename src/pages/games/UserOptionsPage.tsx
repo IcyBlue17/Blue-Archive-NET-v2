@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SlidersHorizontal } from 'lucide-react'
 import { apiV2 } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
-import { Button, EmptyState, Input, PageSkeleton, toast } from '@/components/ui'
+import { Button, EmptyState, Input, PageSkeleton, SectionHeader, Select, Switch, toast } from '@/components/ui'
 import { getErrMessage } from './shared'
+import { CHU3_OPTION_FIELDS, CHU3_OPTION_GROUPS } from './chu3UserOption'
 
 type OptionGame = 'chu3' | 'mai2' | 'ongeki'
 type OptionRow = Record<string, unknown>
@@ -89,59 +90,105 @@ export function UserOptionsPage({ game }: { game: OptionGame }) {
     )
   }
 
+  const specs = new Map((game === 'chu3' ? CHU3_OPTION_FIELDS : []).map((f) => [f.key, f]))
+  const sections: Array<{ id: string; title?: string; items: Array<[string, unknown]> }> = []
+  if (specs.size > 0) {
+    for (const [gid, zh, en] of CHU3_OPTION_GROUPS) {
+      const items = fields.filter(([k]) => (specs.get(k)?.group ?? 'extra') === gid)
+      if (items.length > 0) sections.push({ id: gid, title: bi(zh, en), items })
+    }
+  } else {
+    sections.push({ id: 'all', items: fields })
+  }
+
+  const save = (field: string, value: number) => setMut.mutate({ field, value })
+
   return (
-    <div className="space-y-3 max-w-2xl">
+    <div className="space-y-5 max-w-2xl">
       <p className="text-xs text-fg-subtle">
         {bi(
-          '这些是游戏内的玩家设置（与机台上「设置」菜单一致），下次刷卡登录生效。数值含义以游戏为准。',
-          'These are your in-game player options (same as the cabinet menu). Changes apply on your next login.',
+          '这些是机台上的游玩选项，下次刷卡登录生效。CHUNITHM 若用的是预设选项档，改任意一项后请把「选项档」切到自定义。',
+          'These are your in-game options; changes apply on your next login. On CHUNITHM, switch "Option set" to Custom so single options stick.',
         )}
       </p>
-      <div className="divide-y divide-border rounded-lg border border-border bg-surface">
-        {fields.map(([key, raw]) => {
-          const saved = typeof raw === 'boolean' ? (raw ? '1' : '0') : String(raw)
-          const draft = drafts[key] ?? saved
-          const dirty = draft !== saved
-          const label = LABELS[key]
-          const inputId = `uo-${game}-${key}`
-          return (
-            <form
-              key={key}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
-              onSubmit={(e) => {
-                e.preventDefault()
+      {sections.map((sec) => (
+        <section key={sec.id} className="space-y-2">
+          {sec.title ? <SectionHeader title={sec.title} /> : null}
+          <div className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {sec.items.map(([key, raw]) => {
+              const spec = specs.get(key)
+              const savedNum = typeof raw === 'boolean' ? (raw ? 1 : 0) : Number(raw)
+              const saved = String(savedNum)
+              const draft = drafts[key] ?? saved
+              const dirty = draft !== saved
+              const fallback = LABELS[key]
+              const label = spec ? bi(spec.name[0], spec.name[1]) : fallback ? bi(fallback[0], fallback[1]) : key
+              const inputId = `uo-${game}-${key}`
+              const busy = setMut.isPending && setMut.variables?.field === key
+              let control: ReactNode
+              if (spec?.control === 'switch') {
+                control = (
+                  <Switch id={inputId} label={label} checked={savedNum !== 0} disabled={setMut.isPending} onCheckedChange={(v) => save(key, v ? 1 : 0)} />
+                )
+              } else if (spec?.control === 'select' && spec.choices) {
+                const opts = spec.choices.map(([zh, en], i) => ({ value: String(i), label: bi(zh, en) }))
+                if (savedNum >= opts.length || savedNum < 0) opts.push({ value: saved, label: saved })
+                control = (
+                  <div className="w-40">
+                    <Select id={inputId} className="h-8 text-xs" value={saved} disabled={setMut.isPending} onChange={(e) => save(key, Number(e.target.value))} options={opts} />
+                  </div>
+                )
+              } else {
                 const n = Number(draft)
-                if (!dirty || !Number.isInteger(n)) return
-                setMut.mutate({ field: key, value: n })
-              }}
-            >
-              <label htmlFor={inputId} className="min-w-0 flex-1">
-                <span className="block text-sm text-fg">{label ? bi(label[0], label[1]) : key}</span>
-                {label ? <span className="block font-mono text-[11px] text-fg-subtle">{key}</span> : null}
-              </label>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  id={inputId}
-                  type="number"
-                  step={1}
-                  className="h-8 w-28 font-mono text-xs"
-                  value={draft}
-                  onChange={(e) => setDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
-                />
-                <Button
-                  type="submit"
-                  size="xs"
-                  variant={dirty ? 'primary' : 'outline'}
-                  disabled={!dirty}
-                  loading={setMut.isPending && setMut.variables?.field === key}
-                >
-                  {t('common.save')}
-                </Button>
-              </div>
-            </form>
-          )
-        })}
-      </div>
+                control = (
+                  <form
+                    className="flex items-center gap-1.5"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (dirty && Number.isInteger(n)) save(key, n)
+                    }}
+                  >
+                    {spec?.control === 'range' ? (
+                      <input
+                        type="range"
+                        aria-label={label}
+                        className="w-32 accent-accent"
+                        min={Math.min(spec.min ?? 0, n)}
+                        max={Math.max(spec.max ?? 0, n)}
+                        value={Number.isFinite(n) ? n : 0}
+                        onChange={(e) => setDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
+                      />
+                    ) : null}
+                    {spec?.format && Number.isFinite(n) ? (
+                      <span className="w-14 text-right font-mono text-xs tabular-nums text-fg-muted">{spec.format(n)}</span>
+                    ) : null}
+                    <Input
+                      id={inputId}
+                      type="number"
+                      step={1}
+                      className="h-8 w-20 font-mono text-xs"
+                      value={draft}
+                      onChange={(e) => setDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
+                    />
+                    <Button type="submit" size="xs" variant={dirty ? 'primary' : 'outline'} disabled={!dirty} loading={busy}>
+                      {t('common.save')}
+                    </Button>
+                  </form>
+                )
+              }
+              return (
+                <div key={key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                  <label htmlFor={inputId} className="min-w-0 flex-1">
+                    <span className="block text-sm text-fg">{label}</span>
+                    {label !== key ? <span className="block font-mono text-[11px] text-fg-subtle">{key}</span> : null}
+                  </label>
+                  {control}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }

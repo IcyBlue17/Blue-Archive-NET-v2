@@ -29,7 +29,7 @@ function settingLabel(key: string, bi: Bi): { label: string; hint?: string } {
     chusanUnlockMusic: ['解锁全部乐曲', 'Unlock all songs'],
     chusanUnlockLvUlt: ['解锁 ULTIMA 难度', 'Unlock ULTIMA charts'],
     chusanInfinitePenguins: ['无限企鹅', 'Infinite penguins'],
-    chusanLoginRewardItems: ['登录奖励物品', 'Login reward items'],
+    chusanLoginRewardItems: ['每日登录领取的功能票', 'Daily login ticket', '每次刷卡登录游戏时发放一张', 'Granted once on every login'],
     chusanMatchingServer: ['匹配服务器', 'Matching server'],
     chusanMatchingReflector: ['匹配 Reflector', 'Matching reflector'],
     chusanLvUnlockAll: ['LINKED VERSE 全部解锁', 'LINKED VERSE: unlock all'],
@@ -61,6 +61,36 @@ function groupLabel(group: string, bi: Bi): string {
     general: bi('通用', 'General'),
   }
   return m[group] ?? group
+}
+
+/** Tickets a player can pick as the daily CHUNITHM login reward (itemKind 5). Same list as the old frontend. */
+const CHU3_LOGIN_TICKETS: Array<[number, string, string]> = [
+  [110, 'CHUNITHM-NET 标准票', 'CHUNITHM-NET Standard Ticket'],
+  [302, '角色 EXP x3.0 票', 'Character EXP x3.0 Ticket'],
+  [312, '角色 EXP x6.0 票', 'Character EXP x6.0 Ticket'],
+  [313, '角色 EXP x9.0 票', 'Character EXP x9.0 Ticket'],
+  [314, '角色 EXP x12.0 票', 'Character EXP x12.0 Ticket'],
+  [320, '角色 EXP 储存票', 'Character EXP Stock Ticket'],
+  [321, '角色 EXP 储存票（赠送）', 'Character EXP Stock Ticket (gift)'],
+  [402, 'MASTER 游玩票', 'MASTER Play Ticket'],
+  [601, 'ULTIMA 游玩票', 'ULTIMA Play Ticket'],
+  [701, "WORLD'S END 游玩票", "WORLD'S END Play Ticket"],
+  [2020, '地图进度 x2（高级）', 'Map progress x2 (premium)'],
+  [2040, '地图进度 x3（高级）', 'Map progress x3 (premium)'],
+  [2060, '地图进度 x4（高级）', 'Map progress x4 (premium)'],
+  [3060, '角色 EXP x6.0 票（高级）', 'Character EXP x6.0 Ticket (premium)'],
+  [3090, '角色 EXP x9.0 票（高级）', 'Character EXP x9.0 Ticket (premium)'],
+  [3120, '角色 EXP x12.0 票（高级）', 'Character EXP x12.0 Ticket (premium)'],
+  [5020, '地图进度 x2（礼物）', 'Map progress x2 (gift)'],
+  [5040, '地图进度 x3（礼物）', 'Map progress x3 (gift)'],
+  [5060, '地图进度 x4（礼物）', 'Map progress x4 (gift)'],
+  [5510, 'SPECIAL 票（当日限定）', 'SPECIAL Ticket (today only)'],
+]
+
+/** First `kind:id` token of chusanLoginRewardItems, or '' when none is set. */
+function firstRewardToken(raw: string): string {
+  const m = /^\s*(\d+)\s*:\s*(\d+)/.exec(raw.split(/[,;\n\r]+/).find((t) => t.trim()) ?? '')
+  return m ? `${m[1]}:${m[2]}` : ''
 }
 
 const isBoolType = (opt: GameOption) => opt.type.toLowerCase() === 'boolean' || typeof opt.value === 'boolean'
@@ -191,7 +221,24 @@ export function GameSettingsTab() {
                     {hint ? <span className="block text-xs text-fg-subtle">{hint}</span> : null}
                   </label>
 
-                  {opt.options && opt.options.length > 0 ? (
+                  {opt.key === 'chusanLoginRewardItems' ? (
+                    <div className="w-56">
+                    <Select
+                      id={inputId}
+                      className="h-8 text-xs"
+                      value={firstRewardToken(saved)}
+                      disabled={opt.locked || setMutation.isPending}
+                      onChange={(e) => setMutation.mutate([{ key: opt.key, value: e.target.value }])}
+                      options={[
+                        { value: '', label: bi('不领取', 'None') },
+                        ...CHU3_LOGIN_TICKETS.map(([id, zh, en]) => ({ value: `5:${id}`, label: bi(zh, en) })),
+                        ...(firstRewardToken(saved) && !CHU3_LOGIN_TICKETS.some(([id]) => `5:${id}` === firstRewardToken(saved))
+                          ? [{ value: firstRewardToken(saved), label: firstRewardToken(saved) }]
+                          : []),
+                      ]}
+                    />
+                    </div>
+                  ) : opt.options && opt.options.length > 0 ? (
                     <Select
                       id={inputId}
                       className="h-8 w-44 text-xs"
