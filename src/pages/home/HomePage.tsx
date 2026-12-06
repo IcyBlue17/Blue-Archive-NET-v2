@@ -18,7 +18,7 @@ import { apiV2 } from '@/api/client'
 import type { GenericGamePlaylog, GenericGameSummary } from '@/api/types'
 import { GAMES, siteConfig, type GameId, type GameMeta } from '@/lib/config'
 import { useUserGames } from '@/lib/useUserGames'
-import { useMusicCatalog } from '@/pages/games/shared'
+import { difficultyBadgeBackground, useMusicCatalog } from '@/pages/games/shared'
 import { CommunityLinks } from '@/components/CommunityLinks'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
@@ -396,7 +396,13 @@ export function HomePage() {
                       {meta?.name ?? `#${row.musicId}`}
                     </TableCell>
                     <TableCell>
-                      <Badge mono>{levelLabel(primaryGame, row.level)}</Badge>
+                      <Badge
+                        mono
+                        className="border-transparent font-semibold text-white"
+                        style={{ background: difficultyBadgeBackground(primaryGame, row.level) }}
+                      >
+                        {levelLabel(primaryGame, row.level)}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       {fmtAccuracy(primaryGame, row.achievement)}
