@@ -38,7 +38,6 @@ import {
   buildOn9OwnedRows,
   chu3CollectibleHasImage,
   chu3CollectibleImageUrl,
-  chu3IsWidePreview,
   chu3TrophyFrameUrl,
   getCollectibleFieldLabel,
   isOn9EquippableChara,
@@ -47,10 +46,8 @@ import {
   loadOn9CollectibleCatalog,
   mai2CollectibleHasImage,
   mai2CollectibleImageUrl,
-  mai2IsWidePreview,
   on9CollectibleHasImage,
   on9CollectibleImageUrl,
-  on9IsWidePreview,
   parseMai2CharaSlots,
   resolveChu3ItemName,
   resolveMai2ItemName,
@@ -205,7 +202,7 @@ function TrophyPlate({
       title={explain || title}
       className={cn(
         'relative flex items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-surface-subtle select-none',
-        compact ? 'h-12 px-3' : 'h-16 px-4',
+        compact ? 'h-8 px-2.5' : 'h-16 px-4',
       )}
     >
       <img
@@ -218,12 +215,12 @@ function TrophyPlate({
         <span
           className={cn(
             'font-semibold tracking-tight text-slate-900 truncate max-w-full drop-shadow-[0_1px_0_rgba(255,255,255,0.65)]',
-            compact ? 'text-[11px]' : 'text-xs',
+            compact ? 'text-[11px] leading-none' : 'text-xs',
           )}
         >
           {title}
         </span>
-        {itemId > 0 ? (
+        {itemId > 0 && !compact ? (
           <span className="text-[10px] font-mono text-slate-700/80">#{itemId}</span>
         ) : null}
       </div>
@@ -618,12 +615,6 @@ export function CollectiblesPage({
     return on9CollectibleHasImage(field)
   }
 
-  const isWideField = (field: string): boolean => {
-    if (game === 'chu3') return chu3IsWidePreview(field)
-    if (game === 'mai2') return mai2IsWidePreview(field)
-    return on9IsWidePreview(field)
-  }
-
   const openPicker = (target: ModalTarget) => {
     setModalTarget(target)
     setModalSearch('')
@@ -981,7 +972,6 @@ export function CollectiblesPage({
               resolveName={resolveName}
               resolveImage={resolveImage}
               hasImageForField={hasImageForField}
-              isWideField={isWideField}
               chu3Catalog={chu3Catalog}
               onPick={(field) => openPicker({ kind: 'field', field })}
             />
@@ -1340,7 +1330,6 @@ export function CollectiblesPage({
             resolveName={resolveName}
             resolveImage={resolveImage}
             hasImageForField={hasImageForField}
-            isWideField={isWideField}
             chu3Catalog={chu3Catalog}
             onPick={(field) => openPicker({ kind: 'field', field })}
           />
@@ -1389,10 +1378,10 @@ export function CollectiblesPage({
                           <img
                             src={img}
                             alt=""
-                            className="h-14 w-14 rounded-lg border border-border object-cover"
+                            className="aspect-[3/4] w-full rounded-lg border border-border object-contain bg-surface-subtle"
                           />
                         ) : (
-                          <div className="h-14 w-14 rounded-lg border border-dashed border-border flex items-center justify-center text-[11px] text-fg-subtle">
+                          <div className="aspect-[3/4] w-full rounded-lg border border-dashed border-border flex items-center justify-center text-[11px] text-fg-subtle">
                             —
                           </div>
                         )}
@@ -1666,18 +1655,7 @@ export function CollectiblesPage({
           {modalPagedOptions.length === 0 ? (
             <EmptyState title={bi('没有匹配的收藏品', 'No matching collectibles')} />
           ) : (
-            <div
-              className={cn(
-                'grid gap-2.5',
-                game === 'chu3' && CHU3_TROPHY_FIELDS.has(modalLogicalField)
-                  ? 'sm:grid-cols-2 lg:grid-cols-3'
-                  : isWideField(modalLogicalField)
-                    ? 'sm:grid-cols-2 lg:grid-cols-3'
-                    : hasImageForField(modalLogicalField)
-                      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
-                      : 'sm:grid-cols-2 lg:grid-cols-3',
-              )}
-            >
+            <div className={cn('grid gap-2', pickerGridClass(tileKind(game, modalLogicalField)))}>
               {modalPagedOptions.map((opt) => {
                 const isSelected = opt.itemId === modalCurrentValue
                 const ownedSet = ownedIdsByField.get(modalLogicalField)
@@ -1696,7 +1674,8 @@ export function CollectiblesPage({
                     type="button"
                     onClick={() => applySelection(opt.itemId)}
                     className={cn(
-                      'group flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer',
+                      'group flex flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-all cursor-pointer',
+                      tileKind(game, modalLogicalField) === 'bar' && 'p-1',
                       isSelected
                         ? 'border-accent bg-accent/10 ring-1 ring-accent'
                         : 'border-border bg-surface hover:border-border-strong hover:bg-surface-subtle/60',
@@ -1713,8 +1692,11 @@ export function CollectiblesPage({
                     ) : img ? (
                       <div
                         className={cn(
-                          'w-full overflow-hidden rounded-lg border border-border/60 bg-surface-subtle flex items-center justify-center',
-                          isWideField(modalLogicalField) ? 'aspect-[2.4/1]' : 'h-20',
+                          'w-full overflow-hidden rounded-md border border-border/60 bg-surface-subtle flex items-center justify-center',
+                          tileKind(game, modalLogicalField) === 'hero' && 'aspect-[3/4]',
+                          tileKind(game, modalLogicalField) === 'portrait' && 'aspect-square',
+                          tileKind(game, modalLogicalField) === 'wide' && 'aspect-[4/1]',
+                          tileKind(game, modalLogicalField) === 'square' && 'aspect-square',
                         )}
                       >
                         <img
@@ -1854,6 +1836,89 @@ export function CollectiblesPage({
   )
 }
 
+type TileKind = 'hero' | 'wide' | 'bar' | 'square' | 'portrait' | 'text'
+
+/** How big the art actually is, so a trophy bar is not given a character's frame. */
+function tileKind(game: CollectibleGame, field: string): TileKind {
+  if (game === 'chu3') {
+    if (field === 'characterId') return 'hero'
+    if (field === 'nameplateId' || field === 'stageId') return 'wide'
+    if (CHU3_TROPHY_FIELDS.has(field)) return 'bar'
+    if (field === 'frameId' || field === 'mateId' || field === 'mapIconId' || field === 'voiceId') return 'portrait'
+    return 'square'
+  }
+  if (game === 'mai2') {
+    if (field === 'partnerId' || field === 'iconId') return 'hero'
+    if (field === 'plateId' || field === 'frameId') return 'wide'
+    if (field === 'titleId') return 'bar'
+    return 'square'
+  }
+  if (field === 'cardId' || field === 'characterId') return 'hero'
+  if (field === 'nameplateId') return 'wide'
+  if (field === 'trophyId') return 'bar'
+  return 'text'
+}
+
+function tileArea(game: CollectibleGame, field: string): string {
+  if (game === 'chu3') {
+    const map: Record<string, string> = {
+      nameplateId: 'plate',
+      characterId: 'chara',
+      trophyId: 'trophy',
+      trophyIdSub1: 'sub1',
+      trophyIdSub2: 'sub2',
+      frameId: 'frame',
+      mapIconId: 'map',
+      voiceId: 'voice',
+      mateId: 'mate',
+      avatarWear: 'wear',
+      avatarHead: 'head',
+      avatarFace: 'face',
+      avatarSkin: 'skin',
+      avatarItem: 'item',
+      avatarFront: 'front',
+      avatarBack: 'back',
+      stageId: 'stage',
+    }
+    return map[field] ?? field
+  }
+  if (game === 'mai2') {
+    const map: Record<string, string> = {
+      iconId: 'icon',
+      plateId: 'plate',
+      titleId: 'title',
+      frameId: 'frame',
+      partnerId: 'partner',
+    }
+    return map[field] ?? field
+  }
+  const map: Record<string, string> = {
+    cardId: 'card',
+    characterId: 'chara',
+    nameplateId: 'plate',
+    trophyId: 'trophy',
+    characterVoiceNo: 'pvoice',
+    systemVoiceId: 'svoice',
+  }
+  return map[field] ?? field
+}
+
+function pickerGridClass(kind: TileKind): string {
+  switch (kind) {
+    case 'hero':
+    case 'portrait':
+      return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+    case 'wide':
+      return 'grid-cols-1 sm:grid-cols-2'
+    case 'bar':
+      return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
+    case 'square':
+      return 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'
+    default:
+      return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+  }
+}
+
 function LoadoutGrid({
   game,
   fields,
@@ -1866,7 +1931,6 @@ function LoadoutGrid({
   resolveName,
   resolveImage,
   hasImageForField,
-  isWideField,
   chu3Catalog,
   onPick,
 }: {
@@ -1881,89 +1945,100 @@ function LoadoutGrid({
   resolveName: (field: string, itemId: number) => string
   resolveImage: (field: string, itemId: number) => string | null
   hasImageForField: (field: string) => boolean
-  isWideField: (field: string) => boolean
   chu3Catalog: Chu3CollectibleCatalog | null
   onPick: (field: string) => void
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className={cn('loadout-bento', game === 'chu3' ? 'is-chu3' : game === 'mai2' ? 'is-mai2' : 'is-ongeki')}>
       {fields.map((field) => {
         const currentId = Number(mergedUser[field] ?? 0) || 0
         const serverId = Number(serverUser[field] ?? 0) || 0
         const isEdited = Object.prototype.hasOwnProperty.call(draft, field) && draft[field] !== serverId
         const name = resolveName(field, currentId)
         const img = resolveImage(field, currentId)
-        const wide = isWideField(field)
+        const kind = tileKind(game, field)
         const isTrophy = game === 'chu3' && CHU3_TROPHY_FIELDS.has(field)
         const trophyMeta = isTrophy ? chu3Catalog?.byKey.trophy?.[String(currentId)] : undefined
         const charLv = field === 'characterId' && currentId > 0 ? charLevelMap.get(currentId)?.level : undefined
+        const showImage = hasImageForField(field) && !isTrophy
 
         return (
           <Card
             key={field}
             padding="sm"
+            data-area={tileArea(game, field)}
+            style={{ ['--loadout-area' as string]: tileArea(game, field) }}
             className={cn(
-              'flex flex-col justify-between gap-2.5 transition-colors',
-              wide ? 'sm:col-span-2' : '',
-              isEdited ? 'border-accent bg-accent/5' : '',
+              'relative flex min-w-0 flex-col gap-2',
+              kind === 'bar' && 'gap-1.5 py-2',
+              kind === 'hero' && game === 'chu3' && 'lg:h-full',
+              isEdited && 'border-accent bg-accent/5',
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-fg-muted">
+              <span className="shrink-0 text-[11px] font-medium text-fg-muted">
                 {getCollectibleFieldLabel(field, locale)}
               </span>
-              <div className="flex items-center gap-1">
+              {kind === 'hero' || kind === 'wide' ? (
+                <span className="min-w-0 flex-1 truncate text-[11px] text-fg">{name}</span>
+              ) : null}
+              <div className="flex shrink-0 items-center gap-1">
                 {charLv != null ? (
                   <Badge tone="info" mono>
                     Lv.{charLv}
                   </Badge>
                 ) : null}
                 {isEdited ? <Badge tone="accent">{bi('已修改', 'Modified')}</Badge> : null}
-                <span className="text-[11px] font-mono text-fg-subtle">#{currentId}</span>
+                <span className="font-mono text-[10px] text-fg-subtle">#{currentId}</span>
+                <Button size="xs" variant="outline" onClick={() => onPick(field)}>
+                  {bi('更改', 'Change')}
+                </Button>
               </div>
             </div>
 
             {isTrophy ? (
-              <div
+              <button
+                type="button"
                 onClick={() => onPick(field)}
-                className="cursor-pointer rounded-lg transition-opacity hover:opacity-90"
+                className="w-full cursor-pointer rounded-lg text-left transition-opacity hover:opacity-90"
               >
                 <TrophyPlate
                   title={name}
                   explain={trophyMeta?.explainText}
                   rareType={trophyMeta?.rareType}
                   itemId={currentId}
+                  compact
                 />
-              </div>
-            ) : hasImageForField(field) ? (
-              <div
+              </button>
+            ) : showImage ? (
+              <button
+                type="button"
                 onClick={() => onPick(field)}
+                title={name}
                 className={cn(
-                  'w-full overflow-hidden rounded-lg border border-border/70 bg-surface-subtle/60 flex items-center justify-center cursor-pointer hover:border-border-strong transition-colors',
-                  wide ? 'h-20' : 'h-24',
+                  'flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-surface-subtle/60 hover:border-border-strong',
+                  kind === 'hero' && game === 'chu3' && 'min-h-52 lg:absolute lg:inset-x-3 lg:bottom-3 lg:top-11 lg:min-h-0 lg:w-auto',
+                  kind === 'hero' && game !== 'chu3' && 'h-52',
+                  kind === 'portrait' && 'h-24',
+                  kind === 'wide' && (field === 'stageId' ? 'h-16' : 'h-14'),
+                  kind === 'square' && 'h-16',
                 )}
               >
                 {img ? (
-                  <img src={img} alt={name} className="h-full w-full object-contain" />
+                  <img src={img} alt={name} className="h-full max-h-full w-full object-contain" />
                 ) : (
                   <span className="text-xs text-fg-subtle">{bi('未设置', 'None')}</span>
                 )}
-              </div>
+              </button>
             ) : (
-              <div
+              <button
+                type="button"
                 onClick={() => onPick(field)}
-                className="flex h-16 items-center justify-center rounded-lg border border-border/70 bg-surface-subtle/50 px-3 text-center cursor-pointer hover:border-border-strong transition-colors"
+                className="flex h-9 w-full cursor-pointer items-center rounded-lg border border-border/70 bg-surface-subtle/50 px-2.5 text-left hover:border-border-strong"
               >
-                <span className="text-xs font-medium text-fg truncate">{name}</span>
-              </div>
+                <span className="truncate text-xs font-medium text-fg">{name}</span>
+              </button>
             )}
-
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <span className="text-xs font-medium text-fg truncate min-w-0 flex-1">{name}</span>
-              <Button size="xs" variant="outline" onClick={() => onPick(field)}>
-                {bi('更改', 'Change')}
-              </Button>
-            </div>
           </Card>
         )
       })}
