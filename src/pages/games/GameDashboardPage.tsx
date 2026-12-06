@@ -91,6 +91,7 @@ import {
   PlaylogStatusBadges,
   fmtRatingDelta,
 } from './PlaylogDetailSheet'
+import { MusicLibraryPanel } from './MusicLibraryPanel'
 import { RankingPage } from './RankingPage'
 import { lazyNamed } from '@/lib/lazy'
 import {
@@ -504,6 +505,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const sections = getGameSections(game, bi)
   const currentSection = sections.find((sec) => sec.id === tab)
   const tabBadge = (id: SectionTab) => {
+    if (id === 'library') {
+      const count = Object.keys(catalog ?? {}).length
+      return count || undefined
+    }
     if (id === 'songs') return normalizedMusic.length
     if (id === 'playlogs') {
       return (
@@ -724,6 +729,17 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               }
             />
           )}
+        </TabPanel>
+
+        {/* ── MUSIC LIBRARY ── */}
+        <TabPanel value="library" className="space-y-4">
+          <MusicLibraryPanel
+            game={game}
+            catalog={catalog}
+            catalogLoading={catalogQuery.isLoading}
+            scoreRows={musicQuery.data ?? []}
+            canFavorite={game === 'chu3' && hasData}
+          />
         </TabPanel>
 
         {/* ── SONGS TAB ── */}
