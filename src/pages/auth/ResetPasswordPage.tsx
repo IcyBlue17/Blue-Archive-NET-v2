@@ -12,7 +12,7 @@ import { ChangePasswordPage } from './ChangePasswordPage'
 export function ResetPasswordPage() {
   const { bi, t } = useI18n()
   const [searchParams] = useSearchParams()
-  const resetToken = searchParams.get('token')
+  const resetToken = searchParams.get('token') ?? searchParams.get('code')
 
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)

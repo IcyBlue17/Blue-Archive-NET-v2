@@ -95,6 +95,7 @@ export function TeamCirclePage({
   const [classOverride, setClassOverride] = useState('-1')
   const [createName, setCreateName] = useState('')
   const [createEmblem, setCreateEmblem] = useState('1')
+  const [createTeamId, setCreateTeamId] = useState('')
   const [joinId, setJoinId] = useState('')
   const [confirmAction, setConfirmAction] = useState<'leave' | 'disband' | null>(null)
 
@@ -151,15 +152,21 @@ export function TeamCirclePage({
   const createMut = useMutation({
     mutationFn: () =>
       isChu3
-        ? apiV2('/api/v2/game/chu3/team-create', {
-            query: { teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
-          })
+        ? createTeamId.trim()
+          ? // Chusan.kt team-set: create the team under a chosen teamId (old frontend's team settings).
+            apiV2('/api/v2/game/chu3/team-set', {
+              query: { teamId: Number(createTeamId), teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
+            })
+          : apiV2('/api/v2/game/chu3/team-create', {
+              query: { teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
+            })
         : apiV2('/api/v2/game/mai2/circle-create', {
             query: { circleName: createName.trim() },
           }),
     onSuccess: () => {
       invalidateAll()
       setCreateName('')
+      setCreateTeamId('')
       toast.success(isChu3 ? bi('团队已创建', 'Team created') : bi('社团已创建', 'Circle created'))
     },
     onError: (err) => toast.error(getErrMessage(err)),
@@ -520,6 +527,20 @@ export function TeamCirclePage({
                       className="font-mono"
                       value={createEmblem}
                       onChange={(e) => setCreateEmblem(e.target.value)}
+                    />
+                  </Field>
+                ) : null}
+                {isChu3 ? (
+                  <Field
+                    label={bi('指定 Team ID（可选）', 'Team ID (optional)')}
+                    hint={bi('留空自动分配。填了就用这个 ID 建队。', 'Leave empty to auto-assign, or create the team under this ID.')}
+                  >
+                    <Input
+                      type="number"
+                      min={1}
+                      className="font-mono"
+                      value={createTeamId}
+                      onChange={(e) => setCreateTeamId(e.target.value)}
                     />
                   </Field>
                 ) : null}

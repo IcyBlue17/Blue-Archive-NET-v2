@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { getLastGame } from '@/lib/games'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/query'
 import { ThemeProvider } from '@/lib/theme'
@@ -67,6 +68,8 @@ export function App() {
                   <Route path="/change-password" element={<ChangePasswordPage />} />
                   <Route path="/confirm-email" element={<VerifyEmailPage />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />
+                  {/* Path the confirmation email links to (/verify?code=…), same as the old frontend */}
+                  <Route path="/verify" element={<VerifyEmailPage />} />
                   <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
                 </Route>
 
@@ -74,6 +77,11 @@ export function App() {
                 <Route element={<AppShell />}>
                   {/* Core Pages */}
                   <Route path="/" element={<HomePage />} />
+                  {/* Old frontend paths, kept so bookmarks and shared links still work */}
+                  <Route path="/home" element={<Navigate to="/" replace />} />
+                  <Route path="/support" element={<Navigate to="/" replace />} />
+                  <Route path="/games" element={<LastGameRedirect />} />
+                  <Route path="/ranking" element={<Navigate to="/rankings" replace />} />
                   <Route path="/u/:username" element={<UserProfilePage />} />
                   <Route path="/u/:username/:game" element={<UserProfilePage />} />
                   <Route path="/cards" element={<CardsPage />} />
@@ -129,4 +137,8 @@ export function App() {
       </I18nProvider>
     </ThemeProvider>
   )
+}
+
+function LastGameRedirect() {
+  return <Navigate to={`/games/${getLastGame() ?? 'chu3'}`} replace />
 }
