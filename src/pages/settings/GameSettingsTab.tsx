@@ -238,14 +238,18 @@ export function GameSettingsTab({ game }: { game?: GameId } = {}) {
                   ...(activePreset || !currentServer ? [] : [{ value: '__custom', label: bi('自定义', 'Custom') }]),
                 ]}
               />
-              {activePreset ? (
+              {activePreset && (activePreset.ui || activePreset.guide) ? (
                 <div className="flex flex-wrap gap-3 text-xs">
-                  <a href={activePreset.ui} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent hover:underline">
-                    {bi('房间列表', 'Room list')} <ExternalLink className="h-3 w-3" />
-                  </a>
-                  <a href={activePreset.guide} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent hover:underline">
-                    {bi('使用说明', 'Guide')} <ExternalLink className="h-3 w-3" />
-                  </a>
+                  {activePreset.ui ? (
+                    <a href={activePreset.ui} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent hover:underline">
+                      {bi('房间列表', 'Room list')} <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
+                  {activePreset.guide ? (
+                    <a href={activePreset.guide} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent hover:underline">
+                      {bi('使用说明', 'Guide')} <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -312,7 +316,7 @@ export function GameSettingsTab({ game }: { game?: GameId } = {}) {
                     >
                       <Input
                         id={inputId}
-                        className="h-8 w-44 font-mono text-xs"
+                        className={`h-8 font-mono text-xs ${opt.key === 'chusanMatchingServer' || opt.key === 'chusanMatchingReflector' ? 'w-72' : 'w-44'}`}
                         type={isIntType(opt) ? 'number' : 'text'}
                         disabled={opt.locked}
                         value={currentDraft}
