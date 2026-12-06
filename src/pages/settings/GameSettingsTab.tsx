@@ -3,7 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, SlidersHorizontal } from 'lucide-react'
 import { apiV2, ApiError } from '@/api/client'
 import type { GameOption } from '@/api/types'
-import { siteConfig } from '@/lib/config'
+import { Link } from 'react-router-dom'
+import { GAMES, siteConfig, type GameId } from '@/lib/config'
+import { gameSectionPath } from '@/lib/gameSections'
+import { GameIcon } from '@/components/GameIcon'
 import { useI18n } from '@/lib/i18n'
 import { Button, EmptyState, Input, PageSkeleton, SectionHeader, Select, Switch, toast } from '@/components/ui'
 
@@ -96,7 +99,21 @@ function firstRewardToken(raw: string): string {
 const isBoolType = (opt: GameOption) => opt.type.toLowerCase() === 'boolean' || typeof opt.value === 'boolean'
 const isIntType = (opt: GameOption) => opt.type.toLowerCase() === 'int' || opt.type.toLowerCase() === 'number'
 
-export function GameSettingsTab() {
+/** Which game a settings group belongs to, or null for account-wide groups. */
+function groupGame(group: string): GameId | null {
+  if (group.startsWith('mai2')) return 'mai2'
+  if (group.startsWith('chu3') || group.startsWith('chusan')) return 'chu3'
+  if (group.startsWith('ongeki')) return 'ongeki'
+  if (group.startsWith('wacca')) return 'wacca'
+  return null
+}
+
+/**
+ * AquaDX per-user settings (/api/v2/settings/get). With `game` it shows only
+ * that game's groups (used inside the game's own menu); without it only the
+ * account-wide groups, plus links to each game's own settings page.
+ */
+export function GameSettingsTab({ game }: { game?: GameId } = {}) {
   const { bi, t } = useI18n()
   const qc = useQueryClient()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -130,12 +147,13 @@ export function GameSettingsTab() {
     const map = new Map<string, GameOption[]>()
     for (const item of settingsQuery.data ?? []) {
       const g = item.game || 'general'
+      if (groupGame(g) !== (game ?? null)) continue
       const arr = map.get(g) ?? []
       arr.push(item)
       map.set(g, arr)
     }
     return Array.from(map.entries())
-  }, [settingsQuery.data])
+  }, [settingsQuery.data, game])
 
   const presets = siteConfig.matching?.chu3 ?? []
   const valueOf = (key: string) => String(settingsQuery.data?.find((o) => o.key === key)?.value ?? '')
@@ -145,17 +163,46 @@ export function GameSettingsTab() {
 
   if (settingsQuery.isLoading) return <PageSkeleton />
 
+  const perGameLinks = game ? null : (
+    <section className="space-y-2.5">
+      <SectionHeader title={bi('各游戏的设置', 'Per-game settings')} />
+      <p className="text-xs text-fg-subtle">
+        {bi(
+          '解锁、功能票、匹配服务器等游戏专属设置已移到侧边栏对应游戏的「功能设置」里。',
+          'Unlocks, tickets, matching servers and other game-specific settings now live under each game in the sidebar.',
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {GAMES.map((g) => (
+          <Link key={g.id} to={gameSectionPath(g.id, 'settings')}>
+            <Button variant="outline" size="sm">
+              <GameIcon game={g.id} size={16} />
+              {g.name}
+            </Button>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+
   if (grouped.length === 0) {
     return (
-      <EmptyState
-        icon={<SlidersHorizontal className="h-5 w-5" />}
-        title={bi('没有可调整的游戏设置', 'No game settings available')}
-      />
+      <div className="space-y-6 max-w-2xl">
+        {game ? (
+          <EmptyState
+            icon={<SlidersHorizontal className="h-5 w-5" />}
+            title={bi('这个游戏没有可调整的设置', 'No settings for this game')}
+          />
+        ) : (
+          perGameLinks
+        )}
+      </div>
     )
   }
 
   return (
     <div className="space-y-6 max-w-2xl">
+      {perGameLinks}
       <p className="text-xs text-fg-subtle">
         {bi('这些设置在下次刷卡登录游戏时生效。', 'Changes apply the next time you log in on a cabinet.')}
       </p>

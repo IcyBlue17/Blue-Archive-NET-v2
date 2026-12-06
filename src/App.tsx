@@ -96,7 +96,6 @@ export function App() {
                   <Route path="/rankings" element={<RankingPage />} />
                   <Route path="/ranking/:game" element={<RankingPage />} />
                   <Route path="/games/:game" element={<GameDashboardPage />} />
-                  <Route path="/games/:game/options" element={<SettingsPage defaultTab="games" />} />
                   <Route path="/games/:game/:section" element={<GameDashboardPage />} />
                   <Route path="/collectibles" element={<CollectiblesPage />} />
                   <Route path="/collectibles/:game" element={<CollectiblesPage />} />

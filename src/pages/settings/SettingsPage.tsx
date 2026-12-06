@@ -61,7 +61,7 @@ export function SettingsPage({ defaultTab = 'profile' }: { defaultTab?: Settings
           </Tab>
           <Tab value="games">
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            {bi('全局游戏设置', 'Game Settings')}
+            {bi('通用游戏设置', 'General game settings')}
           </Tab>
           <Tab value="data">
             <ArrowLeftRight className="h-3.5 w-3.5" />

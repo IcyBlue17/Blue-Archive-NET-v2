@@ -2,26 +2,15 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Activity,
   Award,
   BarChart3,
-  BookOpen,
-  Camera,
   ChevronRight,
-  Clock,
   Disc3,
   Flame,
   Gamepad2,
-  Heart,
-  Layers,
-  ListMusic,
   MapPin,
   Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  Swords,
   Trophy,
-  Users,
 } from 'lucide-react'
 import { ApiError, apiSdx, apiV2 } from '@/api/client'
 import type {
@@ -102,6 +91,14 @@ import {
 } from './PlaylogDetailSheet'
 import { RankingPage } from './RankingPage'
 import { lazyNamed } from '@/lib/lazy'
+import {
+  NO_SAVE_SECTIONS,
+  gameSectionPath,
+  getGameSections,
+  parseGameSection,
+  type GameSection,
+} from '@/lib/gameSections'
+import { GameSettingsTab } from '@/pages/settings/GameSettingsTab'
 
 // Heavy per-game tabs load on first open.
 const CollectiblesPage = lazyNamed(() => import('./CollectiblesPage'), 'CollectiblesPage')
@@ -114,31 +111,10 @@ const On9StoryPage = lazyNamed(() => import('./On9StoryPage'), 'On9StoryPage')
 const Chu3ClaimPage = lazyNamed(() => import('./Chu3ClaimPage'), 'Chu3ClaimPage')
 const UserOptionsPage = lazyNamed(() => import('./UserOptionsPage'), 'UserOptionsPage')
 
-type SectionTab =
-  | 'overview'
-  | 'songs'
-  | 'playlogs'
-  | 'collection'
-  | 'rivals'
-  | 'social'
-  | 'favorites'
-  | 'rank'
-  | 'photos'
-  | 'story'
-  | 'ingame'
-  | 'claim'
-  | 'ranking'
+type SectionTab = GameSection
 
 function getAllowedSections(game: GameId): SectionTab[] {
-  const tabs: SectionTab[] = ['overview', 'songs', 'playlogs']
-  if (game === 'chu3' || game === 'mai2' || game === 'ongeki') tabs.push('collection', 'rivals')
-  if (game === 'chu3' || game === 'mai2') tabs.push('social')
-  if (game === 'chu3') tabs.push('favorites', 'claim')
-  if (game === 'mai2') tabs.push('rank', 'photos')
-  if (game === 'ongeki') tabs.push('story')
-  if (game === 'chu3' || game === 'mai2' || game === 'ongeki') tabs.push('ingame')
-  tabs.push('ranking')
-  return tabs
+  return getGameSections(game, (zh) => zh).map((x) => x.id)
 }
 
 const SONGS_PAGE_SIZE = 50
@@ -223,22 +199,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     const s = params.section?.toLowerCase() ?? ''
     const pathTail = location.pathname.split('/').pop()?.toLowerCase() ?? ''
     const seg = s || pathTail
-    const normalize = (v: string): SectionTab | null => {
-      if (v === 'songs' || v === 'music') return 'songs'
-      if (v === 'playlogs' || v === 'recent') return 'playlogs'
-      if (v === 'collection' || v === 'collectibles') return 'collection'
-      if (v === 'rivals' || v === 'friends') return 'rivals'
-      if (v === 'social' || v === 'team' || v === 'circle') return 'social'
-      if (v === 'favorites') return 'favorites'
-      if (v === 'rank') return 'rank'
-      if (v === 'photos' || v === 'pictures') return 'photos'
-      if (v === 'story') return 'story'
-      if (v === 'ingame' || v === 'user-option') return 'ingame'
-      if (v === 'claim') return 'claim'
-      if (v === 'ranking') return 'ranking'
-      return null
-    }
-    const candidate = normalize(seg)
+    const candidate = parseGameSection(seg)
     return candidate && allowed.includes(candidate) ? candidate : 'overview'
   }, [defaultSection, game, params.section, location.pathname])
 
@@ -306,7 +267,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     (summaryQuery.error instanceof ApiError && summaryQuery.error.status === 404)
   const hasData = Boolean(username) && !noSave
   // Without a save only the overview (with a how-to) and the public ranking make sense.
-  const tab: SectionTab = noSave && tabState !== 'ranking' ? 'overview' : tabState
+  const tab: SectionTab = noSave && !NO_SAVE_SECTIONS.includes(tabState) ? 'overview' : tabState
 
   const trendQuery = useQuery({
     queryKey: ['game', game, 'trend', username],
@@ -478,13 +439,13 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const handleGameChange = (next: GameId) => {
     const allowed = getAllowedSections(next)
     const keepTab = allowed.includes(tab) ? tab : 'overview'
-    navigate(keepTab === 'overview' ? `/games/${next}` : `/games/${next}/${keepTab}`)
+    navigate(gameSectionPath(next, keepTab))
   }
 
   const handleTabChange = (next: SectionTab) => {
     setTab(next)
     if (location.pathname.startsWith('/games/')) {
-      navigate(next === 'overview' ? `/games/${game}` : `/games/${game}/${next}`)
+      navigate(gameSectionPath(game, next))
     }
   }
 
@@ -542,6 +503,20 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   usePageEnter(pageRef, [game])
   useStaggerReveal(pageRef, '[data-animate]', [game, tab, summaryQuery.isLoading])
 
+  const sections = getGameSections(game, bi)
+  const currentSection = sections.find((sec) => sec.id === tab)
+  const tabBadge = (id: SectionTab) => {
+    if (id === 'songs') return normalizedMusic.length
+    if (id === 'playlogs') {
+      return (
+        playlogPageQuery.data?.total ??
+        (useLegacyRecent ? legacyRecentQuery.data?.length : undefined) ??
+        (summary?.plays || undefined)
+      )
+    }
+    return undefined
+  }
+
   return (
     <div ref={pageRef} className="space-y-5">
       <PageHeader
@@ -559,89 +534,25 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       />
 
       <Tabs value={tab} onValueChange={(v) => handleTabChange(v as SectionTab)}>
-        <TabList>
-          <Tab value="overview">
-            <Activity className="h-3.5 w-3.5" />
-            {bi('概览', 'Overview')}
-          </Tab>
-          {noSave ? null : (
-          <>
-          <Tab value="songs" badge={normalizedMusic.length}>
-            <ListMusic className="h-3.5 w-3.5" />
-            {bi('乐曲成绩', 'Songs')}
-          </Tab>
-          <Tab
-            value="playlogs"
-            badge={
-              playlogPageQuery.data?.total ??
-              (useLegacyRecent ? legacyRecentQuery.data?.length : undefined) ??
-              (summary?.plays || undefined)
-            }
-          >
-            <Clock className="h-3.5 w-3.5" />
-            {bi('最近游玩', 'Playlogs')}
-          </Tab>
-          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
-            <>
-              <Tab value="collection">
-                <Layers className="h-3.5 w-3.5" />
-                {bi('收藏品', 'Collectibles')}
-              </Tab>
-              <Tab value="rivals">
-                <Users className="h-3.5 w-3.5" />
-                {bi('劲敌', 'Rivals')}
-              </Tab>
-            </>
-          ) : null}
-          {game === 'chu3' || game === 'mai2' ? (
-            <Tab value="social">
-              <Flame className="h-3.5 w-3.5" />
-              {game === 'chu3' ? bi('团队', 'Team') : bi('社团', 'Circle')}
-            </Tab>
-          ) : null}
-          {game === 'chu3' ? (
-            <Tab value="favorites">
-              <Heart className="h-3.5 w-3.5" />
-              {bi('收藏夹', 'Favorites')}
-            </Tab>
-          ) : null}
-          {game === 'chu3' ? (
-            <Tab value="claim">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {bi('理赔', 'Claim')}
-            </Tab>
-          ) : null}
-          {game === 'mai2' ? (
-            <>
-              <Tab value="rank">
-                <Swords className="h-3.5 w-3.5" />
-                {bi('友人对战', 'Friend Battle')}
-              </Tab>
-              <Tab value="photos">
-                <Camera className="h-3.5 w-3.5" />
-                {bi('纪念照片', 'Photos')}
-              </Tab>
-            </>
-          ) : null}
-          {game === 'ongeki' ? (
-            <Tab value="story">
-              <BookOpen className="h-3.5 w-3.5" />
-              {bi('章节进度', 'Story')}
-            </Tab>
-          ) : null}
-          {game === 'chu3' || game === 'mai2' || game === 'ongeki' ? (
-            <Tab value="ingame">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              {bi('游戏内设置', 'In-game options')}
-            </Tab>
-          ) : null}
-          </>
-          )}
-          <Tab value="ranking">
-            <Trophy className="h-3.5 w-3.5" />
-            {bi('排行榜', 'Ranking')}
-          </Tab>
-        </TabList>
+        {/* On desktop the sidebar is the section menu; phones keep a scrollable strip here too. */}
+        <div className="lg:hidden">
+          <TabList>
+            {sections
+              .filter((sec) => !noSave || NO_SAVE_SECTIONS.includes(sec.id))
+              .map((sec) => (
+                <Tab key={sec.id} value={sec.id} badge={tabBadge(sec.id)}>
+                  {sec.icon}
+                  {sec.label}
+                </Tab>
+              ))}
+          </TabList>
+        </div>
+        {currentSection && currentSection.id !== 'overview' ? (
+          <h2 className="hidden lg:flex items-center gap-2 pt-1 text-sm font-semibold text-fg">
+            <span className="text-fg-subtle">{currentSection.icon}</span>
+            {currentSection.label}
+          </h2>
+        ) : null}
 
         {/* ── OVERVIEW TAB ── */}
         <TabPanel value="overview" className="space-y-5">
@@ -1217,6 +1128,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
 
         <TabPanel value="claim">
           {game === 'chu3' ? <Chu3ClaimPage /> : null}
+        </TabPanel>
+
+        <TabPanel value="settings">
+          <GameSettingsTab game={game} />
         </TabPanel>
 
         <TabPanel value="ingame">

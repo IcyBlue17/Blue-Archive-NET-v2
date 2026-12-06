@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, Suspense } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import {
   ArrowLeftRight,
+  ChevronRight,
   Building2,
   CreditCard,
   KeyRound,
@@ -17,7 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { GAMES, IS_MOCK_DEMO } from '@/lib/config'
+import { GAMES, IS_MOCK_DEMO, isGameId, type GameId } from '@/lib/config'
+import { NO_SAVE_SECTIONS, gameSectionPath, getGameSections, parseGameSection } from '@/lib/gameSections'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/lib/auth'
 import { useStaggerReveal } from '@/lib/motion'
@@ -83,6 +85,92 @@ function SidebarSection({ title, items, onNavigate }: { title?: string; items: N
   )
 }
 
+interface GameNavItem extends NavItem {
+  game: GameId
+}
+
+/** Game as a first-level entry with its own expandable second-level menu. */
+function GameNavGroup({
+  item,
+  open,
+  onToggle,
+  activeSection,
+  onNavigate,
+}: {
+  item: GameNavItem
+  open: boolean
+  onToggle: () => void
+  activeSection: string | null
+  onNavigate?: () => void
+}) {
+  const { bi } = useI18n()
+  const sections = getGameSections(item.game, bi).filter(
+    (s) => !item.muted || NO_SAVE_SECTIONS.includes(s.id),
+  )
+  const isActiveGame = activeSection !== null
+  const subId = `nav-game-${item.game}`
+  return (
+    <div>
+      <div
+        className={cn(
+          'group flex items-center rounded-md transition-colors',
+          isActiveGame ? 'bg-surface-subtle text-fg' : 'text-fg-muted hover:bg-surface-subtle/60 hover:text-fg',
+        )}
+      >
+        <Link
+          to={item.to}
+          onClick={() => {
+            if (!open) onToggle()
+            onNavigate?.()
+          }}
+          title={item.hint}
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-[13px] font-medium',
+            item.muted && 'opacity-55',
+          )}
+        >
+          <span className="flex items-center justify-center shrink-0">{item.icon}</span>
+          <span className="truncate">{item.label}</span>
+          {item.hint && item.muted ? (
+            <span className="ml-auto shrink-0 text-[10px] font-normal text-fg-subtle">{item.hint}</span>
+          ) : null}
+        </Link>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={subId}
+          aria-label={open ? bi(`收起 ${item.label}`, `Collapse ${item.label}`) : bi(`展开 ${item.label}`, `Expand ${item.label}`)}
+          className="mr-1 rounded p-1 text-fg-subtle hover:text-fg cursor-pointer"
+        >
+          <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} />
+        </button>
+      </div>
+      {open ? (
+        <div id={subId} className="ml-[18px] mt-0.5 mb-1 space-y-0.5 border-l border-border pl-2">
+          {sections.map((sec) => (
+            <Link
+              key={sec.id}
+              to={gameSectionPath(item.game, sec.id)}
+              onClick={onNavigate}
+              aria-current={activeSection === sec.id ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-2 rounded-md px-2 py-1 text-[12.5px] transition-colors',
+                activeSection === sec.id
+                  ? 'bg-surface-subtle font-medium text-fg'
+                  : 'text-fg-muted hover:bg-surface-subtle/60 hover:text-fg',
+              )}
+            >
+              <span className="flex items-center justify-center shrink-0 text-fg-subtle">{sec.icon}</span>
+              <span className="truncate">{sec.label}</span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const sidebarRef = useRef<HTMLElement>(null)
@@ -91,7 +179,16 @@ export function AppShell() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const location = useLocation()
   const userGames = useUserGames()
+
+  // Which game page (and section) is open, so its submenu starts expanded.
+  const pathParts = location.pathname.split('/')
+  const currentGame: GameId | null = pathParts[1] === 'games' && isGameId(pathParts[2]) ? pathParts[2] : null
+  const currentSection = currentGame ? (parseGameSection(pathParts[3]) ?? 'overview') : null
+  const [expanded, setExpanded] = useState<Partial<Record<GameId, boolean>>>({})
+  const isExpanded = (g: GameId) => expanded[g] ?? g === currentGame
+  const toggleGame = (g: GameId) => setExpanded((prev) => ({ ...prev, [g]: !isExpanded(g) }))
   usePageTitle()
 
   useStaggerReveal(sidebarRef, '[data-nav-section]', [])
@@ -123,7 +220,7 @@ export function AppShell() {
   // Played games first (most recent first), unplayed ones dimmed at the bottom.
   const played = userGames.played
   const knowsSaves = isAuthenticated && userGames.isSuccess
-  const gameNav: NavItem[] = [...GAMES]
+  const gameNav: GameNavItem[] = [...GAMES]
     .sort((a, b) => {
       const ia = played.indexOf(a.id)
       const ib = played.indexOf(b.id)
@@ -132,6 +229,7 @@ export function AppShell() {
     .map((g) => {
       const noSave = knowsSaves && !played.includes(g.id)
       return {
+        game: g.id,
         to: `/games/${g.id}`,
         label: g.name,
         icon: <GameIcon game={g.id} size={18} />,
@@ -182,7 +280,21 @@ export function AppShell() {
 
       <nav aria-label={bi('主导航', 'Main navigation')} className="flex-1 overflow-y-auto px-2 py-2.5 space-y-1">
         <SidebarSection items={mainNav} onNavigate={onNavigate} />
-        <SidebarSection title={t('nav.games')} items={gameNav} onNavigate={onNavigate} />
+        <div data-nav-section className="space-y-0.5">
+          <div className="px-2.5 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">
+            {t('nav.games')}
+          </div>
+          {gameNav.map((item) => (
+            <GameNavGroup
+              key={item.game}
+              item={item}
+              open={isExpanded(item.game)}
+              onToggle={() => toggleGame(item.game)}
+              activeSection={item.game === currentGame ? currentSection : null}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
         <SidebarSection title={t('nav.account')} items={accountNav} onNavigate={onNavigate} />
         {isAdmin ? (
           <SidebarSection items={adminNav} onNavigate={onNavigate} />
@@ -220,7 +332,7 @@ export function AppShell() {
             onKeyDown={(e) => {
               if (e.key === 'Escape') setMobileOpen(false)
             }}
-            className="w-64 max-w-[80vw] bg-surface border-r border-border h-full"
+            className="w-72 max-w-[85vw] bg-surface border-r border-border h-full"
           >
             {sidebarContent(() => setMobileOpen(false))}
           </aside>
