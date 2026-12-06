@@ -59,7 +59,7 @@ export function getGameSections(game: GameId, bi: Bi): GameSectionDef[] {
     game === 'chu3' && { id: 'claim', label: bi('理赔', 'Claim'), icon: <ShieldCheck className={ic} /> },
     full && { id: 'collection', label: bi('收藏品', 'Collectibles'), icon: <Layers className={ic} /> },
     game === 'chu3' && { id: 'favorites', label: bi('收藏夹', 'Favorites'), icon: <Heart className={ic} /> },
-    full && { id: 'rivals', label: bi('劲敌', 'Rivals'), icon: <Users className={ic} /> },
+    full && { id: 'rivals', label: bi('Rivals', 'Rivals'), icon: <Users className={ic} /> },
     (game === 'chu3' || game === 'mai2') && {
       id: 'social',
       label: game === 'chu3' ? bi('团队', 'Team') : bi('社团', 'Circle'),

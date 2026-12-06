@@ -41,7 +41,7 @@ function settingLabel(key: string, bi: Bi): { label: string; hint?: string } {
     chusanSymbolChat2: ['匹配快捷聊天 2', 'Match quick chat 2'],
     chusanSymbolChat3: ['匹配快捷聊天 3', 'Match quick chat 3'],
     chusanSymbolChat4: ['匹配快捷聊天 4', 'Match quick chat 4'],
-    ongekiInfiniteKaika: ['无限开花', 'Infinite kaika'],
+    ongekiInfiniteKaika: ['无限Kaika', 'Infinite kaika'],
     countryOverride: ['国家/地区覆盖', 'Country override', '在游戏内显示的国家/地区代码', 'Country code shown in game'],
     chusanBanState: ['Ban 状态（娱乐功能）', 'Ban status (just for fun)'],
   }

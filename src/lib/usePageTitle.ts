@@ -34,7 +34,7 @@ export function usePageTitle() {
         'verify-email': t('auth.confirmEmail'),
         collectibles: bi('收藏品', 'Collectibles'),
         favorites: bi('收藏夹', 'Favorites'),
-        friends: bi('劲敌', 'Rivals'),
+        friends: bi('Rivals', 'Rivals'),
         team: bi('团队', 'Team'),
         circle: bi('社团', 'Circle'),
         pictures: bi('纪念照片', 'Photos'),
