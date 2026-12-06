@@ -229,8 +229,8 @@ function joinBase(base: string, rel: string): string {
 export function staticDataUrls(path: string): string[] {
   const m = /^\/d\/(chu3|mai2|ongeki|wacca)\//.exec(path)
   const urls: string[] = []
-  if (m) {
-    const base = m[1] === 'chu3' ? ASSETS.chu3Base : m[1] === 'mai2' ? ASSETS.mai2Base : ''
+  if (m && (m[1] === 'chu3' || m[1] === 'mai2')) {
+    const base = m[1] === 'chu3' ? ASSETS.chu3Base : ASSETS.mai2Base
     if (base || ASSETS.imageHost) urls.push(joinBase(base, path))
   }
   urls.push(`${DATA_HOST}${path}`)
