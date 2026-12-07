@@ -333,15 +333,15 @@ export async function apiStreamNDJSON<T>(
   }
 
   const token = getToken()
-  const url = buildUrl(path, undefined, token)
-  const res = await fetch(url, {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  const res = await fetch(buildUrl(path), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   })
-  if (!res.ok) {
-    throw new ApiError(res.status, await res.text())
-  }
+  // Errors before the stream starts are `/api/sdx` `{ code, message }`.
+  if (!res.ok) await parseResponse<never>(res, Boolean(token))
   const reader = res.body?.getReader()
   if (!reader) return
   const decoder = new TextDecoder()
