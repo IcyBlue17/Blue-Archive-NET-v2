@@ -268,7 +268,8 @@ export function UserProfilePage() {
               <h1 className="truncate text-xl font-bold tracking-tight text-fg sm:text-2xl">{displayName}</h1>
               <span className="text-sm text-fg-subtle">@{profile.username}</span>
               <CountryCode code={profile.country} />
-              {summary && tier ? (
+              {/* No rating pill in the header for CHUNITHM. */}
+              {summary && tier && currentGame !== 'chu3' ? (
                 <span
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums"
                   style={{ background: tier.color }}
