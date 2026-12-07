@@ -76,7 +76,7 @@ export function AdminBillingPage() {
   })
 
   const features = dash.data?.features
-  const saveBillingOff = features ? features.saveBilling === false : false
+  const saveBillingOff = features ? features.billing === false || features.saveBilling === false : false
 
   // Month rollup: one row per month, one column per game.
   const { months, games, monthTotals } = useMemo(() => {
@@ -193,6 +193,12 @@ export function AdminBillingPage() {
         <SectionHeader title={bi('按月统计', 'Monthly plays')} meta={bi('UTC 月份', 'UTC months')} />
         {rollup.isLoading ? (
           <TableSkeleton rows={4} cols={4} />
+        ) : rollup.isError ? (
+          <EmptyState
+            title={t('common.error')}
+            description={rollup.error instanceof Error ? rollup.error.message : undefined}
+            action={<Button onClick={() => void rollup.refetch()}>{t('common.refresh')}</Button>}
+          />
         ) : months.length === 0 ? (
           <EmptyState title={bi('还没有计费记录', 'No billing records yet')} />
         ) : (
