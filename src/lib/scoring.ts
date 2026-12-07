@@ -73,18 +73,6 @@ export function getMult(achievement: number, game: GameId) {
   return [0, 0, 0]
 }
 
-export function roundFloor(achievement: number, game: GameId, digits = 2) {
-  const mult = getMult(achievement, game)
-  const ach = achievement / 10000
-  const rounded = ach.toFixed(digits)
-  if (
-    getMult(+rounded * 10000, game)[2] === mult[2] &&
-    rounded !== '101.0'
-  )
-    return rounded
-  return (+rounded - Math.pow(10, -digits)).toFixed(digits)
-}
-
 export function chusanRating(lv: number, score: number) {
   lv *= 100
   if (score >= 1009000) return lv + 215
