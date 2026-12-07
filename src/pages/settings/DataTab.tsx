@@ -2,8 +2,8 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Download, Upload } from 'lucide-react'
 import { apiSdx, apiStreamNDJSON, ApiError } from '@/api/client'
-import type { AllNetClient, TrCheckGood, TrStreamMessage } from '@/api/types'
-import { GAMES, type GameId } from '@/lib/config'
+import type { AllNetClient, Chu3LxnsImportResult, Mai2LxnsImportResult, TrCheckGood, TrStreamMessage } from '@/api/types'
+import { GAME_MAP, GAMES, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { Button, Field, Input, SectionHeader, Select, Switch, toast } from '@/components/ui'
 
@@ -41,22 +41,30 @@ export function DataTab() {
     },
   })
 
+  const [lxnsGame, setLxnsGame] = useState<LxnsGame>('mai2')
   const [lxnsToken, setLxnsToken] = useState('')
-  const [lxnsFriendCode, setLxnsFriendCode] = useState('')
   const [lxnsRecent, setLxnsRecent] = useState(true)
-  const [lxnsResult, setLxnsResult] = useState<LxnsImportResult | null>(null)
+  const [lxnsResult, setLxnsResult] = useState<LxnsResult | null>(null)
 
-  // port of AquaNet's LXNS import (ChusanLxnsImport.kt), now POST /api/sdx/game/chu3/import/lxns
+  // POST /api/sdx/game/{mai2|chu3}/import/lxns: the server reads the LXNS
+  // personal API with this key (docs/api/README.md §7 / §8).
   const lxnsMutation = useMutation({
-    mutationFn: () =>
-      apiSdx<LxnsImportResult>('/api/sdx/game/chu3/import/lxns', {
+    mutationFn: async (): Promise<LxnsResult> => {
+      const game = lxnsGame
+      const token = lxnsToken.trim()
+      if (game === 'chu3') {
+        const data = await apiSdx<Chu3LxnsImportResult>('/api/sdx/game/chu3/import/lxns', {
+          method: 'POST',
+          body: { lxnsToken: token, importRecent: lxnsRecent },
+        })
+        return { game, data }
+      }
+      const data = await apiSdx<Mai2LxnsImportResult>('/api/sdx/game/mai2/import/lxns', {
         method: 'POST',
-        body: {
-          lxnsToken: lxnsToken.trim(),
-          friendCode: lxnsFriendCode.trim() || null,
-          importRecent: lxnsRecent,
-        },
-      }),
+        body: { lxnsToken: token },
+      })
+      return { game, data }
+    },
     onSuccess: (res) => {
       setLxnsResult(res)
       toast.success(bi('落雪数据导入完成', 'LXNS import finished'))
@@ -173,13 +181,13 @@ export function DataTab() {
         </div>
       </section>
 
-      {/* LXNS (落雪) import, CHUNITHM only */}
+      {/* LXNS (落雪) import: maimai DX and CHUNITHM */}
       <section className="space-y-3.5 pb-6 border-b border-border">
-        <SectionHeader title={bi('从落雪查分器导入 CHUNITHM 成绩', 'Import CHUNITHM scores from LXNS')} />
+        <SectionHeader title={bi('从落雪查分器导入成绩', 'Import scores from LXNS')} />
         <p className="text-xs text-fg-subtle">
           {bi(
-            '在落雪查分器的账号设置里生成个人 API 密钥，填到下面。好友码可留空，默认用密钥对应的玩家。',
-            'Create a personal API key in your LXNS account settings and paste it below. Friend code is optional.',
+            '在落雪查分器「账号设置」里生成个人 API 密钥，填到下面。只会补充或提高成绩，不会降低已有记录。舞萌需要先在机台上用这张卡玩过一次。',
+            'Create a personal API key in your LXNS account settings and paste it below. Scores are only added or improved, never lowered. maimai DX needs an existing profile on this card.',
           )}
         </p>
         <form
@@ -189,6 +197,17 @@ export function DataTab() {
             if (lxnsToken.trim()) lxnsMutation.mutate()
           }}
         >
+          <Field label={bi('游戏', 'Game')} htmlFor="lxns-game">
+            <Select
+              id="lxns-game"
+              value={lxnsGame}
+              onChange={(e) => {
+                setLxnsGame(e.target.value as LxnsGame)
+                setLxnsResult(null)
+              }}
+              options={LXNS_GAMES.map((id) => ({ value: id, label: GAME_MAP[id].name }))}
+            />
+          </Field>
           <Field label={bi('落雪 API 密钥', 'LXNS API key')} htmlFor="lxns-token" required>
             <Input
               id="lxns-token"
@@ -198,71 +217,25 @@ export function DataTab() {
               onChange={(e) => setLxnsToken(e.target.value)}
             />
           </Field>
-          <Field label={bi('好友码（可选）', 'Friend code (optional)')} htmlFor="lxns-fc">
-            <Input
-              id="lxns-fc"
-              inputMode="numeric"
-              value={lxnsFriendCode}
-              onChange={(e) => setLxnsFriendCode(e.target.value)}
-            />
-          </Field>
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="lxns-recent" className="text-sm text-fg">
-              {bi('同时导入最近游玩记录', 'Also import recent plays')}
-            </label>
-            <Switch
-              id="lxns-recent"
-              label={bi('同时导入最近游玩记录', 'Also import recent plays')}
-              checked={lxnsRecent}
-              onCheckedChange={setLxnsRecent}
-            />
-          </div>
+          {lxnsGame === 'chu3' ? (
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="lxns-recent" className="text-sm text-fg">
+                {bi('同时导入最近游玩记录', 'Also import recent plays')}
+              </label>
+              <Switch
+                id="lxns-recent"
+                label={bi('同时导入最近游玩记录', 'Also import recent plays')}
+                checked={lxnsRecent}
+                onCheckedChange={setLxnsRecent}
+              />
+            </div>
+          ) : null}
           <Button type="submit" variant="outline" size="md" disabled={!lxnsToken.trim()} loading={lxnsMutation.isPending}>
             <ArrowDownToLine className="h-3.5 w-3.5" />
             {bi('开始导入', 'Import')}
           </Button>
         </form>
-        {lxnsResult ? (
-          <div className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-fg-muted space-y-1">
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              <span>
-                {bi('玩家', 'Player')}: <span className="text-fg">{lxnsResult.playerName ?? '-'}</span>
-              </span>
-              {lxnsResult.createdLocalProfile ? <span>{bi('已新建本地存档', 'created a local profile')}</span> : null}
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              <span>
-                {bi('成绩', 'Scores')}: {lxnsResult.scoresFetched}
-              </span>
-              <span>
-                {bi('新增', 'new')} {lxnsResult.scoresInserted}
-              </span>
-              <span>
-                {bi('更新', 'updated')} {lxnsResult.scoresUpdated}
-              </span>
-              <span>
-                {bi('未变', 'unchanged')} {lxnsResult.scoresUnchanged}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              <span>
-                {bi('最近游玩', 'Recent')}: {lxnsResult.recentsFetched}
-              </span>
-              <span>
-                {bi('新增', 'new')} {lxnsResult.recentsInserted}
-              </span>
-              <span>
-                {bi('跳过', 'skipped')} {lxnsResult.recentsSkipped}
-              </span>
-            </div>
-            <div>
-              Rating: {(lxnsResult.currentRating / 100).toFixed(2)} / {bi('最高', 'max')} {(lxnsResult.highestRating / 100).toFixed(2)}
-            </div>
-            {lxnsResult.warnings?.map((w, i) => (
-              <div key={i} className="text-warning">{w}</div>
-            ))}
-          </div>
-        ) : null}
+        {lxnsResult ? <LxnsResultCard result={lxnsResult} /> : null}
       </section>
 
       {/* ALL.Net Transfer */}
@@ -379,20 +352,70 @@ export function DataTab() {
   )
 }
 
-/** LxnsChusanImportResponse in AquaDX ChusanLxnsImport.kt */
-interface LxnsImportResult {
-  playerName: string | null
-  friendCodeUsed: number | null
-  createdLocalProfile: boolean
-  scoresFetched: number
-  scoresInserted: number
-  scoresUpdated: number
-  scoresUnchanged: number
-  recentsFetched: number
-  recentsInserted: number
-  recentsSkipped: number
-  currentRating: number
-  highestRating: number
-  lastPlayDate: string | null
-  warnings?: string[]
+const LXNS_GAMES = ['mai2', 'chu3'] as const
+type LxnsGame = (typeof LXNS_GAMES)[number]
+type LxnsResult = { game: 'mai2'; data: Mai2LxnsImportResult } | { game: 'chu3'; data: Chu3LxnsImportResult }
+
+function LxnsResultCard({ result }: { result: LxnsResult }) {
+  const { bi } = useI18n()
+  const r = result.data
+  const rating = (v: number) => (result.game === 'chu3' ? (v / 100).toFixed(2) : String(v))
+  return (
+    <div className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-fg-muted space-y-1">
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        <span>
+          {bi('玩家', 'Player')}: <span className="text-fg">{r.playerName ?? '-'}</span>
+        </span>
+        {result.game === 'chu3' && result.data.createdLocalProfile ? (
+          <span>{bi('已新建本地存档', 'created a local profile')}</span>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        <span>
+          {bi('成绩', 'Scores')}: {r.scoresFetched}
+        </span>
+        <span>
+          {bi('新增', 'new')} {r.scoresInserted}
+        </span>
+        <span>
+          {bi('更新', 'updated')} {r.scoresUpdated}
+        </span>
+        <span>
+          {bi('未变', 'unchanged')} {r.scoresUnchanged}
+        </span>
+        {result.game === 'mai2' && result.data.scoresSkipped > 0 ? (
+          <span>
+            {bi('无法识别', 'skipped')} {result.data.scoresSkipped}
+          </span>
+        ) : null}
+      </div>
+      {result.game === 'chu3' ? (
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          <span>
+            {bi('最近游玩', 'Recent')}: {result.data.recentsFetched}
+          </span>
+          <span>
+            {bi('新增', 'new')} {result.data.recentsInserted}
+          </span>
+          <span>
+            {bi('跳过', 'skipped')} {result.data.recentsSkipped}
+          </span>
+        </div>
+      ) : null}
+      <div>
+        Rating: {rating(r.currentRating)} / {bi('最高', 'max')} {rating(r.highestRating)}
+        {result.game === 'mai2' && result.data.lxnsRating != null ? (
+          <span>
+            {' '}
+            ({bi('落雪', 'LXNS')} {result.data.lxnsRating})
+          </span>
+        ) : null}
+      </div>
+      {r.warnings?.map((w, i) => (
+        <div key={i} className="text-warning">
+          {w}
+        </div>
+      ))}
+    </div>
+  )
 }

@@ -677,6 +677,21 @@ export async function mockDispatch(
     const seg = sub.split('/')
     const route = `${m} ${seg.map((s, i) => (i > 0 && /^\d+$/.test(s) ? ':id' : s)).join('/')}`
     const id = Number(seg.find((s, i) => i > 0 && /^\d+$/.test(s)) ?? 0)
+    if (route === 'POST import/lxns') {
+      return {
+        playerName: state.me.displayName,
+        friendCodeUsed: 123456789,
+        lxnsRating: 14321,
+        scoresFetched: 120,
+        scoresInserted: 12,
+        scoresUpdated: 20,
+        scoresUnchanged: 86,
+        scoresSkipped: 2,
+        currentRating: 14350,
+        highestRating: 14350,
+        warnings: [],
+      }
+    }
     if (route === 'GET box') return state.mai2UserBox
     if (route === 'GET photos') return { items: state.mai2Photos.map((p) => p.fileName) }
     if (route === 'GET portrait') {
