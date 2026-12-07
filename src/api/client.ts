@@ -8,11 +8,21 @@ export class ApiError extends Error {
   status: number
   /** Untranslated server message, kept for logic that matches on it. */
   raw: string
-  constructor(status: number, message: string, raw?: string) {
+  /** Stable machine code from `/api/sdx` errors (`{ code, message }`), '' when absent. */
+  code: string
+  constructor(status: number, message: string, raw?: string, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.raw = raw ?? message
+    this.code = code ?? ''
+  }
+}
+
+function logoutOnInvalidToken(): void {
+  clearStoredToken()
+  if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+    window.location.assign('/login')
   }
 }
 
@@ -88,25 +98,26 @@ function stripHost(url: string, host = API_HOST): string {
   return host && url.startsWith(host) ? url.slice(host.length) : url
 }
 
-async function parseResponse<T>(res: Response): Promise<T> {
+async function parseResponse<T>(res: Response, hadToken = true): Promise<T> {
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     let message = text || res.statusText || `HTTP ${res.status}`
+    let code = ''
     try {
-      const parsed = JSON.parse(text) as { error?: string; message?: string }
-      if (parsed.error) message = parsed.error
-      else if (parsed.message) message = parsed.message
+      // /api/sdx: { code, message }. Older routes: { error } or plain text.
+      const parsed = JSON.parse(text) as { code?: string; error?: string; message?: string }
+      if (typeof parsed.code === 'string') code = parsed.code
+      if (parsed.message) message = parsed.message
+      else if (parsed.error) message = parsed.error
     } catch {
-      // plain text error (AquaDX convention)
+      // plain text error
     }
     message = message.trim()
-    if (message === 'Invalid token') {
-      clearStoredToken()
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-        window.location.assign('/login')
-      }
+    // /api/sdx answers 401 only for a missing or invalid token.
+    if (code === 'unauthorized' || (res.status === 401 && hadToken) || message === 'Invalid token') {
+      if (hadToken) logoutOnInvalidToken()
     }
-    throw new ApiError(res.status, translateServerError(message), message)
+    throw new ApiError(res.status, translateServerError(message), message, code)
   }
   if (res.status === 204) return undefined as T
   const ct = res.headers.get('content-type') || ''
@@ -173,19 +184,27 @@ export async function apiV2Admin<T>(path: string, opts: ApiV2Options = {}): Prom
 export interface ApiSdxOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   query?: QueryParams
+  /** JSON body. */
   body?: unknown
+  /** multipart/form-data body (file uploads). Takes precedence over `body`. */
+  formData?: FormData
   noAuth?: boolean
   reason?: string
   confirmToken?: string
+  signal?: AbortSignal
 }
 
+/**
+ * The SorutoDX web API (`/api/sdx/*`, contract in SorutoDX `docs/api/README.md`):
+ * Bearer auth, JSON bodies, `{ code, message }` errors, 204 for empty results.
+ */
 export async function apiSdx<T>(path: string, opts: ApiSdxOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET'
   const token = opts.noAuth ? null : getToken()
   const url = buildUrl(path, opts.query)
 
   if (IS_MOCK_DEMO) {
-    return (await mock().dispatch(method, stripHost(url), opts.body)) as T
+    return (await mock().dispatch(method, stripHost(url), opts.formData ?? opts.body)) as T
   }
 
   const headers: Record<string, string> = {}
@@ -193,13 +212,15 @@ export async function apiSdx<T>(path: string, opts: ApiSdxOptions = {}): Promise
   if (opts.reason) headers['X-SDX-Reason'] = opts.reason
   if (opts.confirmToken) headers['X-SDX-Confirm-Token'] = opts.confirmToken
   let reqBody: BodyInit | undefined
-  if (opts.body !== undefined) {
+  if (opts.formData) {
+    reqBody = opts.formData
+  } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     reqBody = JSON.stringify(opts.body)
   }
 
-  const res = await fetch(url, { method, headers, body: reqBody })
-  return parseResponse<T>(res)
+  const res = await fetch(url, { method, headers, body: reqBody, signal: opts.signal })
+  return parseResponse<T>(res, Boolean(token))
 }
 
 /**
@@ -242,9 +263,9 @@ export async function apiStatic<T>(path: string): Promise<T> {
   if (IS_MOCK_DEMO) {
     return (await mock().dispatch('GET', path)) as T
   }
-  if (path.startsWith('http')) return parseResponse<T>(await fetch(path))
+  if (path.startsWith('http')) return parseResponse<T>(await fetch(path), false)
   // Asset-pack JSON (a relative asset base with no image host) lives on the frontend's own origin.
-  if (!path.startsWith('/d/')) return parseResponse<T>(await fetch(path))
+  if (!path.startsWith('/d/')) return parseResponse<T>(await fetch(path), false)
   let lastErr: unknown = null
   for (const url of staticDataUrls(path)) {
     try {
