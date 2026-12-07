@@ -18,17 +18,6 @@ function paginate<T>(items: T[], page: number, size: number) {
   }
 }
 
-function paginateV2<T>(items: T[], page: number, size: number) {
-  const safeSize = Math.max(1, size)
-  const safePage = Math.max(0, page)
-  const start = safePage * safeSize
-  return {
-    content: items.slice(start, start + safeSize),
-    totalElements: items.length,
-    totalPages: Math.max(1, Math.ceil(items.length / safeSize)),
-  }
-}
-
 function addAudit(action: string, targetType: string, targetId: string, reason?: string) {
   const s = getMockState()
   s.adminAudit.unshift({
@@ -1523,34 +1512,16 @@ export async function mockDispatch(
     return { status: 'submitted', appeal }
   }
 
-  // ── 6A. Legacy AquaDX Admin (/api/v2/admin/*) ──────────────────────────────
-  if (pathname === '/api/v2/admin/status') return { isAdmin: true, username: state.me.username }
-  if (pathname === '/api/v2/admin/config/reload') {
-    addAudit('config.reload', 'system', 'legacy')
-    saveMockState()
-    return { status: 'ok', sourcePath: 'sorutodx.toml', reloadedPrefixes: ['chusan', 'censor'] }
-  }
-  if (pathname === '/api/v2/admin/user/list') {
-    const page = Number(params.get('page') ?? 0)
-    const size = Number(params.get('size') ?? 20)
-    const rows = state.adminUsers.map((u) => ({ id: u.auId, username: u.username, displayName: u.displayName, email: u.email, lastLogin: u.lastLogin, regTime: u.regTime, cardCount: u.cardCount }))
-    return paginateV2(rows, page, size)
-  }
-  if (pathname === '/api/v2/admin/user/search') {
-    const q = (params.get('q') || '').toLowerCase()
-    return state.adminUsers
-      .filter((u) => u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q))
-      .map((u) => ({ id: u.auId, username: u.username, displayName: u.displayName, email: u.email, lastLogin: u.lastLogin, regTime: u.regTime, cardCount: u.cardCount }))
-  }
-  if (pathname === '/api/v2/admin/allnet/title-tls') {
-    if (m === 'POST' && payload.gameId) {
-      state.titleTls[String(payload.gameId)] = Boolean(payload.enabled)
+  // ── 6A. ALL.Net / CHUNITHM admin (/api/sdx/admin/allnet/*, /api/sdx/admin/chu3/*) ──
+  if (pathname === '/api/sdx/admin/allnet/title-tls') {
+    if (m === 'PUT' && payload.gameId) {
+      state.titleTls[String(payload.gameId).toUpperCase()] = Boolean(payload.enabled)
       saveMockState()
     }
     return { games: state.titleTls }
   }
-  if (pathname === '/api/v2/admin/allnet/download-order/ini') {
-    if (m === 'GET') return state.downloadInis
+  if (pathname === '/api/sdx/admin/allnet/download-order/inis') {
+    if (m === 'GET') return { items: state.downloadInis }
     const created = {
       id: ++state.nextId,
       fileName: String(payload.fileName || 'opt.ini'),
@@ -1572,18 +1543,19 @@ export async function mockDispatch(
     saveMockState()
     return created
   }
-  if (pathname === '/api/v2/admin/allnet/download-order/ini/preview') {
+  if (pathname === '/api/sdx/admin/allnet/download-order/inis/preview') {
     return { content: `[OPTION]\nGAME_ID=${String(payload.gameId || 'SDEZ')}\nVERSION=${String(payload.optVersion || '1.00.00')}\n` }
   }
-  const iniDelMatch = pathname.match(/^\/api\/v2\/admin\/allnet\/download-order\/ini\/(\d+)(\/delete)?$/)
-  if (iniDelMatch && (m === 'DELETE' || iniDelMatch[2])) {
-    const id = Number(iniDelMatch[1])
+  const iniIdMatch = pathname.match(/^\/api\/sdx\/admin\/allnet\/download-order\/inis\/(\d+)$/)
+  if (iniIdMatch && m === 'DELETE') {
+    const id = Number(iniIdMatch[1])
     state.downloadInis = state.downloadInis.filter((x) => x.id !== id)
+    state.downloadAssignments = state.downloadAssignments.filter((x) => x.iniId !== id)
     saveMockState()
-    return { status: 'deleted', id }
+    return null
   }
-  if (pathname === '/api/v2/admin/allnet/download-order/assignment') {
-    if (m === 'GET') return state.downloadAssignments
+  if (pathname === '/api/sdx/admin/allnet/download-order/assignments') {
+    if (m === 'GET') return { items: state.downloadAssignments }
     const ini = state.downloadInis.find((i) => i.id === Number(payload.iniId)) ?? state.downloadInis[0]
     const created = {
       id: ++state.nextId,
@@ -1601,28 +1573,27 @@ export async function mockDispatch(
     saveMockState()
     return created
   }
-  const assignDelMatch = pathname.match(/^\/api\/v2\/admin\/allnet\/download-order\/assignment\/(\d+)(\/delete)?$/)
-  if (assignDelMatch && (m === 'DELETE' || assignDelMatch[2])) {
-    const id = Number(assignDelMatch[1])
+  const assignIdMatch = pathname.match(/^\/api\/sdx\/admin\/allnet\/download-order\/assignments\/(\d+)$/)
+  if (assignIdMatch && m === 'DELETE') {
+    const id = Number(assignIdMatch[1])
     state.downloadAssignments = state.downloadAssignments.filter((x) => x.id !== id)
     saveMockState()
-    return { status: 'deleted', id }
+    return null
   }
-  if (pathname === '/api/v2/admin/allnet/download-order/report') return state.downloadReports
-  if (pathname === '/api/v2/admin/allnet/download-order/loader-state') return state.loaderStates
+  if (pathname === '/api/sdx/admin/allnet/download-order/reports') return { items: state.downloadReports }
+  if (pathname === '/api/sdx/admin/allnet/download-order/loader-states') return { items: state.loaderStates }
 
-  // Chusan legacy admin
-  if (pathname === '/api/v2/admin/chusan/login-bonus/presets') {
-    if (m === 'GET') return state.loginBonusPresets
-    const created = { id: ++state.nextId, version: 225, presetName: String(payload.presetName || 'Preset'), isEnabled: Boolean(payload.isEnabled ?? true) }
+  if (pathname === '/api/sdx/admin/chu3/login-bonus/presets') {
+    if (m === 'GET') return { items: state.loginBonusPresets }
+    const created = { id: ++state.nextId, version: 1, presetName: String(payload.presetName || 'Preset'), isEnabled: Boolean(payload.isEnabled ?? true) }
     state.loginBonusPresets.push(created)
     saveMockState()
     return created
   }
-  const presetEntriesMatch = pathname.match(/^\/api\/v2\/admin\/chusan\/login-bonus\/presets\/(\d+)\/entries$/)
+  const presetEntriesMatch = pathname.match(/^\/api\/sdx\/admin\/chu3\/login-bonus\/presets\/(\d+)\/entries$/)
   if (presetEntriesMatch) {
     const pid = Number(presetEntriesMatch[1])
-    if (m === 'GET') return state.loginBonusEntries.filter((e) => e.presetId === pid)
+    if (m === 'GET') return { items: state.loginBonusEntries.filter((e) => e.presetId === pid) }
     const created = {
       id: ++state.nextId,
       presetId: pid,
@@ -1637,8 +1608,8 @@ export async function mockDispatch(
     saveMockState()
     return created
   }
-  if (pathname === '/api/v2/admin/chusan/unlock-challenge') {
-    if (m === 'GET') return state.unlockChallenges
+  if (pathname === '/api/sdx/admin/chu3/unlock-challenges') {
+    if (m === 'GET') return { items: state.unlockChallenges }
     const created = {
       id: ++state.nextId,
       unlockChallengeId: Number(payload.unlockChallengeId ?? 102),
@@ -1657,15 +1628,21 @@ export async function mockDispatch(
     saveMockState()
     return created
   }
-  const ucDelMatch = pathname.match(/^\/api\/v2\/admin\/chusan\/unlock-challenge\/(\d+)$/)
-  if (ucDelMatch && m === 'DELETE') {
-    const id = Number(ucDelMatch[1])
+  const ucIdMatch = pathname.match(/^\/api\/sdx\/admin\/chu3\/unlock-challenges\/(\d+)$/)
+  if (ucIdMatch && m === 'DELETE') {
+    const id = Number(ucIdMatch[1])
     state.unlockChallenges = state.unlockChallenges.filter((x) => x.id !== id)
     saveMockState()
-    return { status: 'deleted', id }
+    return null
   }
-  if (pathname === '/api/v2/admin/chusan/music-ranking') {
-    if (m === 'GET') return state.chu3Rankings
+  if (pathname === '/api/sdx/admin/chu3/music-ranking') {
+    if (m === 'GET') return { items: state.chu3Rankings }
+    if (m === 'DELETE') {
+      const type = params.get('type')
+      state.chu3Rankings = type ? state.chu3Rankings.filter((x) => x.type !== Number(type)) : []
+      saveMockState()
+      return null
+    }
     const created = {
       id: ++state.nextId,
       musicId: Number(payload.musicId ?? 2041),
@@ -1678,17 +1655,12 @@ export async function mockDispatch(
     saveMockState()
     return created
   }
-  const chu3RankDel = pathname.match(/^\/api\/v2\/admin\/chusan\/music-ranking\/(\d+)(\/delete)?$/)
-  if (chu3RankDel && (m === 'DELETE' || chu3RankDel[2])) {
-    const id = Number(chu3RankDel[1])
+  const chu3RankIdMatch = pathname.match(/^\/api\/sdx\/admin\/chu3\/music-ranking\/(\d+)$/)
+  if (chu3RankIdMatch && m === 'DELETE') {
+    const id = Number(chu3RankIdMatch[1])
     state.chu3Rankings = state.chu3Rankings.filter((x) => x.id !== id)
     saveMockState()
-    return { status: 'deleted', id }
-  }
-  if (pathname === '/api/v2/admin/chusan/music-ranking/clear-all') {
-    state.chu3Rankings = []
-    saveMockState()
-    return { status: 'cleared' }
+    return null
   }
 
   // Ongeki legacy admin
