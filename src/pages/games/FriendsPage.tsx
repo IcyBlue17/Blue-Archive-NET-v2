@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Star, Trash2, UserPlus, Users } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx, apiV2 } from '@/api/client'
 import type {
   Chu3RivalEntry,
   Mai2RivalCompare,
@@ -87,13 +87,13 @@ export function FriendsPage({
 
   const chu3Query = useQuery({
     queryKey: ['rivals', 'chu3'],
-    queryFn: () => apiV2<Chu3RivalEntry[]>('/api/v2/game/chu3/rival/list'),
+    queryFn: async () => (await apiSdx<{ items: Chu3RivalEntry[] }>('/api/sdx/game/chu3/rivals')).items,
     enabled: game === 'chu3',
   })
 
   const mai2Query = useQuery({
     queryKey: ['rivals', 'mai2'],
-    queryFn: () => apiV2<Mai2RivalEntry[]>('/api/v2/game/mai2/rival/list'),
+    queryFn: async () => (await apiSdx<{ items: Mai2RivalEntry[] }>('/api/sdx/game/mai2/rivals')).items,
     enabled: game === 'mai2',
   })
 
@@ -106,15 +106,15 @@ export function FriendsPage({
   const compareQuery = useQuery({
     queryKey: ['rivals', 'mai2', 'compare', compareRivalId],
     queryFn: () =>
-      apiV2<Mai2RivalCompare>('/api/v2/game/mai2/rival/music', {
-        query: { rivalId: compareRivalId ?? 0 },
-      }),
+      apiSdx<Mai2RivalCompare>(`/api/sdx/game/mai2/rivals/${compareRivalId ?? 0}/compare`),
     enabled: game === 'mai2' && compareRivalId != null,
   })
 
   const addMut = useMutation({
     mutationFn: (username: string) =>
-      apiV2(`/api/v2/game/${game}/rival/add`, { query: { username } }),
+      game === 'ongeki'
+        ? apiV2(`/api/v2/game/${game}/rival/add`, { query: { username } })
+        : apiSdx(`/api/sdx/game/${game}/rivals`, { method: 'POST', body: { username } }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['rivals', game] })
       setAddUsername('')
@@ -125,9 +125,9 @@ export function FriendsPage({
 
   const removeMut = useMutation({
     mutationFn: (id: number) =>
-      apiV2(`/api/v2/game/${game}/rival/remove`, {
-        query: game === 'mai2' ? { rivalId: id } : { rivalExtId: id },
-      }),
+      game === 'ongeki'
+        ? apiV2(`/api/v2/game/${game}/rival/remove`, { query: { rivalExtId: id } })
+        : apiSdx(`/api/sdx/game/${game}/rivals/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['rivals', game] })
       toast.success(bi('已移除Rivals', 'Rival removed'))
@@ -137,9 +137,7 @@ export function FriendsPage({
 
   const chu3FavMut = useMutation({
     mutationFn: ({ rivalExtId, isFavorite }: { rivalExtId: number; isFavorite: boolean }) =>
-      apiV2(`/api/v2/game/chu3/rival/${isFavorite ? 'favorite-remove' : 'favorite-add'}`, {
-        query: { rivalExtId },
-      }),
+      apiSdx(`/api/sdx/game/chu3/rivals/${rivalExtId}/favorite`, { method: isFavorite ? 'DELETE' : 'PUT' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['rivals', 'chu3'] })
     },

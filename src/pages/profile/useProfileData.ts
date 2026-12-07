@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { apiSdx, apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type { GenericGamePlaylog, GenericGameSummary, TrendEntry } from '@/api/types'
 import type { GameId } from '@/lib/config'
-import { PROFILE_FROM_SDX, type ProfileCustomization } from './customization'
-import { bestPlay, sortLogs, type UserMusicRow } from './profileStats'
+import type { ProfileCustomization } from './customization'
+import { sortLogs, type UserMusicRow } from './profileStats'
 
 /** Response of SorutoDX GET|POST /api/sdx/profile/{game}; sections the viewer may not see are absent. */
 export interface ProfileBundle {
@@ -36,10 +36,8 @@ export interface ProfileData {
 const EMPTY: never[] = []
 
 /**
- * Everything the profile shows for one game.
- * SorutoDX: one call to /api/sdx/profile/{game}, already filtered by the owner's privacy settings
- * and with the best play computed server-side.
- * AquaDX: the plain /api/v2 endpoints, aggregated here.
+ * Everything the profile shows for one game: one call to /api/sdx/profile/{game}, already
+ * filtered by the owner's privacy settings and with the best play computed server-side.
  */
 export function useProfileData({
   username,
@@ -58,8 +56,6 @@ export function useProfileData({
   catalogReady: boolean
   isAuthenticated: boolean
 }): ProfileData {
-  const noAuth = !isAuthenticated
-
   const bundleQuery = useQuery({
     queryKey: ['profile', 'bundle', username, game, musicIds.length],
     queryFn: () =>
@@ -67,68 +63,23 @@ export function useProfileData({
         method: 'POST',
         query: { username },
         body: rich ? musicIds : [],
-        noAuth,
+        noAuth: !isAuthenticated,
       }),
-    enabled: PROFILE_FROM_SDX && enabled && catalogReady,
-  })
-
-  const v2 = !PROFILE_FROM_SDX && enabled
-  const summaryQuery = useQuery({
-    queryKey: ['profile', 'game-summary', username, game],
-    queryFn: () => apiV2<GenericGameSummary>(`/api/v2/game/${game}/user-summary`, { query: { username }, noAuth }),
-    enabled: v2,
-  })
-  const loaded = Boolean(summaryQuery.data)
-  const trendQuery = useQuery({
-    queryKey: ['profile', 'trend', username, game],
-    queryFn: () => apiV2<TrendEntry[]>(`/api/v2/game/${game}/trend`, { query: { username }, noAuth }),
-    enabled: v2 && loaded,
-  })
-  // Every playlog (AquaDX `recent` is not paged).
-  const recentQuery = useQuery({
-    queryKey: ['profile', 'recent', username, game],
-    queryFn: () => apiV2<GenericGamePlaylog[]>(`/api/v2/game/${game}/recent`, { query: { username }, noAuth }),
-    enabled: v2 && loaded,
-  })
-  const detailQuery = useQuery({
-    queryKey: ['profile', 'user-detail', username, game],
-    queryFn: () => apiV2<Record<string, unknown>>(`/api/v2/game/${game}/user-detail`, { query: { username }, noAuth }),
-    enabled: v2 && loaded && rich,
-  })
-  const musicQuery = useQuery({
-    queryKey: ['profile', 'user-music', username, game, musicIds.length],
-    queryFn: () =>
-      apiV2<UserMusicRow[]>(`/api/v2/game/${game}/user-music-from-list`, { query: { username }, body: musicIds, noAuth }),
-    enabled: v2 && loaded && rich && musicIds.length > 0,
+    enabled: enabled && catalogReady,
   })
 
   const bundle = bundleQuery.data
-  const v2Logs = recentQuery.data ?? summaryQuery.data?.recent ?? EMPTY
-  const v2Best = useMemo(() => (PROFILE_FROM_SDX ? null : bestPlay(v2Logs)), [v2Logs])
   const bundleLogs = useMemo(() => sortLogs(bundle?.recent ?? EMPTY), [bundle?.recent])
 
-  if (PROFILE_FROM_SDX) {
-    return {
-      summary: bundle?.summary,
-      summaryLoading: bundleQuery.isLoading || (enabled && !catalogReady),
-      trend: bundle?.trend ?? EMPTY,
-      trendLoading: bundleQuery.isLoading,
-      logs: bundleLogs,
-      detail: bundle?.detail,
-      userMusic: bundle?.userMusic ?? EMPTY,
-      musicLoading: bundleQuery.isLoading,
-      best: bundle?.activity?.bestPlay ?? null,
-    }
-  }
   return {
-    summary: summaryQuery.data,
-    summaryLoading: summaryQuery.isLoading,
-    trend: trendQuery.data ?? EMPTY,
-    trendLoading: trendQuery.isLoading,
-    logs: v2Logs,
-    detail: detailQuery.data,
-    userMusic: musicQuery.data ?? EMPTY,
-    musicLoading: musicQuery.isLoading,
-    best: v2Best,
+    summary: bundle?.summary,
+    summaryLoading: bundleQuery.isLoading || (enabled && !catalogReady),
+    trend: bundle?.trend ?? EMPTY,
+    trendLoading: bundleQuery.isLoading,
+    logs: bundleLogs,
+    detail: bundle?.detail,
+    userMusic: bundle?.userMusic ?? EMPTY,
+    musicLoading: bundleQuery.isLoading,
+    best: bundle?.activity?.bestPlay ?? null,
   }
 }

@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Sparkles, Trash2, Upload } from 'lucide-react'
-import { apiSdx, apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import type { AllNetRegionsResp } from '@/api/types'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
@@ -47,21 +47,21 @@ export function ProfileTab() {
 
   const saveProfileMutation = useMutation({
     mutationFn: async () => {
-      // Only send what changed; one request per field is what /user/setting accepts.
+      // Only send what changed, all in one PATCH.
+      const patch: Record<string, string | boolean> = {}
       const updates: Array<[string, string, string]> = [
         ['displayName', displayName.trim(), user?.displayName ?? ''],
         ['profileLocation', profileLocation.trim(), user?.profileLocation ?? ''],
         ['profileBio', profileBio.trim(), user?.profileBio ?? ''],
         ['country', country, user?.country ?? ''],
-        ['optOutOfLeaderboard', String(optOut), String(Boolean(user?.optOutOfLeaderboard))],
       ]
       for (const [key, value, before] of updates) {
-        if (value === before) continue
-        await apiV2('/api/v2/user/setting', { form: { key, value } })
+        if (value !== before) patch[key] = value
       }
-      if (regionId && regionId !== (user?.region ?? '')) {
-        await apiV2('/api/v2/user/change-region', { form: { regionId } })
-      }
+      if (optOut !== Boolean(user?.optOutOfLeaderboard)) patch.optOutOfLeaderboard = optOut
+      if (regionId && regionId !== (user?.region ?? '')) patch.regionId = regionId
+      if (Object.keys(patch).length === 0) return
+      await apiSdx('/api/sdx/me', { method: 'PATCH', body: patch })
     },
     onSuccess: async () => {
       await refetchMe()
@@ -76,7 +76,7 @@ export function ProfileTab() {
     mutationFn: (file: File) => {
       const formData = new FormData()
       formData.append('file', file)
-      return apiV2('/api/v2/user/upload-pfp', { formData })
+      return apiSdx('/api/sdx/me/avatar', { method: 'PUT', formData })
     },
     onSuccess: async () => {
       setCropFile(null)
@@ -89,7 +89,7 @@ export function ProfileTab() {
   })
 
   const deleteAccountMutation = useMutation({
-    mutationFn: () => apiV2('/api/v2/user/delete-account'),
+    mutationFn: () => apiSdx('/api/sdx/me', { method: 'DELETE' }),
     onSuccess: async () => {
       await logout()
       toast.success(bi('账号已删除', 'Account deleted'))

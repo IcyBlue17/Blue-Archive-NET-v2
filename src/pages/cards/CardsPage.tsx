@@ -77,8 +77,9 @@ export function CardsPage() {
   const previewQuery = useQuery({
     queryKey: ['card', 'summary', previewCardId],
     queryFn: () =>
-      apiV2<{ card: Card; summary: CardSummary }>('/api/v2/card/summary', {
-        query: { cardId: previewCardId ?? '' },
+      apiSdx<{ card: Card; summary: CardSummary }>('/api/sdx/me/cards/preview', {
+        method: 'POST',
+        body: { cardId: previewCardId ?? '' },
       }),
     enabled: Boolean(previewCardId),
   })
@@ -101,8 +102,9 @@ export function CardsPage() {
   const linkPreviewQuery = useQuery({
     queryKey: ['card', 'summary', 'link', parsedCard.value],
     queryFn: () =>
-      apiV2<{ card: Card; summary: CardSummary }>('/api/v2/card/summary', {
-        query: { cardId: parsedCard.value },
+      apiSdx<{ card: Card; summary: CardSummary }>('/api/sdx/me/cards/preview', {
+        method: 'POST',
+        body: { cardId: parsedCard.value },
       }),
     enabled: linkOpen && parsedCard.valid,
     retry: false,
@@ -122,10 +124,11 @@ export function CardsPage() {
 
   const linkMutation = useMutation({
     mutationFn: () =>
-      apiV2('/api/v2/card/link', {
-        query: {
+      apiSdx<Card>('/api/sdx/me/cards', {
+        method: 'POST',
+        body: {
           cardId: parsedCard.value,
-          migrate: migrateSelection.join(','),
+          migrate: migrateSelection,
         },
       }),
     onSuccess: async () => {
@@ -141,9 +144,7 @@ export function CardsPage() {
 
   const unlinkMutation = useMutation({
     mutationFn: (cardId: string) =>
-      apiV2('/api/v2/card/unlink', {
-        query: { cardId },
-      }),
+      apiSdx(`/api/sdx/me/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' }),
     onSuccess: async () => {
       await refetchMe()
       void qc.invalidateQueries({ queryKey: ['home', 'user-games'] })

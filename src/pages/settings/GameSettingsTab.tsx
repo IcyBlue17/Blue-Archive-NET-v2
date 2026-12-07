@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, SlidersHorizontal } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import type { GameOption } from '@/api/types'
 import { Link } from 'react-router-dom'
 import { GAMES, siteConfig, type GameId } from '@/lib/config'
@@ -116,7 +116,7 @@ function groupGame(group: string): GameId | null {
 }
 
 /**
- * AquaDX per-user settings (/api/v2/settings/get). With `game` it shows only
+ * Per-user game settings (/api/sdx/me/settings). With `game` it shows only
  * that game's groups (used inside the game's own menu); without it only the
  * account-wide groups, plus links to each game's own settings page.
  */
@@ -127,14 +127,16 @@ export function GameSettingsTab({ game }: { game?: GameId } = {}) {
 
   const settingsQuery = useQuery({
     queryKey: ['settings', 'global-game'],
-    queryFn: () => apiV2<GameOption[]>('/api/v2/settings/get'),
+    queryFn: async () => (await apiSdx<{ items?: GameOption[] }>('/api/sdx/me/settings'))?.items ?? [],
   })
 
   const setMutation = useMutation({
     mutationFn: async (pairs: Array<{ key: string; value: string }>) => {
-      for (const { key, value } of pairs) {
-        await apiV2('/api/v2/settings/set', { form: { key, value } })
-      }
+      // One PATCH for all keys; the server checks them all before writing any.
+      const body: Record<string, string> = {}
+      for (const { key, value } of pairs) body[key] = value
+      const res = await apiSdx<{ items?: GameOption[] }>('/api/sdx/me/settings', { method: 'PATCH', body })
+      if (res?.items) qc.setQueryData(['settings', 'global-game'], res.items)
     },
     onSuccess: (_res, pairs) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'global-game'] })

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SlidersHorizontal } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
 import { Button, EmptyState, Input, PageSkeleton, SectionHeader, Select, Switch, toast } from '@/components/ui'
 import { getErrMessage } from './shared'
@@ -55,12 +55,13 @@ export function UserOptionsPage({ game }: { game: OptionGame }) {
 
   const query = useQuery({
     queryKey,
-    queryFn: () => apiV2<OptionRow | null>(`/api/v2/game/${game}/user-option`),
+    // 204 (no options saved yet) reads as null.
+    queryFn: async () => (await apiSdx<OptionRow | undefined>(`/api/sdx/game/${game}/options`)) ?? null,
   })
 
   const setMut = useMutation({
     mutationFn: ({ field, value }: { field: string; value: number }) =>
-      apiV2(`/api/v2/game/${game}/user-option-set`, { form: { field, value } }),
+      apiSdx<OptionRow>(`/api/sdx/game/${game}/options`, { method: 'PATCH', body: { [field]: value } }),
     onSuccess: (_res, { field }) => {
       void qc.invalidateQueries({ queryKey })
       setDrafts((prev) => {

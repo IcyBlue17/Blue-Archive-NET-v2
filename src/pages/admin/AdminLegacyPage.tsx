@@ -15,7 +15,7 @@ import {
   Trophy,
   Unlock,
 } from 'lucide-react'
-import { apiV2Admin } from '@/api/client'
+import { apiSdx, apiV2Admin } from '@/api/client'
 import type {
   Chu3RankingEntry,
   DownloadAssignment,
@@ -93,34 +93,35 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
   // ── ALL.Net Queries ──
   const tlsQuery = useQuery({
     queryKey: ['legacy', 'title-tls'],
-    queryFn: () => apiV2Admin<{ games: Record<string, boolean> }>('/api/v2/admin/allnet/title-tls'),
+    queryFn: () => apiSdx<{ games: Record<string, boolean> }>('/api/sdx/admin/allnet/title-tls'),
     enabled: section === 'allnet' && allnetSub === 'tls',
   })
   const iniQuery = useQuery({
     queryKey: ['legacy', 'download-ini'],
-    queryFn: () => apiV2Admin<DownloadIni[]>('/api/v2/admin/allnet/download-order/ini'),
+    queryFn: async () => (await apiSdx<{ items: DownloadIni[] }>('/api/sdx/admin/allnet/download-order/inis')).items,
     enabled: section === 'allnet' && (allnetSub === 'ini' || allnetSub === 'assign'),
   })
   const assignQuery = useQuery({
     queryKey: ['legacy', 'download-assign'],
-    queryFn: () => apiV2Admin<DownloadAssignment[]>('/api/v2/admin/allnet/download-order/assignment'),
+    queryFn: async () =>
+      (await apiSdx<{ items: DownloadAssignment[] }>('/api/sdx/admin/allnet/download-order/assignments')).items,
     enabled: section === 'allnet' && allnetSub === 'assign',
   })
   const reportsQuery = useQuery({
     queryKey: ['legacy', 'download-reports'],
-    queryFn: () => apiV2Admin<DownloadReport[]>('/api/v2/admin/allnet/download-order/report'),
+    queryFn: async () => (await apiSdx<{ items: DownloadReport[] }>('/api/sdx/admin/allnet/download-order/reports')).items,
     enabled: section === 'allnet' && allnetSub === 'reports',
   })
   const loaderQuery = useQuery({
     queryKey: ['legacy', 'loader-state'],
-    queryFn: () => apiV2Admin<LoaderState[]>('/api/v2/admin/allnet/download-order/loader-state'),
+    queryFn: async () => (await apiSdx<{ items: LoaderState[] }>('/api/sdx/admin/allnet/download-order/loader-states')).items,
     enabled: section === 'allnet' && allnetSub === 'reports',
   })
 
   // ── CHUNITHM Queries ──
   const presetsQuery = useQuery({
     queryKey: ['legacy', 'chu3-presets'],
-    queryFn: () => apiV2Admin<LoginBonusPreset[]>('/api/v2/admin/chusan/login-bonus/presets'),
+    queryFn: async () => (await apiSdx<{ items: LoginBonusPreset[] }>('/api/sdx/admin/chu3/login-bonus/presets')).items,
     enabled: section === 'chusan' && chusanSub === 'bonus',
   })
   const [selectedPresetId, setSelectedPresetId] = useState<number | null>(null)
@@ -128,18 +129,18 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const entriesQuery = useQuery({
     queryKey: ['legacy', 'chu3-entries', activePresetId],
-    queryFn: () =>
-      apiV2Admin<LoginBonusEntry[]>(`/api/v2/admin/chusan/login-bonus/presets/${activePresetId}/entries`),
+    queryFn: async () =>
+      (await apiSdx<{ items: LoginBonusEntry[] }>(`/api/sdx/admin/chu3/login-bonus/presets/${activePresetId}/entries`)).items,
     enabled: section === 'chusan' && chusanSub === 'bonus' && activePresetId !== null,
   })
   const challengeQuery = useQuery({
     queryKey: ['legacy', 'chu3-challenges'],
-    queryFn: () => apiV2Admin<UnlockChallengeRow[]>('/api/v2/admin/chusan/unlock-challenge'),
+    queryFn: async () => (await apiSdx<{ items: UnlockChallengeRow[] }>('/api/sdx/admin/chu3/unlock-challenges')).items,
     enabled: section === 'chusan' && chusanSub === 'challenge',
   })
   const chu3RankQuery = useQuery({
     queryKey: ['legacy', 'chu3-ranking'],
-    queryFn: () => apiV2Admin<Chu3RankingEntry[]>('/api/v2/admin/chusan/music-ranking'),
+    queryFn: async () => (await apiSdx<{ items: Chu3RankingEntry[] }>('/api/sdx/admin/chu3/music-ranking')).items,
     enabled: section === 'chusan' && chusanSub === 'ranking',
   })
 
@@ -185,8 +186,8 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const handleToggleTls = async (gameId: string, enabled: boolean) => {
     try {
-      await apiV2Admin('/api/v2/admin/allnet/title-tls', {
-        method: 'POST',
+      await apiSdx('/api/sdx/admin/allnet/title-tls', {
+        method: 'PUT',
         body: { gameId, enabled },
       })
       toast.success(`${gameId} TLS ${enabled ? 'ON' : 'OFF'}`)
@@ -198,7 +199,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const handleCreateIni = async () => {
     try {
-      await apiV2Admin('/api/v2/admin/allnet/download-order/ini', {
+      await apiSdx('/api/sdx/admin/allnet/download-order/inis', {
         method: 'POST',
         body: { ...iniForm, gameDesc: iniForm.title, partSize: '1048576', reportUrl: '', reportInterval: 300, releaseType: 1, immediatelyRelease: 1 },
       })
@@ -213,7 +214,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const handlePreviewIni = async () => {
     try {
-      const res = await apiV2Admin<{ content: string }>('/api/v2/admin/allnet/download-order/ini/preview', {
+      const res = await apiSdx<{ content: string }>('/api/sdx/admin/allnet/download-order/inis/preview', {
         method: 'POST',
         body: iniForm,
       })
@@ -225,7 +226,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const handleCreateAssign = async () => {
     try {
-      await apiV2Admin('/api/v2/admin/allnet/download-order/assignment', {
+      await apiSdx('/api/sdx/admin/allnet/download-order/assignments', {
         method: 'POST',
         body: {
           serial: assignForm.serial.trim(),
@@ -246,7 +247,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
   const handleCreatePreset = async () => {
     if (!presetName.trim()) return
     try {
-      await apiV2Admin('/api/v2/admin/chusan/login-bonus/presets', {
+      await apiSdx('/api/sdx/admin/chu3/login-bonus/presets', {
         method: 'POST',
         body: { presetName: presetName.trim(), isEnabled: true, isRepeatable: false },
       })
@@ -262,7 +263,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
   const handleCreateEntry = async () => {
     if (activePresetId === null) return
     try {
-      await apiV2Admin(`/api/v2/admin/chusan/login-bonus/presets/${activePresetId}/entries`, {
+      await apiSdx(`/api/sdx/admin/chu3/login-bonus/presets/${activePresetId}/entries`, {
         method: 'POST',
         body: {
           loginBonusName: entryForm.loginBonusName.trim() || 'Day Bonus',
@@ -283,7 +284,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const handleCreateChallenge = async () => {
     try {
-      await apiV2Admin('/api/v2/admin/chusan/unlock-challenge', {
+      await apiSdx('/api/sdx/admin/chu3/unlock-challenges', {
         method: 'POST',
         body: {
           unlockChallengeId: Number(challengeForm.unlockChallengeId),
@@ -309,19 +310,20 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
 
   const handleCreateRank = async () => {
     if (!rankModal) return
-    const path = rankModal === 'chu3' ? '/api/v2/admin/chusan/music-ranking' : '/api/v2/admin/ongeki/music-ranking'
+    const body = {
+      musicId: Number(rankForm.musicId),
+      point: Number(rankForm.point),
+      type: Number(rankForm.type),
+      sortOrder: Number(rankForm.sortOrder),
+      userName: rankModal === 'ongeki' ? rankForm.userName.trim() || null : undefined,
+      enable: true,
+    }
     try {
-      await apiV2Admin(path, {
-        method: 'POST',
-        body: {
-          musicId: Number(rankForm.musicId),
-          point: Number(rankForm.point),
-          type: Number(rankForm.type),
-          sortOrder: Number(rankForm.sortOrder),
-          userName: rankModal === 'ongeki' ? rankForm.userName.trim() || null : undefined,
-          enable: true,
-        },
-      })
+      if (rankModal === 'chu3') {
+        await apiSdx('/api/sdx/admin/chu3/music-ranking', { method: 'POST', body })
+      } else {
+        await apiV2Admin('/api/v2/admin/ongeki/music-ranking', { method: 'POST', body })
+      }
       toast.success(bi('已添加榜单曲目', 'Ranking entry added'))
       setRankModal(null)
       void qc.invalidateQueries({ queryKey: ['legacy', rankModal === 'chu3' ? 'chu3-ranking' : 'on9-ranking'] })
@@ -448,7 +450,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                                 action: 'legacy.ini.delete',
                                 target: String(ini.id),
                                 run: async () => {
-                                  await apiV2Admin(`/api/v2/admin/allnet/download-order/ini/${ini.id}`, { method: 'DELETE' })
+                                  await apiSdx(`/api/sdx/admin/allnet/download-order/inis/${ini.id}`, { method: 'DELETE' })
                                   toast.success(bi('已删除 INI', 'INI deleted'))
                                   void qc.invalidateQueries({ queryKey: ['legacy', 'download-ini'] })
                                 },
@@ -513,7 +515,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                                 action: 'legacy.assignment.delete',
                                 target: String(a.id),
                                 run: async () => {
-                                  await apiV2Admin(`/api/v2/admin/allnet/download-order/assignment/${a.id}`, {
+                                  await apiSdx(`/api/sdx/admin/allnet/download-order/assignments/${a.id}`, {
                                     method: 'DELETE',
                                   })
                                   toast.success(bi('已删除分配', 'Assignment deleted'))
@@ -715,7 +717,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                                 action: 'legacy.challenge.delete',
                                 target: String(c.id),
                                 run: async () => {
-                                  await apiV2Admin(`/api/v2/admin/chusan/unlock-challenge/${c.id}`, { method: 'DELETE' })
+                                  await apiSdx(`/api/sdx/admin/chu3/unlock-challenges/${c.id}`, { method: 'DELETE' })
                                   toast.success(bi('已删除挑战', 'Challenge deleted'))
                                   void qc.invalidateQueries({ queryKey: ['legacy', 'chu3-challenges'] })
                                 },
@@ -743,7 +745,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                       action: 'legacy.chu3_ranking.clear',
                       target: 'all',
                       run: async () => {
-                        await apiV2Admin('/api/v2/admin/chusan/music-ranking/clear-all', { method: 'DELETE' })
+                        await apiSdx('/api/sdx/admin/chu3/music-ranking', { method: 'DELETE' })
                         toast.success(bi('已清空排行', 'Rankings cleared'))
                         void qc.invalidateQueries({ queryKey: ['legacy', 'chu3-ranking'] })
                       },
@@ -790,7 +792,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
                                 action: 'legacy.chu3_ranking.delete',
                                 target: String(r.id),
                                 run: async () => {
-                                  await apiV2Admin(`/api/v2/admin/chusan/music-ranking/${r.id}`, { method: 'DELETE' })
+                                  await apiSdx(`/api/sdx/admin/chu3/music-ranking/${r.id}`, { method: 'DELETE' })
                                   toast.success(bi('已删除', 'Deleted'))
                                   void qc.invalidateQueries({ queryKey: ['legacy', 'chu3-ranking'] })
                                 },

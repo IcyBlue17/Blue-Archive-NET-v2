@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Download, Upload } from 'lucide-react'
-import { apiStreamNDJSON, apiV2, ApiError } from '@/api/client'
+import { apiSdx, apiStreamNDJSON, ApiError } from '@/api/client'
 import type { AllNetClient, TrCheckGood, TrStreamMessage } from '@/api/types'
 import { GAMES, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
@@ -25,7 +25,7 @@ export function DataTab() {
   const [pushData, setPushData] = useState('')
 
   const exportMutation = useMutation({
-    mutationFn: () => apiV2<Record<string, unknown>>(`/api/v2/game/${exportGame}/export`),
+    mutationFn: () => apiSdx<Record<string, unknown>>(`/api/sdx/me/games/${exportGame}/export`),
     onSuccess: (data) => {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -46,10 +46,11 @@ export function DataTab() {
   const [lxnsRecent, setLxnsRecent] = useState(true)
   const [lxnsResult, setLxnsResult] = useState<LxnsImportResult | null>(null)
 
-  // port of AquaNet's LXNS import (ChusanLxnsImport.kt: POST /api/v2/game/chu3/import-lxns)
+  // port of AquaNet's LXNS import (ChusanLxnsImport.kt), now POST /api/sdx/game/chu3/import/lxns
   const lxnsMutation = useMutation({
     mutationFn: () =>
-      apiV2<LxnsImportResult>('/api/v2/game/chu3/import-lxns', {
+      apiSdx<LxnsImportResult>('/api/sdx/game/chu3/import/lxns', {
+        method: 'POST',
         body: {
           lxnsToken: lxnsToken.trim(),
           friendCode: lxnsFriendCode.trim() || null,
@@ -67,7 +68,7 @@ export function DataTab() {
 
   const importMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      apiV2(`/api/v2/game/${exportGame}/import`, { body: payload }),
+      apiSdx(`/api/sdx/me/games/${exportGame}/import`, { method: 'POST', body: payload }),
     onSuccess: () => {
       toast.success(bi('导入成功', 'Imported'))
     },
@@ -77,7 +78,7 @@ export function DataTab() {
   })
 
   const checkMutation = useMutation({
-    mutationFn: () => apiV2<TrCheckGood>('/api/v2/transfer/check', { body: client }),
+    mutationFn: () => apiSdx<TrCheckGood>('/api/sdx/transfer/check', { method: 'POST', body: client }),
     onSuccess: (res) => {
       setCheckResult(res)
       toast.success(bi('连接测试通过', 'Connection OK'))
@@ -89,7 +90,8 @@ export function DataTab() {
 
   const pushMutation = useMutation({
     mutationFn: () =>
-      apiV2('/api/v2/transfer/push', {
+      apiSdx('/api/sdx/transfer/push', {
+        method: 'POST',
         body: { client, data: pushData },
       }),
     onSuccess: () => {
@@ -116,7 +118,7 @@ export function DataTab() {
     setPullLogs([])
     setPulling(true)
     try {
-      await apiStreamNDJSON<TrStreamMessage>('/api/v2/transfer/pull', client, (msg) => {
+      await apiStreamNDJSON<TrStreamMessage>('/api/sdx/transfer/pull', client, (msg) => {
         setPullLogs((prev) => [...prev, msg])
       })
       toast.success(bi('拉取完成', 'Pull complete'))

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, KeyRound, Lock } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
 import { Button, Field, Input, toast } from '@/components/ui'
 
@@ -19,8 +19,9 @@ export function ChangePasswordPage() {
 
   const changeMutation = useMutation({
     mutationFn: () =>
-      apiV2('/api/v2/user/change-password', {
-        form: { token: token.trim(), password },
+      apiSdx('/api/sdx/auth/password/reset', {
+        method: 'POST',
+        body: { token: token.trim(), password },
         noAuth: true,
       }),
     onSuccess: () => {

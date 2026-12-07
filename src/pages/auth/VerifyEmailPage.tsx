@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { Button, toast } from '@/components/ui'
@@ -22,7 +22,7 @@ export function VerifyEmailPage() {
   useEffect(() => {
     if (!token || attempted.current) return
     attempted.current = true
-    apiV2('/api/v2/user/confirm-email', { form: { token }, noAuth: true })
+    apiSdx('/api/sdx/auth/email/confirm', { method: 'POST', body: { token }, noAuth: true })
       .then(() => {
         setStatus('success')
         void refetchMe()
@@ -34,7 +34,7 @@ export function VerifyEmailPage() {
   }, [token, bi, refetchMe])
 
   const resendMutation = useMutation({
-    mutationFn: () => apiV2('/api/v2/user/resend-confirmation'),
+    mutationFn: () => apiSdx('/api/sdx/auth/email/resend', { method: 'POST' }),
     onSuccess: () => toast.success(bi('验证邮件已重新发送', 'Confirmation email resent')),
     onError: (err) => toast.error(err instanceof ApiError ? err.message : bi('发送失败', 'Failed')),
   })

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Download, KeyRound, Terminal } from 'lucide-react'
-import { ApiError, apiSdx, apiV2 } from '@/api/client'
+import { ApiError } from '@/api/client'
+import { addMyKeychip, fetchMyKeychips, MY_KEYCHIPS_KEY } from '@/lib/keychips'
 import { defaultServerHost, siteConfig } from '@/lib/config'
 import { formatKeychip } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
@@ -15,8 +16,8 @@ export function SetupPage() {
   const qc = useQueryClient()
 
   const keychipsQuery = useQuery({
-    queryKey: ['settings', 'keychips'],
-    queryFn: () => apiV2<{ keychips?: string[] }>('/api/v2/user/keychip'),
+    queryKey: MY_KEYCHIPS_KEY,
+    queryFn: fetchMyKeychips,
     enabled: isAuthenticated,
   })
 
@@ -37,16 +38,14 @@ export function SetupPage() {
   }, [bi])
 
   const keychips = useMemo(
-    () => (keychipsQuery.data?.keychips ?? []).map(formatKeychip),
+    () => (keychipsQuery.data ?? []).map(formatKeychip),
     [keychipsQuery.data],
   )
   // Never fill in a made-up keychip: a wrong id just fails at ALL.Net auth.
   const defaultKeychip = keychips[0] || user?.keychip || ''
 
   const allocateMutation = useMutation({
-    // Append-only (v2 allocate deletes every existing keychip).
-    mutationFn: () =>
-      apiSdx<{ keychipId: string }>('/api/sdx/keychip/generate', { method: 'POST' }),
+    mutationFn: () => addMyKeychip(),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
       toast.success(`${bi('已生成', 'Generated')}: ${formatKeychip(res.keychipId)}`)

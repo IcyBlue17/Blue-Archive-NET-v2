@@ -37,7 +37,7 @@ import {
   useMusicCatalog,
 } from './shared'
 
-// maimai DX score claim: /api/sdx/game/mai2/claim/{overview,preview,save,log}
+// maimai DX score claim: /api/sdx/game/mai2/claim/{overview,preview} and /claims
 
 interface ClaimScore {
   musicId: number
@@ -162,7 +162,8 @@ export function Mai2ClaimPage() {
   })
   const logQuery = useQuery({
     queryKey: ['mai2', 'claim', 'log'],
-    queryFn: () => apiSdx<ClaimLog[]>('/api/sdx/game/mai2/claim/log', { query: { limit: 50 } }),
+    queryFn: async () =>
+      (await apiSdx<{ items: ClaimLog[] }>('/api/sdx/game/mai2/claims', { query: { page: 0, size: 50 } })).items,
   })
 
   const [search, setSearch] = useState('')
@@ -218,7 +219,7 @@ export function Mai2ClaimPage() {
   })
 
   const saveMut = useMutation({
-    mutationFn: () => apiSdx<ClaimResult>('/api/sdx/game/mai2/claim/save', { method: 'POST', body: body() }),
+    mutationFn: () => apiSdx<ClaimResult>('/api/sdx/game/mai2/claims', { method: 'POST', body: body() }),
     onSuccess: (res) => {
       setPreview(res)
       setConfirmOpen(false)
@@ -231,9 +232,9 @@ export function Mai2ClaimPage() {
 
   const deleteMut = useMutation({
     mutationFn: () =>
-      apiSdx<ClaimDeleteResult>('/api/sdx/game/mai2/claim/delete', {
-        method: 'POST',
-        body: { musicId, level, deletePlaylogs },
+      apiSdx<ClaimDeleteResult>(`/api/sdx/game/mai2/claims/${musicId}/${level}`, {
+        method: 'DELETE',
+        query: deletePlaylogs ? { deletePlaylogs: true } : undefined,
       }),
     onSuccess: (res) => {
       setRemoval(res)

@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowRight, Lock, Mail, User } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { Button, Field, FormAlert, Input, toast } from '@/components/ui'
@@ -44,8 +44,10 @@ export function RegisterPage() {
 
   const registerMutation = useMutation({
     mutationFn: async () => {
-      await apiV2<{ success?: boolean; token?: string }>('/api/v2/user/register', {
-        form: {
+      // The server signs the new account in unless it must confirm the email first.
+      const res = await apiSdx<{ token?: string; emailConfirmRequired?: boolean }>('/api/sdx/auth/register', {
+        method: 'POST',
+        body: {
           username: username.trim(),
           email: email.trim(),
           password,
@@ -53,19 +55,7 @@ export function RegisterPage() {
         },
         noAuth: true,
       })
-      // Captcha tokens are single-use, so we can only sign in straight away
-      // when the server has captcha disabled.
-      if (TURNSTILE_SITE_KEY) return { token: undefined, needsEmail: false }
-      try {
-        const res = await apiV2<{ token?: string }>('/api/v2/user/login', {
-          form: { email: email.trim(), password, turnstile: '' },
-          noAuth: true,
-        })
-        return { token: res?.token, needsEmail: false }
-      } catch (err) {
-        const raw = err instanceof ApiError ? err.raw : ''
-        return { token: undefined, needsEmail: raw.startsWith('Email not verified') }
-      }
+      return { token: res?.token, needsEmail: Boolean(res?.emailConfirmRequired) }
     },
     onSuccess: ({ token, needsEmail }) => {
       if (token) {

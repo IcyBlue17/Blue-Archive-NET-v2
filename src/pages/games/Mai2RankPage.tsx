@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Save, Swords, Trophy } from 'lucide-react'
-import { ApiError, apiV2 } from '@/api/client'
+import { ApiError, apiSdx } from '@/api/client'
 import type { Mai2FriendBattle, Mai2FriendSeasonRanking, Mai2UserUdemae } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
@@ -52,13 +52,14 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
 
   const battleQuery = useQuery({
     queryKey: ['mai2', 'friend-battle'],
-    queryFn: () => apiV2<Mai2FriendBattle>('/api/v2/game/mai2/friend-battle'),
+    queryFn: () => apiSdx<Mai2FriendBattle>('/api/sdx/game/mai2/friend-battle'),
     retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
   })
 
   const seasonsQuery = useQuery({
     queryKey: ['mai2', 'friend-season'],
-    queryFn: () => apiV2<Mai2FriendSeasonRanking[]>('/api/v2/game/mai2/friend-season'),
+    queryFn: async () =>
+      (await apiSdx<{ items: Mai2FriendSeasonRanking[] }>('/api/sdx/game/mai2/friend-seasons')).items,
   })
 
   const [classRank, setClassRank] = useState(0)
@@ -90,7 +91,8 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
 
   const saveBattleMut = useMutation({
     mutationFn: () =>
-      apiV2<Mai2FriendBattle>('/api/v2/game/mai2/friend-battle-set', {
+      apiSdx<Mai2FriendBattle>('/api/sdx/game/mai2/friend-battle', {
+        method: 'PUT',
         body: { classRank, ...udemae },
       }),
     onSuccess: (res) => {
@@ -112,8 +114,9 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
 
   const saveSeasonMut = useMutation({
     mutationFn: () =>
-      apiV2<Mai2FriendSeasonRanking>('/api/v2/game/mai2/friend-season-set', {
-        body: seasonForm,
+      apiSdx<Mai2FriendSeasonRanking>(`/api/sdx/game/mai2/friend-seasons/${seasonForm.seasonId}`, {
+        method: 'PUT',
+        body: { point: seasonForm.point, rank: seasonForm.rank, rewardGet: seasonForm.rewardGet },
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['mai2', 'friend-season'] })

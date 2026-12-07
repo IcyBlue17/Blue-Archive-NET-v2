@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, KeyRound, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { apiSdx, apiV2, ApiError } from '@/api/client'
+import { ApiError } from '@/api/client'
+import { addMyKeychip, deleteMyKeychip, fetchMyKeychips, MY_KEYCHIPS_KEY } from '@/lib/keychips'
 import { formatKeychip, shortKeychip } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import {
@@ -27,13 +28,12 @@ export function KeychipsTab() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
   const keychipsQuery = useQuery({
-    queryKey: ['settings', 'keychips'],
-    queryFn: () => apiV2<{ keychips?: string[] }>('/api/v2/user/keychip'),
+    queryKey: MY_KEYCHIPS_KEY,
+    queryFn: fetchMyKeychips,
   })
 
   const allocateMutation = useMutation({
-    mutationFn: () =>
-      apiSdx<{ keychipId: string }>('/api/sdx/keychip/generate', { method: 'POST' }),
+    mutationFn: () => addMyKeychip(),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
       toast.success(`${bi('已生成', 'Generated')}: ${formatKeychip(res.keychipId)}`)
@@ -44,8 +44,7 @@ export function KeychipsTab() {
   })
 
   const addMutation = useMutation({
-    mutationFn: () =>
-      apiSdx('/api/sdx/keychip/add', { method: 'POST', body: { keychipId: manualId.trim() } }),
+    mutationFn: () => addMyKeychip(manualId.trim()),
     onSuccess: () => {
       setManualId('')
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
@@ -57,8 +56,7 @@ export function KeychipsTab() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (keychipId: string) =>
-      apiV2('/api/v2/user/keychip/delete', { query: { keychipId } }),
+    mutationFn: (keychipId: string) => deleteMyKeychip(keychipId),
     onSuccess: () => {
       setDeleteTarget(null)
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
@@ -69,7 +67,7 @@ export function KeychipsTab() {
     },
   })
 
-  const keychips = keychipsQuery.data?.keychips ?? []
+  const keychips = keychipsQuery.data ?? []
 
   const handleAdd = (e: FormEvent) => {
     e.preventDefault()

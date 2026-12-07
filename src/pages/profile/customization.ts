@@ -1,16 +1,13 @@
 /**
  * Profile customization: banner, theme colour, intro, pinned scores and per-section visibility.
  *
- * SorutoDX (`features.sorutoSdx`) stores it per account:
+ * SorutoDX stores it per account:
  *   GET  /api/sdx/profile/customization?username=  visitors get non-public sections as 'hidden'
  *   POST /api/sdx/profile/customization (token)    save your own; the server validates it
  * A picked banner image is sent inline as a data URL (max BANNER_MAX_BYTES).
- * Against a plain AquaDX backend there is nowhere to store it, so it falls back to this
- * browser's localStorage and only the owner (on this browser) sees it.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiSdx } from '@/api/client'
-import { IS_MOCK_DEMO, siteConfig } from '@/lib/config'
 import type { GameId } from '@/lib/config'
 
 export type Visibility = 'public' | 'self' | 'hidden'
@@ -69,11 +66,6 @@ export function defaultCustomization(): ProfileCustomization {
   }
 }
 
-/** Profile data and settings come from /api/sdx/profile/* (SorutoDX, or the demo mock). */
-export const PROFILE_FROM_SDX = Boolean(siteConfig.features?.sorutoSdx) || IS_MOCK_DEMO
-
-const keyFor = (username: string) => `banet.profile-custom.v1:${username.toLowerCase()}`
-
 function normalize(raw: unknown): ProfileCustomization {
   const d = defaultCustomization()
   if (!raw || typeof raw !== 'object') return d
@@ -97,28 +89,11 @@ function normalize(raw: unknown): ProfileCustomization {
 }
 
 async function fetchCustomization(username: string): Promise<ProfileCustomization> {
-  if (PROFILE_FROM_SDX) {
-    return normalize(await apiSdx<ProfileCustomization>('/api/sdx/profile/customization', { query: { username } }))
-  }
-  try {
-    const raw = localStorage.getItem(keyFor(username))
-    if (raw) return normalize(JSON.parse(raw))
-  } catch {
-    /* storage unavailable or corrupted */
-  }
-  return defaultCustomization()
+  return normalize(await apiSdx<ProfileCustomization>('/api/sdx/profile/customization', { query: { username } }))
 }
 
-async function saveCustomization(username: string, c: ProfileCustomization): Promise<ProfileCustomization> {
-  if (PROFILE_FROM_SDX) {
-    return normalize(await apiSdx<ProfileCustomization>('/api/sdx/profile/customization', { method: 'POST', body: c }))
-  }
-  try {
-    localStorage.setItem(keyFor(username), JSON.stringify(c))
-  } catch {
-    throw new Error('Storage is full: try a smaller banner image')
-  }
-  return c
+async function saveCustomization(c: ProfileCustomization): Promise<ProfileCustomization> {
+  return normalize(await apiSdx<ProfileCustomization>('/api/sdx/profile/customization', { method: 'POST', body: c }))
 }
 
 export function useProfileCustomization(username: string) {
@@ -131,7 +106,7 @@ export function useProfileCustomization(username: string) {
     staleTime: Infinity,
   })
   const mutation = useMutation({
-    mutationFn: (next: ProfileCustomization) => saveCustomization(username, next),
+    mutationFn: (next: ProfileCustomization) => saveCustomization(next),
     onSuccess: (saved) => {
       qc.setQueryData(queryKey, saved)
       // The profile bundle is filtered by these settings.
