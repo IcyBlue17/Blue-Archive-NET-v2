@@ -33,6 +33,11 @@ import { Brand } from '@/components/Brand'
 import { LanguageSelect, ThemeToggle } from '@/components/HeaderControls'
 import { toast } from '@/components/ui'
 
+/** The admin console has its own nested boundary, so its sub-pages share one key here. */
+function adminScopedKey(pathname: string) {
+  return pathname === '/admin' || pathname.startsWith('/admin/') ? '/admin' : pathname
+}
+
 interface NavItem {
   to: string
   label: string
@@ -356,7 +361,7 @@ export function AppShell() {
             {IS_MOCK_DEMO ? (
               <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                <span className="font-medium text-fg">{t('common.demoMode')}</span>
+                <span className="hidden font-medium text-fg whitespace-nowrap sm:inline">{t('common.demoMode')}</span>
                 <button
                   type="button"
                   onClick={handleResetDemo}
@@ -410,7 +415,7 @@ export function AppShell() {
         </header>
 
         <main id="main" tabIndex={-1} className="flex-1 w-full outline-none max-w-7xl mx-auto px-3 sm:px-5 py-4">
-          <RouteBoundary>
+          <RouteBoundary pageKey={adminScopedKey}>
             <Outlet />
           </RouteBoundary>
         </main>

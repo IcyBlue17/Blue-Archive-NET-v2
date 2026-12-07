@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react'
+import { trackRouteLoad } from './routeLoading'
 
 /** One quick retry covers a dropped connection; a missing chunk (old deploy) still fails and the route boundary reloads. */
 function retryOnce<M>(loader: () => Promise<M>): Promise<M> {
@@ -11,5 +12,5 @@ export function lazyNamed<M extends Record<string, unknown>, K extends keyof M>(
   name: K,
 ) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return lazy(() => retryOnce(loader).then((m) => ({ default: m[name] as ComponentType<any> })))
+  return lazy(() => trackRouteLoad(retryOnce(loader)).then((m) => ({ default: m[name] as ComponentType<any> })))
 }
