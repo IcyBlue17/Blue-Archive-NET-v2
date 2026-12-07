@@ -9,6 +9,7 @@ import {
   CreditCard,
   Database,
   Radio,
+  Receipt,
   RefreshCw,
   RotateCw,
   ShieldAlert,
@@ -106,16 +107,25 @@ export function AdminOverviewPage() {
       />
 
       {/* Key Counts */}
-      <StatGrid className="sm:grid-cols-5">
+      <StatGrid className="sm:grid-cols-3 lg:grid-cols-6">
         <Stat label={t('admin.users')} value={fmtNumber(counts.users)} icon={<Users className="h-3.5 w-3.5" />} />
         <Stat label={t('admin.cards')} value={fmtNumber(counts.cards)} icon={<CreditCard className="h-3.5 w-3.5" />} />
-        <Stat label={t('admin.sessions')} value={fmtNumber(counts.sessions)} icon={<Radio className="h-3.5 w-3.5" />} />
+        <Stat label={t('admin.sessions')} value={fmtNumber(counts.sessionsTotal ?? counts.sessions)} icon={<Radio className="h-3.5 w-3.5" />} />
         <Stat label={bi('机厅', 'Arcades')} value={fmtNumber(counts.arcades)} icon={<Building2 className="h-3.5 w-3.5" />} />
         <Stat
           label={bi('待审核', 'Pending Mod')}
-          value={fmtNumber(counts.pendingModeration)}
+          value={fmtNumber(counts.openModerationItems ?? counts.pendingModeration)}
           icon={<ShieldAlert className="h-3.5 w-3.5" />}
         />
+        <Link to="/admin/billing" className="block">
+          <Stat
+            className="h-full transition-colors hover:border-border-strong"
+            label={bi('本月计费游玩', 'Billed plays (month)')}
+            value={fmtNumber(counts.billingMonthPlays)}
+            meta={bi(`${fmtNumber(counts.billingTrackedCabinets)} 台机台`, `${fmtNumber(counts.billingTrackedCabinets)} cabinets`)}
+            icon={<Receipt className="h-3.5 w-3.5" />}
+          />
+        </Link>
       </StatGrid>
 
       {/* Service & Database Pool */}

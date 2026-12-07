@@ -1,6 +1,7 @@
 import type { GameId } from '@/lib/config'
 import { isGameId } from '@/lib/config'
 import { avatarSvg } from './art'
+import { mockBillingCharges, mockBillingCounts, mockBillingFleet, mockBillingRollup, mockBillingSerial } from './billing'
 import { getCardSummaryForMock, getMockState, MOCK_TOKEN, saveMockState } from './state'
 import { catalogWithExtras, mockProfileRoute, mockRecent, mockSummary, mockTrend, mockUserMusic } from './profileHistory'
 
@@ -1590,7 +1591,9 @@ export async function mockDispatch(
         sessions: state.adminSessions.length,
         arcades: state.arcades.length,
         pendingModeration: state.moderationItems.filter((i) => i.status === 'pending').length,
+        ...mockBillingCounts(),
       },
+      features: { billing: true, saveBilling: true, eventLog: true, mucha: false, aimedb: true },
       games: [
         { module: 'mai2', calls: 18420, errors: 2, apis: [{ api: 'UpsertUserAllApi', calls: 4210, errors: 1, p50_ms: 14, p99_ms: 48 }] },
         { module: 'chu3', calls: 12910, errors: 0, apis: [{ api: 'UpsertUserAllApi', calls: 3180, errors: 0, p50_ms: 11, p99_ms: 36 }] },
@@ -1600,6 +1603,28 @@ export async function mockDispatch(
       recentAudit: state.adminAudit.slice(0, 8),
       recentErrors: [{ module: 'mai2', api: 'UploadUserPhotoApi', errors: 2, calls: 612, p99Ms: 92 }],
       metricsPath: '/metrics',
+    }
+  }
+  if (pathname === '/api/sdx/admin/billing') {
+    const items = mockBillingFleet(params.get('q') ?? '', (params.get('gameId') ?? '').toUpperCase())
+    const now = new Date()
+    return {
+      ...paginate(items, Number(params.get('page') ?? 0), Number(params.get('size') ?? 20)),
+      year: now.getUTCFullYear(),
+      month: now.getUTCMonth() + 1,
+    }
+  }
+  if (pathname === '/api/sdx/admin/billing/summary') {
+    return mockBillingRollup((params.get('gameId') ?? '').toUpperCase())
+  }
+  {
+    const m = pathname.match(/^\/api\/sdx\/admin\/billing\/([^/]+)(\/charges)?$/)
+    if (m) {
+      const serial = decodeURIComponent(m[1]).replace(/-/g, '').toUpperCase()
+      if (m[2]) {
+        return mockBillingCharges(serial, Number(params.get('before') ?? 0), Number(params.get('limit') ?? 100))
+      }
+      return mockBillingSerial(serial, Number(params.get('charges') ?? 100))
     }
   }
   if (pathname === '/api/sdx/admin/config/reload') {

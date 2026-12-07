@@ -1114,6 +1114,7 @@ export interface SdxDashboardResp {
     }
   }
   counts: Record<string, number>
+  features?: Record<string, boolean>
   games: Array<{
     module: string
     calls?: number
@@ -1372,4 +1373,88 @@ export interface SdxAppeal {
   createdAt: string
   updatedAt: string
   sanction?: SdxSanction | null
+}
+
+// ── Billing (SorutoDX [billing] save_billing) ──────────────────────────────
+
+export interface SdxBillingFleetItem {
+  serial: string
+  gameId: string
+  machineId?: number
+  arcadeId?: number
+  arcadeName?: string
+  lastPlayCount: number
+  lastPlayLimit: number
+  lastCheckinAt: string
+  lastIp: string
+  gameVer: string
+  operationType?: number
+  creditRate?: number
+  monthPlayCount: number
+}
+
+export interface SdxBillingFleetResp extends PaginatedResp<SdxBillingFleetItem> {
+  year: number
+  month: number
+}
+
+export interface SdxBillingRollupResp {
+  items: Array<{ year: number; month: number; gameId: string; cabinets: number; playCount: number }>
+  totalPlays: number
+}
+
+export interface SdxBillingState {
+  serial: string
+  gameId: string
+  machineId?: number
+  lastPlayCount: number
+  lastPlayLimit: number
+  lastCheckinAt: string
+  lastIp: string
+  gameVer: string
+  creditUpdatedAt?: string
+  chuteType?: number
+  serviceType?: number
+  operationType?: number
+  coinRate0?: number
+  coinRate1?: number
+  coinBonus?: number
+  creditRate?: number
+  coinCountSlot0?: number
+  coinCountSlot1?: number
+  coinCountSlot2?: number
+  coinCountSlot3?: number
+  coinCountSlot4?: number
+  coinCountSlot5?: number
+  coinCountSlot6?: number
+  coinCountSlot7?: number
+}
+
+export interface SdxBillingCharge {
+  id: number
+  serial: string
+  gameId: string
+  gameVer: string
+  recordNo: number
+  playCount: number
+  playLimit: number
+  productCode: number
+  productCount: number
+  funcType: number
+  playerNumber: number
+  tracedAt?: string
+  createdAt: string
+}
+
+export interface SdxBillingSerialResp {
+  serial: string
+  states: SdxBillingState[]
+  months: Record<string, Array<{ year: number; month: number; playCount: number }>>
+  charges: SdxBillingCharge[]
+}
+
+export interface SdxBillingChargesResp {
+  serial: string
+  items: SdxBillingCharge[]
+  nextBefore: number | null
 }

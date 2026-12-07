@@ -46,6 +46,7 @@ const AdminUserDetailPage = lazyNamed(() => import('@/pages/admin/AdminUserDetai
 const AdminCardsPage = lazyNamed(() => import('@/pages/admin/AdminCardsPage'), 'AdminCardsPage')
 const AdminSessionsPage = lazyNamed(() => import('@/pages/admin/AdminSessionsPage'), 'AdminSessionsPage')
 const AdminArcadesPage = lazyNamed(() => import('@/pages/admin/AdminArcadesPage'), 'AdminArcadesPage')
+const AdminBillingPage = lazyNamed(() => import('@/pages/admin/AdminBillingPage'), 'AdminBillingPage')
 const AdminModerationPage = lazyNamed(() => import('@/pages/admin/AdminModerationPage'), 'AdminModerationPage')
 const AdminRolesPage = lazyNamed(() => import('@/pages/admin/AdminRolesPage'), 'AdminRolesPage')
 const AdminAuditPage = lazyNamed(() => import('@/pages/admin/AdminAuditPage'), 'AdminAuditPage')
@@ -117,6 +118,7 @@ export function App() {
                     <Route path="sessions" element={<AdminSessionsPage />} />
                     <Route path="keychips" element={<AdminSessionsPage />} />
                     <Route path="arcades" element={<AdminArcadesPage />} />
+                    <Route path="billing" element={<AdminBillingPage />} />
                     <Route path="moderation" element={<AdminModerationPage />} />
                     <Route path="roles" element={<AdminRolesPage />} />
                     <Route path="audit" element={<AdminAuditPage />} />
