@@ -545,6 +545,21 @@ export interface Chu3LxnsImportResult {
   warnings: string[]
 }
 
+/** POST /api/sdx/game/mai2/import/lxns */
+export interface Mai2LxnsImportResult {
+  playerName?: string | null
+  friendCodeUsed?: number | null
+  lxnsRating?: number | null
+  scoresFetched: number
+  scoresInserted: number
+  scoresUpdated: number
+  scoresUnchanged: number
+  scoresSkipped: number
+  currentRating: number
+  highestRating: number
+  warnings: string[]
+}
+
 // maimai DX Specific
 export type Mai2CircleClass = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
