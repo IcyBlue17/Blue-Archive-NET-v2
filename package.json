@@ -23,7 +23,7 @@
     "lucide-react": "^0.511.0",
     "modern-screenshot": "^4.7.0",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4",
+    "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3"
@@ -34,7 +34,7 @@
     "@tailwindcss/vite": "^4.2.4",
     "@types/node": "^26.6.11",
     "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.0.1",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.1.1",
