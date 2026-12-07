@@ -26,7 +26,8 @@ export function reloadForNewDeploy(): boolean {
     if (Date.now() - last < 30_000) return false
     sessionStorage.setItem(RELOAD_KEY, String(Date.now()))
   } catch {
-    // Storage blocked: still reload once; the browser keeps us from looping fast.
+    // Storage blocked: we can't remember the attempt, so don't reload (it could loop).
+    return false
   }
   window.location.reload()
   return true
