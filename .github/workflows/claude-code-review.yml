@@ -1,0 +1,54 @@
+# Claude 自动审查 PR（anthropics/claude-code-action）
+# 文档：https://code.claude.com/docs/en/github-actions#run-a-skill
+#
+# 需要先做两件事，否则这个 job 会直接跳过（不会报红）：
+#   1. 给仓库（或所属组织）安装 Claude GitHub App：https://github.com/apps/claude
+#   2. 在仓库或组织的 Actions secrets 里添加下面任意一个：
+#      - CLAUDE_CODE_OAUTH_TOKEN：本地运行 `claude setup-token` 生成，走 Claude 订阅额度
+#      - ANTHROPIC_API_KEY：在 https://platform.claude.com 创建，按 API 用量计费
+#
+# 草稿 PR 不审查；标记为 Ready for review 后会审查。
+# 来自 fork 的 PR 拿不到 secrets，也会跳过。
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    env:
+      HAS_CLAUDE_AUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Skip (no Claude credentials configured)
+        if: env.HAS_CLAUDE_AUTH != 'true'
+        run: echo "::notice::未配置 CLAUDE_CODE_OAUTH_TOKEN 或 ANTHROPIC_API_KEY，跳过 Claude 审查。"
+
+      - uses: actions/checkout@v6
+        if: env.HAS_CLAUDE_AUTH == 'true'
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CLAUDE_AUTH == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+          plugins: "code-review@claude-plugins-official"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
