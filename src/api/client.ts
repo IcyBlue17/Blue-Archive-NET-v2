@@ -286,14 +286,14 @@ export async function apiStatic<T>(path: string): Promise<T> {
 export function getPhotoUrl(fileName: string): string {
   if (IS_MOCK_DEMO) return mock().photoUrl(fileName)
   const token = getToken() ?? ''
-  return `${API_HOST}/api/v2/game/mai2/my-photo/${encodeURIComponent(fileName)}?token=${encodeURIComponent(token)}`
+  return `${API_HOST}/api/sdx/game/mai2/photos/${encodeURIComponent(fileName)}?token=${encodeURIComponent(token)}`
 }
 
 export function getPortraitUrl(version?: number): string {
   if (IS_MOCK_DEMO) return mock().portraitUrl()
   const token = getToken() ?? ''
   const v = version ? `&v=${version}` : ''
-  return `${API_HOST}/api/v2/game/mai2/my-portrait/image?token=${encodeURIComponent(token)}${v}`
+  return `${API_HOST}/api/sdx/game/mai2/portrait/image?token=${encodeURIComponent(token)}${v}`
 }
 
 /**

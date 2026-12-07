@@ -280,12 +280,13 @@ export async function mockDispatch(
   if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
   if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
 
-  // ── CHUNITHM nationwide per-song stats (/api/sdx/game/chu3/music-stats*) ────
-  if (pathname === '/api/sdx/game/chu3/music-stats-summary') {
+  // ── CHUNITHM nationwide per-song stats (/api/sdx/game/chu3/music-stats[/{musicId}]) ────
+  if (pathname === '/api/sdx/game/chu3/music-stats') {
     return Object.fromEntries(Object.keys(state.musicCatalog.chu3).map((id, i) => [id, { plays: 90 + i * 27, players: 31 + i * 7 }]))
   }
-  if (pathname === '/api/sdx/game/chu3/music-stats') {
-    const musicId = Number(params.get('musicId') || 0)
+  const chu3Stats = pathname.match(/^\/api\/sdx\/game\/chu3\/music-stats\/(\d+)$/)
+  if (chu3Stats) {
+    const musicId = Number(chu3Stats[1])
     const mine = state.chu3Music.filter((row) => row.musicId === musicId)
     const names = [
       ['hina', 'HINA', 1002],
@@ -341,11 +342,16 @@ export async function mockDispatch(
     return { musicId, levels }
   }
 
-  // ── delete a claimed chart (/api/sdx/game/{mai2|chu3}/claim/delete) ────────
-  const claimDelete = pathname.match(/^\/api\/sdx\/game\/(mai2|chu3)\/claim\/delete$/)
-  if (claimDelete && m === 'POST') {
+  // ── delete a claimed chart (DELETE /api/sdx/game/{game}/claims/{musicId}/{level}) ──
+  const claimDeleteNew = pathname.match(/^\/api\/sdx\/game\/(mai2|chu3)\/claims\/(\d+)\/(\d+)$/)
+  const claimDelete = claimDeleteNew && m === 'DELETE' ? claimDeleteNew : pathname.match(/^\/api\/sdx\/game\/(chu3)\/claim\/delete$/)
+  if (claimDelete && (m === 'POST' || m === 'DELETE')) {
     const game = claimDelete[1] as 'mai2' | 'chu3'
-    const req = (body ?? {}) as { musicId?: number; level?: number; deletePlaylogs?: boolean }
+    const req = (
+      claimDeleteNew
+        ? { musicId: Number(claimDeleteNew[2]), level: Number(claimDeleteNew[3]), deletePlaylogs: params.get('deletePlaylogs') === 'true' }
+        : (body ?? {})
+    ) as { musicId?: number; level?: number; deletePlaylogs?: boolean }
     const musicId = Number(req.musicId ?? 0)
     const level = Number(req.level ?? 0)
     const drop = game === 'chu3' ? 20 : 35
@@ -454,10 +460,11 @@ export async function mockDispatch(
     }
   }
 
-  // ── maimai DX score claim (/api/sdx/game/mai2/claim/*) ─────────────────────
-  const mai2Claim = pathname.match(/^\/api\/sdx\/game\/mai2\/claim\/(overview|preview|save|log)$/)
+  // ── maimai DX score claim (/api/sdx/game/mai2/claim/* and /claims) ─────────
+  const mai2Claim = pathname.match(/^\/api\/sdx\/game\/mai2\/(claim\/overview|claim\/preview|claims)$/)
   if (mai2Claim) {
-    const action = mai2Claim[1]
+    const action =
+      mai2Claim[1] === 'claims' ? (m === 'POST' ? 'save' : 'log') : mai2Claim[1].replace('claim/', '')
     const state = getMockState()
     if (!state.mai2ClaimLog) state.mai2ClaimLog = []
     const rankOf = (achievement: number) => {
@@ -501,8 +508,7 @@ export async function mockDispatch(
       }
     }
     if (action === 'log') {
-      const limit = Number(params.get('limit') ?? 50) || 50
-      return state.mai2ClaimLog.slice(0, limit)
+      return paginate(state.mai2ClaimLog, Number(params.get('page') ?? 0), Number(params.get('size') ?? 50) || 50)
     }
     const req = (body ?? {}) as {
       musicId?: number
@@ -583,6 +589,159 @@ export async function mockDispatch(
       mockDispatch('GET', `/api/v2/game/${game}/user-detail?username=${encodeURIComponent(username)}`),
     )
     if (res !== undefined) return res
+  }
+
+  // ── maimai DX (/api/sdx/game/mai2/*) ───────────────────────────────────────
+  const mai2Sdx = pathname.match(/^\/api\/sdx\/game\/mai2\/(.+)$/)
+  if (mai2Sdx) {
+    const sub = mai2Sdx[1]
+    const seg = sub.split('/')
+    const route = `${m} ${seg.map((s, i) => (i > 0 && /^\d+$/.test(s) ? ':id' : s)).join('/')}`
+    const id = Number(seg.find((s, i) => i > 0 && /^\d+$/.test(s)) ?? 0)
+    if (route === 'GET box') return state.mai2UserBox
+    if (route === 'GET photos') return { items: state.mai2Photos.map((p) => p.fileName) }
+    if (route === 'GET portrait') {
+      return {
+        hasPortrait: state.mai2Portrait.hasPortrait,
+        updatedAtMs: state.mai2Portrait.updatedAtMs,
+        dataUrl: (state.mai2Portrait as { dataUrl?: string }).dataUrl,
+      }
+    }
+    if (route === 'PUT portrait') {
+      let dataUrl: string | undefined
+      if (typeof FormData !== 'undefined' && body instanceof FormData) {
+        const file = body.get('file')
+        if (file instanceof File) {
+          dataUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+            reader.onerror = () => resolve('')
+            reader.readAsDataURL(file)
+          })
+        }
+      }
+      state.mai2Portrait.hasPortrait = true
+      state.mai2Portrait.updatedAtMs = Date.now()
+      if (dataUrl) {
+        ;(state.mai2Portrait as { dataUrl?: string }).dataUrl = dataUrl
+      }
+      saveMockState()
+      return { hasPortrait: true, updatedAtMs: state.mai2Portrait.updatedAtMs }
+    }
+    if (route === 'GET music-stats') {
+      return Object.fromEntries(Object.keys(state.musicCatalog.mai2).map((mid, i) => [mid, { plays: 120 + i * 35, players: 40 + i * 9 }]))
+    }
+    if (route === 'GET music-stats/:id') {
+      const musicId = Number(seg[1]) || 11521
+      return {
+        musicId,
+        levels: [
+          {
+            level: 3,
+            plays: 420,
+            players: 86,
+            avgAchievement: 1001840,
+            maxAchievement: 1009940,
+            scoreRanks: { 'SSS+': 28, SSS: 34, 'SS+': 16, SS: 8 },
+            comboStatuses: { AP: 12, FC: 31 },
+            syncStatuses: { FDX: 8 },
+            myRank: 3,
+            leaderboard: [
+              { rank: 1, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), iconId: 102, anonymous: false, achievement: 1009940, deluxscoreMax: 2890, comboStatus: 3, syncStatus: 2, scoreRank: 13 },
+              { rank: 2, username: 'arisu', userName: 'Arisu', profilePicture: avatarSvg(1003, 'AR'), iconId: 103, anonymous: false, achievement: 1008410, deluxscoreMax: 2790, comboStatus: 2, syncStatus: 1, scoreRank: 13 },
+              { rank: 3, username: 'sora', userName: 'Sora', profilePicture: state.me.profilePicture, iconId: 101, anonymous: false, achievement: 1006821, deluxscoreMax: 2680, comboStatus: 1, syncStatus: 0, scoreRank: 13 },
+            ],
+          },
+        ],
+      }
+    }
+    if (route === 'GET rivals') return { items: state.mai2Rivals }
+    if (route === 'POST rivals') {
+      const uname = String(payload.username || 'shiroko')
+      const entry = {
+        rivalId: ++state.nextId,
+        username: uname,
+        userName: uname.charAt(0).toUpperCase() + uname.slice(1),
+        playerRating: 15600,
+        highestRating: 15650,
+        iconId: 104,
+        plateId: 10,
+        titleId: 20,
+        lastPlayDate: new Date().toISOString(),
+      }
+      state.mai2Rivals.push(entry)
+      saveMockState()
+      return entry
+    }
+    if (route === 'DELETE rivals/:id') {
+      state.mai2Rivals = state.mai2Rivals.filter((r) => r.rivalId !== id)
+      saveMockState()
+      return null
+    }
+    if (route === 'GET rivals/:id/compare') {
+      const rival = state.mai2Rivals.find((r) => r.rivalId === id) ?? state.mai2Rivals[0]
+      return {
+        rival,
+        wins: 3,
+        losses: 2,
+        draws: 1,
+        rows: state.mai2Music.map((mu, idx) => ({
+          musicId: mu.musicId,
+          level: mu.level,
+          mine: { achievement: mu.achievement, deluxscoreMax: mu.deluxscoreMax, comboStatus: mu.comboStatus, syncStatus: mu.syncStatus, scoreRank: mu.scoreRank, playCount: mu.playCount },
+          rival: { achievement: mu.achievement + (idx % 2 === 0 ? -1200 : 800), deluxscoreMax: mu.deluxscoreMax - 20, comboStatus: 1, syncStatus: 0, scoreRank: mu.scoreRank, playCount: mu.playCount + 2 },
+          result: idx % 2 === 0 ? 'win' : 'lose',
+        })),
+      }
+    }
+    if (route === 'GET friend-battle') return state.mai2FriendBattle
+    if (route === 'PUT friend-battle') {
+      if (typeof payload.classRank === 'number') state.mai2FriendBattle.classRank = payload.classRank
+      state.mai2FriendBattle.udemae = { ...state.mai2FriendBattle.udemae, ...payload }
+      saveMockState()
+      return state.mai2FriendBattle
+    }
+    if (route === 'GET friend-seasons') return { items: state.mai2FriendSeasons }
+    if (route === 'PUT friend-seasons/:id') {
+      const sid = id || 42
+      const existing = state.mai2FriendSeasons.find((x) => x.seasonId === sid)
+      const updated = {
+        seasonId: sid,
+        point: Number(payload.point ?? existing?.point ?? 1000),
+        rank: Number(payload.rank ?? existing?.rank ?? 1),
+        rewardGet: Boolean(payload.rewardGet ?? true),
+        userName: state.me.displayName,
+        recordDate: new Date().toISOString(),
+      }
+      if (existing) Object.assign(existing, updated)
+      else state.mai2FriendSeasons.unshift(updated)
+      saveMockState()
+      return updated
+    }
+    if (route === 'GET circle' || route === 'GET circles/:id') return state.mai2Circle
+    if (route === 'GET circles') return { items: state.mai2CircleRanking }
+    if (route === 'GET circle/requests') return state.mai2CircleRequests
+    if (route === 'PATCH circle' || route === 'POST circles') {
+      const name = typeof payload.circleName === 'string' ? payload.circleName : ''
+      if (name) state.mai2Circle.circleName = name
+      saveMockState()
+      return state.mai2Circle
+    }
+    if (route === 'PUT circle/class') {
+      const cls = Number(payload.circleClass ?? -1)
+      state.mai2Circle.classOverride = cls < 0 ? null : (cls as typeof state.mai2Circle.circleClass)
+      saveMockState()
+      return state.mai2Circle
+    }
+    if (route === 'POST circles/:id/join') {
+      return { status: 'pending', id: ++state.nextId, circleId: id, circleName: state.mai2Circle.circleName, createdAt: new Date().toISOString() }
+    }
+    if (route === 'POST circle/requests/:id/approve' || route === 'POST circle/requests/:id/reject') {
+      state.mai2CircleRequests.incoming = state.mai2CircleRequests.incoming.filter((r) => r.id !== id)
+      saveMockState()
+      return route.endsWith('approve') ? state.mai2Circle : null
+    }
+    if (route === 'POST circle/leave' || route === 'DELETE circle' || route === 'DELETE circle/requests/mine') return null
   }
 
   // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────
@@ -742,155 +901,6 @@ export async function mockDispatch(
       if (game === 'chu3') return state.chu3UserBox
       if (game === 'mai2') return state.mai2UserBox
       return state.ongekiUserBox
-    }
-
-    // mai2 specific
-    if (game === 'mai2') {
-      if (action === 'my-photo') return state.mai2Photos.map((p) => p.fileName)
-      if (action === 'my-portrait') {
-        return {
-          hasPortrait: state.mai2Portrait.hasPortrait,
-          updatedAtMs: state.mai2Portrait.updatedAtMs,
-          dataUrl: (state.mai2Portrait as { dataUrl?: string }).dataUrl,
-        }
-      }
-      if (action === 'upload-portrait') {
-        let dataUrl: string | undefined
-        if (typeof FormData !== 'undefined' && body instanceof FormData) {
-          const file = body.get('file')
-          if (file instanceof File) {
-            dataUrl = await new Promise<string>((resolve) => {
-              const reader = new FileReader()
-              reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
-              reader.onerror = () => resolve('')
-              reader.readAsDataURL(file)
-            })
-          }
-        }
-        state.mai2Portrait.hasPortrait = true
-        state.mai2Portrait.updatedAtMs = Date.now()
-        if (dataUrl) {
-          ;(state.mai2Portrait as { dataUrl?: string }).dataUrl = dataUrl
-        }
-        saveMockState()
-        return { ok: true, hasPortrait: true, updatedAtMs: state.mai2Portrait.updatedAtMs }
-      }
-      if (action === 'music-stats') {
-        const musicId = Number(params.get('musicId') || 11521)
-        return {
-          musicId,
-          levels: [
-            {
-              level: 3,
-              plays: 420,
-              players: 86,
-              avgAchievement: 1001840,
-              maxAchievement: 1009940,
-              scoreRanks: { 'SSS+': 28, SSS: 34, 'SS+': 16, SS: 8 },
-              comboStatuses: { AP: 12, FC: 31 },
-              syncStatuses: { FDX: 8 },
-              myRank: 3,
-              leaderboard: [
-                { rank: 1, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), iconId: 102, anonymous: false, achievement: 1009940, deluxscoreMax: 2890, comboStatus: 3, syncStatus: 2, scoreRank: 13 },
-                { rank: 2, username: 'arisu', userName: 'Arisu', profilePicture: avatarSvg(1003, 'AR'), iconId: 103, anonymous: false, achievement: 1008410, deluxscoreMax: 2790, comboStatus: 2, syncStatus: 1, scoreRank: 13 },
-                { rank: 3, username: 'sora', userName: 'Sora', profilePicture: state.me.profilePicture, iconId: 101, anonymous: false, achievement: 1006821, deluxscoreMax: 2680, comboStatus: 1, syncStatus: 0, scoreRank: 13 },
-              ],
-            },
-          ],
-        }
-      }
-      if (action === 'music-stats-summary') {
-        return Object.fromEntries(Object.keys(state.musicCatalog.mai2).map((id, i) => [id, { plays: 120 + i * 35, players: 40 + i * 9 }]))
-      }
-      if (action === 'rival/list') return state.mai2Rivals
-      if (action === 'rival/add') {
-        const uname = params.get('username') || 'shiroko'
-        const entry = {
-          rivalId: ++state.nextId,
-          username: uname,
-          userName: uname.charAt(0).toUpperCase() + uname.slice(1),
-          playerRating: 15600,
-          highestRating: 15650,
-          iconId: 104,
-          plateId: 10,
-          titleId: 20,
-          lastPlayDate: new Date().toISOString(),
-        }
-        state.mai2Rivals.push(entry)
-        saveMockState()
-        return entry
-      }
-      if (action === 'rival/remove') {
-        const rid = Number(params.get('rivalId'))
-        state.mai2Rivals = state.mai2Rivals.filter((r) => r.rivalId !== rid)
-        saveMockState()
-        return null
-      }
-      if (action === 'rival/music') {
-        const rid = Number(params.get('rivalId'))
-        const rival = state.mai2Rivals.find((r) => r.rivalId === rid) ?? state.mai2Rivals[0]
-        return {
-          rival,
-          wins: 3,
-          losses: 2,
-          draws: 1,
-          rows: state.mai2Music.map((m, idx) => ({
-            musicId: m.musicId,
-            level: m.level,
-            mine: { achievement: m.achievement, deluxscoreMax: m.deluxscoreMax, comboStatus: m.comboStatus, syncStatus: m.syncStatus, scoreRank: m.scoreRank, playCount: m.playCount },
-            rival: { achievement: m.achievement + (idx % 2 === 0 ? -1200 : 800), deluxscoreMax: m.deluxscoreMax - 20, comboStatus: 1, syncStatus: 0, scoreRank: m.scoreRank, playCount: m.playCount + 2 },
-            result: idx % 2 === 0 ? 'win' : 'lose',
-          })),
-        }
-      }
-      if (action === 'friend-battle') return state.mai2FriendBattle
-      if (action === 'friend-battle-set') {
-        if (typeof payload.classRank === 'number') state.mai2FriendBattle.classRank = payload.classRank
-        state.mai2FriendBattle.udemae = { ...state.mai2FriendBattle.udemae, ...payload }
-        saveMockState()
-        return state.mai2FriendBattle
-      }
-      if (action === 'friend-season') return state.mai2FriendSeasons
-      if (action === 'friend-season-set') {
-        const sid = Number(payload.seasonId ?? 42)
-        const existing = state.mai2FriendSeasons.find((x) => x.seasonId === sid)
-        const updated = {
-          seasonId: sid,
-          point: Number(payload.point ?? existing?.point ?? 1000),
-          rank: Number(payload.rank ?? existing?.rank ?? 1),
-          rewardGet: Boolean(payload.rewardGet ?? true),
-          userName: state.me.displayName,
-          recordDate: new Date().toISOString(),
-        }
-        if (existing) Object.assign(existing, updated)
-        else state.mai2FriendSeasons.unshift(updated)
-        saveMockState()
-        return updated
-      }
-      if (action === 'circle' || action === 'circle-detail') return state.mai2Circle
-      if (action === 'circle-ranking') return state.mai2CircleRanking
-      if (action === 'circle-requests') return state.mai2CircleRequests
-      if (action === 'circle-update' || action === 'circle-create') {
-        const name = params.get('circleName')
-        if (name) state.mai2Circle.circleName = name
-        saveMockState()
-        return state.mai2Circle
-      }
-      if (action === 'circle-class-set') {
-        const cls = Number(params.get('circleClass') ?? -1)
-        state.mai2Circle.classOverride = cls < 0 ? null : (cls as typeof state.mai2Circle.circleClass)
-        saveMockState()
-        return state.mai2Circle
-      }
-      if (action === 'circle-request-approve' || action === 'circle-request-reject') {
-        const reqId = Number(params.get('requestId'))
-        state.mai2CircleRequests.incoming = state.mai2CircleRequests.incoming.filter((r) => r.id !== reqId)
-        saveMockState()
-        return action === 'circle-request-approve' ? state.mai2Circle : { status: 'rejected' }
-      }
-      if (action === 'circle-leave' || action === 'circle-disband' || action === 'circle-request-cancel') {
-        return { status: 'ok' }
-      }
     }
 
     // chu3 specific

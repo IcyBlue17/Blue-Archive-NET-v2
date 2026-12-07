@@ -108,14 +108,20 @@ export function UserProfilePage() {
   const rivalMutation = useMutation({
     mutationFn: async (add: boolean) => {
       if (add) {
-        await apiV2(`/api/v2/game/${currentGame}/rival/add`, { query: { username } })
+        if (currentGame === 'ongeki') {
+          await apiV2(`/api/v2/game/${currentGame}/rival/add`, { query: { username } })
+        } else {
+          await apiSdx(`/api/sdx/game/${currentGame}/rivals`, { method: 'POST', body: { username } })
+        }
         return
       }
       const id = data.summary?.rivalExtId
       if (id == null) throw new Error(bi('找不到Rivals ID', 'Missing rival id'))
-      await apiV2(`/api/v2/game/${currentGame}/rival/remove`, {
-        query: currentGame === 'mai2' ? { rivalId: id } : { rivalExtId: id },
-      })
+      if (currentGame === 'ongeki') {
+        await apiV2(`/api/v2/game/${currentGame}/rival/remove`, { query: { rivalExtId: id } })
+      } else {
+        await apiSdx(`/api/sdx/game/${currentGame}/rivals/${id}`, { method: 'DELETE' })
+      }
     },
     onSuccess: (_r, add) => {
       void qc.invalidateQueries({ queryKey: ['profile', 'game-summary', username, currentGame] })

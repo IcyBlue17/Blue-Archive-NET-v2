@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiSdx, apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type { Chu3MusicStats, Mai2MusicStats, Mai2MusicStatsSummary } from '@/api/types'
 import type { GameId } from '@/lib/config'
 import { mai2ComboLabel } from './shared'
@@ -38,15 +38,8 @@ export interface RankLevel {
   leaderboard: RankEntry[]
 }
 
-const STATS_PATH: Record<RankedGame, string> = {
-  mai2: '/api/v2/game/mai2/music-stats',
-  chu3: '/api/sdx/game/chu3/music-stats',
-}
-
-const SUMMARY_PATH: Record<RankedGame, string> = {
-  mai2: '/api/v2/game/mai2/music-stats-summary',
-  chu3: '/api/sdx/game/chu3/music-stats-summary',
-}
+/** GET /api/sdx/game/{game}/music-stats (summary) and /music-stats/{musicId}. */
+const statsPath = (game: RankedGame) => `/api/sdx/game/${game}/music-stats`
 
 function normMai2(data: Mai2MusicStats): RankLevel[] {
   return data.levels.map((lv) => {
@@ -112,10 +105,10 @@ export function useMusicStats(game: GameId, musicId: number | null, limit = 20) 
     queryKey: ['game', game, 'music-stats', musicId, limit],
     queryFn: async (): Promise<RankLevel[]> => {
       if (game === 'chu3') {
-        const data = await apiSdx<Chu3MusicStats>(STATS_PATH.chu3, { query: { musicId: musicId ?? 0, limit } })
+        const data = await apiSdx<Chu3MusicStats>(`${statsPath('chu3')}/${musicId ?? 0}`, { query: { limit } })
         return normChu3(data)
       }
-      const data = await apiV2<Mai2MusicStats>(STATS_PATH.mai2, { query: { musicId: musicId ?? 0, limit } })
+      const data = await apiSdx<Mai2MusicStats>(`${statsPath('mai2')}/${musicId ?? 0}`, { query: { limit } })
       return normMai2(data)
     },
     enabled: ranked && musicId != null && musicId > 0,
@@ -127,10 +120,7 @@ export function useMusicStats(game: GameId, musicId: number | null, limit = 20) 
 export function useMusicStatsSummary(game: GameId, enabled: boolean) {
   return useQuery({
     queryKey: ['game', game, 'music-stats-summary'],
-    queryFn: () =>
-      game === 'chu3'
-        ? apiSdx<Mai2MusicStatsSummary>(SUMMARY_PATH.chu3)
-        : apiV2<Mai2MusicStatsSummary>(SUMMARY_PATH.mai2),
+    queryFn: () => apiSdx<Mai2MusicStatsSummary>(statsPath(game === 'chu3' ? 'chu3' : 'mai2')),
     enabled: enabled && hasMusicRanking(game),
     staleTime: 5 * 60_000,
   })

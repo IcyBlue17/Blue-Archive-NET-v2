@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Camera, Download, Flag, Maximize2 } from 'lucide-react'
-import { apiSdx, apiV2, getPhotoUrl } from '@/api/client'
+import { apiSdx, getPhotoUrl } from '@/api/client'
 import type { ReportResponse } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import {
@@ -26,7 +26,7 @@ export function MaiPhotoPage({ embedded = false }: { embedded?: boolean } = {}) 
 
   const photosQuery = useQuery({
     queryKey: ['mai2', 'photos'],
-    queryFn: () => apiV2<string[]>('/api/v2/game/mai2/my-photo'),
+    queryFn: async () => (await apiSdx<{ items: string[] }>('/api/sdx/game/mai2/photos')).items,
   })
 
   const reportMut = useMutation({
