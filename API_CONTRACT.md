@@ -739,3 +739,26 @@ type SdxAppeal = {
 | `DELETE` | `/api/sdx/admin/moderation/sanctions/{id}` | JSON: `{ reason }` (+ `X-SDX-Reason`) | `unknown` |
 | `GET` | `/api/sdx/admin/moderation/appeals` | Query: `status?`, `auId?`, `page?`, `size?` | `PaginatedResp<SdxAppeal>` |
 | `POST` | `/api/sdx/admin/moderation/appeals/{id}/decide` | JSON: `{ action: 'approve' \| 'reject', reason?: string }` (+ `X-SDX-Reason`) | `unknown` |
+
+## 7. Player profile (`/api/sdx/profile/*`, SorutoDX)
+
+With `features.sorutoSdx` the profile page (`/u/:username`) reads only these routes; against plain AquaDX it falls back to `/api/v2` (`trend`, `recent`, `user-summary`, `user-detail`, `user-music-from-list`) and keeps the customization in localStorage.
+
+```ts
+type Visibility = 'public' | 'self' | 'hidden'
+type ProfileCustomization = {
+  version: 1; banner: 'aurora' | 'dusk' | 'grid' | 'wave' | 'plain' | 'image'; bannerImage?: string // https URL or data:image/* (≤ 1.5 MB)
+  accent: string | null /* #rrggbb */; about: string /* ≤ 300 */
+  favoriteSongs: Record<GameId, number[]> /* ≤ 6 */; favoriteCharacter: Record<GameId, number>
+  pinned: Record<GameId, { musicId: number; level: number }[]> /* ≤ 4 */
+  visibility: Record<'stats' | 'showcase' | 'pinned' | 'records' | 'trend' | 'best' | 'completion' | 'heatmap' | 'timeline' | 'top', Visibility>
+}
+```
+
+| Route | Notes |
+| --- | --- |
+| `GET /api/sdx/profile/customization?username=` | Owner gets the document as saved; everyone else sees non-public sections as `hidden`, and favourites / pins of hidden sections are emptied. |
+| `POST /api/sdx/profile/customization` (token, JSON body) | Saves the caller's own document. 400 with a plain-text message on invalid values; the intro goes through the name checker. |
+| `GET\|POST /api/sdx/profile/{game}?username=` (optional token; body = music id array) | `{ owner, customization, summary?, trend?, recent?, detail?, userMusic?, activity? }`. Each field is dropped unless the viewer may see a section that uses it (`trend` keeps only `plays` when only the heatmap / records are visible; `userMusic` holds only pinned charts when only pins are visible). `recent` is the latest 300 plays; `activity` = `{ totalPlays, bestPlay, topSongs, topPlaces }` aggregated from every play. |
+
+`/api/v2` is not filtered (it must stay AquaDX-compatible), so the privacy settings protect the profile page, not the raw v2 endpoints.

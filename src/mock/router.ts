@@ -2,6 +2,7 @@ import type { GameId } from '@/lib/config'
 import { isGameId } from '@/lib/config'
 import { avatarSvg } from './art'
 import { getCardSummaryForMock, getMockState, MOCK_TOKEN, saveMockState } from './state'
+import { catalogWithExtras, mockProfileRoute, mockRecent, mockSummary, mockTrend, mockUserMusic } from './profileHistory'
 
 function paginate<T>(items: T[], page: number, size: number) {
   const safeSize = Math.max(1, size)
@@ -57,7 +58,7 @@ export async function mockDispatch(
   const staticMatch = pathname.match(/^\/d\/(mai2|chu3|ongeki|wacca)\/00\/(all-music|all-items)\.json$/)
   if (staticMatch) {
     const game = staticMatch[1] as GameId
-    if (staticMatch[2] === 'all-music') return state.musicCatalog[game]
+    if (staticMatch[2] === 'all-music') return catalogWithExtras(state, game)
     return { items: [] }
   }
 
@@ -514,26 +515,35 @@ export async function mockDispatch(
     }
   }
 
+  // ── Player profile (/api/sdx/profile/*) ────────────────────────────────────
+  if (pathname.startsWith('/api/sdx/profile/')) {
+    const res = await mockProfileRoute(state, m, pathname, params, body, (game, username) =>
+      mockDispatch('GET', `/api/v2/game/${game}/user-detail?username=${encodeURIComponent(username)}`),
+    )
+    if (res !== undefined) return res
+  }
+
   // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────
   const gameMatch = pathname.match(/^\/api\/v2\/game\/([^/]+)\/(.+)$/)
   if (gameMatch) {
     const [, rawGame, action] = gameMatch
     const game: GameId = isGameId(rawGame) ? rawGame : 'mai2'
 
-    if (action === 'user-summary') return state.gameSummary[game]
-    if (action === 'trend') return state.gameTrends[game]
-    if (action === 'recent') return state.gameRecents[game]
+    if (action === 'user-summary') return mockSummary(state, game)
+    if (action === 'trend') return game === 'wacca' ? state.gameTrends[game] : mockTrend(state, game)
+    if (action === 'recent') return mockRecent(state, game)
     if (action === 'ranking') return state.gameRankings[game]
     if (action === 'user-music-from-list') {
       const ids = Array.isArray(body) ? new Set(body.map(Number)) : null
-      const list =
-        game === 'mai2'
-          ? state.mai2Music
-          : game === 'chu3'
-            ? state.chu3Music
-            : game === 'ongeki'
-              ? state.ongekiMusic
-              : state.waccaMusic
+      if (game !== 'wacca') {
+        // Seeded rows (edited by the claim pages) win over rows derived from the demo history.
+        const seeded = (game === 'mai2' ? state.mai2Music : game === 'chu3' ? state.chu3Music : state.ongekiMusic) as Array<{ musicId: number; level: number }>
+        const seen = new Set(seeded.map((r) => `${r.musicId}:${r.level}`))
+        const derived = (mockUserMusic(state, game, ids) as Array<{ musicId: number; level: number }>).filter((r) => !seen.has(`${r.musicId}:${r.level}`))
+        const own = ids && ids.size > 0 ? seeded.filter((r) => ids.has(r.musicId)) : seeded
+        return [...own, ...derived]
+      }
+      const list = state.waccaMusic
       return ids && ids.size > 0 ? list.filter((r) => ids.has(r.musicId)) : list
     }
     if (action === 'user-detail') {
@@ -551,13 +561,21 @@ export async function mockDispatch(
       // Yuuka has no CHUNITHM or maimai save; the default avatar is the ongeki (mu3) card.
       if (username === 'yuuka' && game !== 'ongeki') return base
       if (username === state.me.username) {
-        if (game === 'chu3') return { ...base, characterId: state.chu3UserBox.user.characterId }
-        if (game === 'mai2') return { ...base, iconId: state.mai2UserBox.user.iconId }
+        if (game === 'chu3') {
+          const u = state.chu3UserBox.user
+          return { ...base, characterId: u.characterId, nameplateId: u.nameplateId, trophyId: u.trophyId, frameId: u.frameId }
+        }
+        if (game === 'mai2') {
+          const u = state.mai2UserBox.user
+          return { ...base, iconId: u.iconId, plateId: u.plateId, titleId: u.titleId, partnerId: u.partnerId, frameId: u.frameId }
+        }
         if (game === 'ongeki') {
           return {
             ...base,
             cardId: state.ongekiUserBox.user.cardId,
             characterId: state.ongekiUserBox.user.characterId,
+            nameplateId: state.ongekiUserBox.user.nameplateId,
+            trophyId: state.ongekiUserBox.user.trophyId,
           }
         }
         return base
