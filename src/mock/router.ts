@@ -280,12 +280,13 @@ export async function mockDispatch(
   if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
   if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
 
-  // ── CHUNITHM nationwide per-song stats (/api/sdx/game/chu3/music-stats*) ────
-  if (pathname === '/api/sdx/game/chu3/music-stats-summary') {
+  // ── CHUNITHM nationwide per-song stats (/api/sdx/game/chu3/music-stats[/{musicId}]) ────
+  if (pathname === '/api/sdx/game/chu3/music-stats') {
     return Object.fromEntries(Object.keys(state.musicCatalog.chu3).map((id, i) => [id, { plays: 90 + i * 27, players: 31 + i * 7 }]))
   }
-  if (pathname === '/api/sdx/game/chu3/music-stats') {
-    const musicId = Number(params.get('musicId') || 0)
+  const chu3MusicStats = pathname.match(/^\/api\/sdx\/game\/chu3\/music-stats\/(\d+)$/)
+  if (chu3MusicStats) {
+    const musicId = Number(chu3MusicStats[1])
     const mine = state.chu3Music.filter((row) => row.musicId === musicId)
     const names = [
       ['hina', 'HINA', 1002],
@@ -341,11 +342,17 @@ export async function mockDispatch(
     return { musicId, levels }
   }
 
-  // ── delete a claimed chart (/api/sdx/game/{mai2|chu3}/claim/delete) ────────
-  const claimDelete = pathname.match(/^\/api\/sdx\/game\/(mai2|chu3)\/claim\/delete$/)
-  if (claimDelete && m === 'POST') {
-    const game = claimDelete[1] as 'mai2' | 'chu3'
-    const req = (body ?? {}) as { musicId?: number; level?: number; deletePlaylogs?: boolean }
+  // ── delete a claimed chart (mai2: POST /api/sdx/game/mai2/claim/delete,
+  //    chu3: DELETE /api/sdx/game/chu3/claims/{musicId}?level=&deletePlaylogs=) ────────
+  const claimDelete = pathname.match(/^\/api\/sdx\/game\/(mai2)\/claim\/delete$/)
+  const chu3ClaimDelete = m === 'DELETE' ? pathname.match(/^\/api\/sdx\/game\/chu3\/claims\/(\d+)$/) : null
+  if ((claimDelete && m === 'POST') || chu3ClaimDelete) {
+    const game: 'mai2' | 'chu3' = chu3ClaimDelete ? 'chu3' : 'mai2'
+    const req = (
+      chu3ClaimDelete
+        ? { musicId: Number(chu3ClaimDelete[1]), level: Number(params.get('level') ?? 0), deletePlaylogs: params.get('deletePlaylogs') === 'true' }
+        : (body ?? {})
+    ) as { musicId?: number; level?: number; deletePlaylogs?: boolean }
     const musicId = Number(req.musicId ?? 0)
     const level = Number(req.level ?? 0)
     const drop = game === 'chu3' ? 20 : 35
@@ -577,6 +584,187 @@ export async function mockDispatch(
     }
   }
 
+  // ── CHUNITHM (/api/sdx/game/chu3/*) ──────────────────────────────────────
+  if (pathname.startsWith('/api/sdx/game/chu3/')) {
+    const sub = pathname.slice('/api/sdx/game/chu3/'.length)
+    const seg = sub.split('/')
+    const chu3Item = <T,>(items: T[]) => ({ items })
+    if (sub === 'rivals' && m === 'GET') return chu3Item(state.chu3Rivals)
+    if (sub === 'rivals' && m === 'POST') {
+      const uname = String(payload.username ?? '') || 'arisu'
+      const entry = { ...state.chu3Rivals[0], rivalExtId: ++state.nextId, userName: uname, isFavorite: false, addedAt: new Date().toISOString() }
+      state.chu3Rivals.push(entry)
+      saveMockState()
+      return entry
+    }
+    if (seg[0] === 'rivals' && seg.length === 2 && m === 'DELETE') {
+      const id = Number(seg[1])
+      state.chu3Rivals = state.chu3Rivals.filter((r) => r.rivalExtId !== id)
+      saveMockState()
+      return null
+    }
+    if (seg[0] === 'rivals' && seg[2] === 'favorite') {
+      const id = Number(seg[1])
+      const item = state.chu3Rivals.find((r) => r.rivalExtId === id)
+      if (item) item.isFavorite = m === 'PUT'
+      saveMockState()
+      return m === 'PUT' ? (item ?? null) : null
+    }
+    if (sub === 'favorites') return state.chu3Favorites
+    if (seg[0] === 'favorites' && seg.length === 3) {
+      const isChara = seg[1] === 'character'
+      const id = Number(seg[2])
+      if (m === 'PUT') {
+        const target = isChara ? state.chu3Favorites.character : state.chu3Favorites.music
+        if (!target.includes(id)) target.push(id)
+      } else if (isChara) {
+        state.chu3Favorites.character = state.chu3Favorites.character.filter((x) => x !== id)
+      } else {
+        state.chu3Favorites.music = state.chu3Favorites.music.filter((x) => x !== id)
+      }
+      saveMockState()
+      return state.chu3Favorites
+    }
+    if (sub === 'box') return state.chu3UserBox
+    if (seg[0] === 'characters' && seg.length === 2 && m === 'PUT') {
+      const characterId = Number(seg[1]) || 101
+      const level = Math.min(999, Math.max(1, Number(payload.level ?? 1) || 1))
+      const box = state.chu3UserBox
+      const isNewUnlock = !box.characters.includes(characterId)
+      if (isNewUnlock) box.characters.push(characterId)
+      const existing = box.characterRows.find((r) => r.characterId === characterId)
+      if (existing) existing.level = level
+      else box.characterRows.push({ characterId, level })
+      saveMockState()
+      return { characterId, level, isNewUnlock }
+    }
+    if (sub === 'import/lxns' && m === 'POST') {
+      return {
+        playerName: state.me.displayName,
+        createdLocalProfile: false,
+        scoresFetched: 42,
+        scoresInserted: 4,
+        scoresUpdated: 8,
+        scoresUnchanged: 30,
+        recentsFetched: 10,
+        recentsInserted: 2,
+        recentsSkipped: 8,
+        currentRating: 1684,
+        highestRating: 1692,
+        lastPlayDate: new Date().toISOString(),
+        warnings: [],
+      }
+    }
+    if (sub === 'team') {
+      if (m === 'GET') return state.chu3Team.teamId ? state.chu3Team : null
+      if (m === 'DELETE') {
+        state.chu3Team = { teamId: 0 }
+        saveMockState()
+        return null
+      }
+      if (typeof payload.teamId === 'number') state.chu3Team.teamId = payload.teamId
+      if (typeof payload.teamName === 'string' && payload.teamName.trim()) state.chu3Team.teamName = payload.teamName.trim()
+      if (typeof payload.emblemId === 'number') state.chu3Team.emblemId = payload.emblemId
+      saveMockState()
+      return state.chu3Team
+    }
+    if (sub === 'team/leave' && m === 'POST') {
+      state.chu3Team = { teamId: 0 }
+      saveMockState()
+      return null
+    }
+    if (sub === 'teams' && m === 'GET') return chu3Item(state.chu3TeamRanking)
+    if (sub === 'teams' && m === 'POST') {
+      const teamId = typeof payload.teamId === 'number' ? payload.teamId : 1000000 + (++state.nextId % 10000)
+      state.chu3Team = {
+        teamId,
+        teamName: String(payload.teamName ?? '').trim() || 'Team',
+        emblemId: Number(payload.emblemId ?? 1) || 1,
+        teamRank: 0,
+        teamPoint: 0,
+        myPoint: 0,
+        memberCount: 1,
+        leaderExtId: 100101,
+        leaderName: state.gameSummary.chu3.name,
+        isLeader: true,
+        canManage: true,
+        isMember: true,
+        members: [],
+      }
+      saveMockState()
+      return state.chu3Team
+    }
+    if (seg[0] === 'teams' && seg.length === 2 && m === 'GET') {
+      const teamId = Number(seg[1])
+      if (teamId === state.chu3Team.teamId) return state.chu3Team
+      const entry = state.chu3TeamRanking.find((t) => t.teamId === teamId)
+      if (!entry) throw new Error('Team not found')
+      return { ...entry, isLeader: false, canManage: false, isMember: false, members: [] }
+    }
+    if (seg[0] === 'teams' && seg[2] === 'join' && m === 'POST') {
+      const teamId = Number(seg[1])
+      const entry = state.chu3TeamRanking.find((t) => t.teamId === teamId)
+      return { status: 'pending', id: ++state.nextId, teamId, teamName: entry?.teamName ?? `Team ${teamId}`, emblemId: entry?.emblemId ?? 1, createdAt: new Date().toISOString() }
+    }
+    if (sub === 'team/requests') return state.chu3TeamRequests
+    if (sub === 'team/requests/mine' && m === 'DELETE') {
+      state.chu3TeamRequests.outgoing = null
+      saveMockState()
+      return null
+    }
+    if (seg[0] === 'team' && seg[1] === 'requests' && (seg[3] === 'approve' || seg[3] === 'reject')) {
+      const reqId = Number(seg[2])
+      state.chu3TeamRequests.incoming = state.chu3TeamRequests.incoming.filter((r) => r.id !== reqId)
+      saveMockState()
+      return seg[3] === 'approve' ? state.chu3Team : null
+    }
+    if (sub === 'claim/overview') {
+      return {
+        userName: state.gameSummary.chu3.name,
+        playerRating: state.gameSummary.chu3.rating,
+        highestRating: state.gameSummary.chu3.ratingHighest,
+        level: 0,
+        lastVersion: '2.30.00',
+        music: state.chu3Music.map((m) => ({
+          musicId: m.musicId,
+          level: m.level,
+          score: m.scoreMax,
+          rank: m.scoreRank,
+          isFullCombo: m.isFullCombo,
+          isAllJustice: m.isAllJustice,
+          chartRating: null,
+        })),
+        rating: { playerRating: state.gameSummary.chu3.rating, best30Average: 16.82, new20Average: 16.41, recomputed: true },
+        maxScore: 1010000,
+        levels: [0, 1, 2, 3, 4, 10],
+      }
+    }
+    if ((sub === 'claim/preview' || sub === 'claims') && m === 'POST') {
+      const req = (body ?? {}) as { musicId?: number; level?: number; score?: number; isFullCombo?: boolean; isAllJustice?: boolean }
+      const cur = state.chu3Music.find((m) => m.musicId === req.musicId && m.level === req.level)
+      const after = { musicId: req.musicId ?? 0, level: req.level ?? 3, score: req.score ?? 0, rank: 13, isFullCombo: Boolean(req.isFullCombo), isAllJustice: Boolean(req.isAllJustice), chartRating: null }
+      return {
+        created: !cur,
+        dryRun: sub === 'claim/preview',
+        musicId: after.musicId,
+        level: after.level,
+        before: cur ? { musicId: cur.musicId, level: cur.level, score: cur.scoreMax, rank: cur.scoreRank, isFullCombo: cur.isFullCombo, isAllJustice: cur.isAllJustice, chartRating: null } : null,
+        after,
+        ratingBefore: state.gameSummary.chu3.rating,
+        ratingAfter: state.gameSummary.chu3.rating,
+        ratingRecomputed: true,
+        playlogId: null,
+      }
+    }
+    if (sub === 'claims' && m === 'GET') {
+      if (!state.chu3ClaimLog) state.chu3ClaimLog = []
+      const page = Math.max(0, Number(params.get('page') ?? 0) || 0)
+      const size = Math.min(50, Math.max(1, Number(params.get('size') ?? 20) || 20))
+      const total = state.chu3ClaimLog.length
+      return { items: state.chu3ClaimLog.slice(page * size, page * size + size), total, page, size, totalPages: Math.ceil(total / size) }
+    }
+  }
+
   // ── Player profile (/api/sdx/profile/*) ────────────────────────────────────
   if (pathname.startsWith('/api/sdx/profile/')) {
     const res = await mockProfileRoute(state, m, pathname, params, body, (game, username) =>
@@ -674,49 +862,6 @@ export async function mockDispatch(
       return { ok: true, field, value: rawValue }
     }
     if (action === 'user-option') return state.gameOptions[game]
-    if (game === 'chu3' && action === 'claim/overview') {
-      return {
-        userName: state.gameSummary.chu3.name,
-        playerRating: state.gameSummary.chu3.rating,
-        highestRating: state.gameSummary.chu3.ratingHighest,
-        level: 0,
-        lastVersion: '2.30.00',
-        music: state.chu3Music.map((m) => ({
-          musicId: m.musicId,
-          level: m.level,
-          score: m.scoreMax,
-          rank: m.scoreRank,
-          isFullCombo: m.isFullCombo,
-          isAllJustice: m.isAllJustice,
-          chartRating: null,
-        })),
-        rating: { playerRating: state.gameSummary.chu3.rating, best30Average: 16.82, new20Average: 16.41, recomputed: true },
-        maxScore: 1010000,
-        levels: [0, 1, 2, 3, 4, 10],
-      }
-    }
-    if (game === 'chu3' && (action === 'claim/preview' || action === 'claim/save')) {
-      const req = (body ?? {}) as { musicId?: number; level?: number; score?: number; isFullCombo?: boolean; isAllJustice?: boolean }
-      const cur = state.chu3Music.find((m) => m.musicId === req.musicId && m.level === req.level)
-      const after = { musicId: req.musicId ?? 0, level: req.level ?? 3, score: req.score ?? 0, rank: 13, isFullCombo: Boolean(req.isFullCombo), isAllJustice: Boolean(req.isAllJustice), chartRating: null }
-      return {
-        created: !cur,
-        dryRun: action === 'claim/preview',
-        musicId: after.musicId,
-        level: after.level,
-        before: cur ? { musicId: cur.musicId, level: cur.level, score: cur.scoreMax, rank: cur.scoreRank, isFullCombo: cur.isFullCombo, isAllJustice: cur.isAllJustice, chartRating: null } : null,
-        after,
-        ratingBefore: state.gameSummary.chu3.rating,
-        ratingAfter: state.gameSummary.chu3.rating,
-        ratingRecomputed: true,
-        playlogId: null,
-      }
-    }
-    if (game === 'chu3' && action === 'claim/log') {
-      if (!state.chu3ClaimLog) state.chu3ClaimLog = []
-      const limit = Number(params.get('limit') ?? 50) || 50
-      return state.chu3ClaimLog.slice(0, limit)
-    }
     if (action === 'user-option-set') {
       const field = params.get('field') || ''
       const value = Number(params.get('value') ?? 0)
@@ -739,7 +884,6 @@ export async function mockDispatch(
     if (action === 'export') return { game, exportedAt: new Date().toISOString(), summary: state.gameSummary[game] }
     if (action === 'import' || action === 'import-music-detail') return { ok: true }
     if (action === 'user-box') {
-      if (game === 'chu3') return state.chu3UserBox
       if (game === 'mai2') return state.mai2UserBox
       return state.ongekiUserBox
     }
@@ -890,91 +1034,6 @@ export async function mockDispatch(
       }
       if (action === 'circle-leave' || action === 'circle-disband' || action === 'circle-request-cancel') {
         return { status: 'ok' }
-      }
-    }
-
-    // chu3 specific
-    if (game === 'chu3') {
-      if (action === 'rival/list') return state.chu3Rivals
-      if (action === 'rival/add') {
-        const uname = params.get('username') || 'arisu'
-        const entry = { ...state.chu3Rivals[0], rivalExtId: ++state.nextId, userName: uname, addedAt: new Date().toISOString() }
-        state.chu3Rivals.push(entry)
-        saveMockState()
-        return entry
-      }
-      if (action === 'rival/remove') {
-        const id = Number(params.get('rivalExtId'))
-        state.chu3Rivals = state.chu3Rivals.filter((r) => r.rivalExtId !== id)
-        saveMockState()
-        return null
-      }
-      if (action === 'rival/favorite-add' || action === 'rival/favorite-remove') {
-        const id = Number(params.get('rivalExtId'))
-        const item = state.chu3Rivals.find((r) => r.rivalExtId === id)
-        if (item) item.isFavorite = action === 'rival/favorite-add'
-        saveMockState()
-        return item ?? null
-      }
-      if (action === 'favorite/list') return state.chu3Favorites
-      if (action === 'favorite/add') {
-        const kind = Number(params.get('kind'))
-        const id = Number(params.get('id'))
-        const target = kind === 3 ? state.chu3Favorites.character : state.chu3Favorites.music
-        if (!target.includes(id)) target.push(id)
-        saveMockState()
-        return state.chu3Favorites
-      }
-      if (action === 'favorite/remove') {
-        const kind = Number(params.get('kind'))
-        const id = Number(params.get('id'))
-        if (kind === 3) state.chu3Favorites.character = state.chu3Favorites.character.filter((x) => x !== id)
-        else state.chu3Favorites.music = state.chu3Favorites.music.filter((x) => x !== id)
-        saveMockState()
-        return state.chu3Favorites
-      }
-      if (action === 'team' || action === 'team-detail' || action === 'team-set') return state.chu3Team
-      if (action === 'team-update' || action === 'team-create') {
-        const name = params.get('teamName')
-        if (name) state.chu3Team.teamName = name
-        saveMockState()
-        return state.chu3Team
-      }
-      if (action === 'team-ranking') return state.chu3TeamRanking
-      if (action === 'team-requests') return state.chu3TeamRequests
-      if (action === 'import-lxns') {
-        return {
-          playerName: state.me.displayName,
-          createdLocalProfile: false,
-          scoresFetched: 42,
-          scoresInserted: 4,
-          scoresUpdated: 8,
-          scoresUnchanged: 30,
-          recentsFetched: 10,
-          recentsInserted: 2,
-          recentsSkipped: 8,
-          currentRating: 1684,
-          highestRating: 1692,
-          lastPlayDate: new Date().toISOString(),
-          warnings: [],
-        }
-      }
-      if (action === 'user-character-unlock') {
-        const characterId = Number(params.get('characterId') ?? 101)
-        const level = Math.max(1, Number(params.get('level') ?? 1) || 1)
-        const box = state.chu3UserBox
-        const isNewUnlock = !box.characters.includes(characterId)
-        if (isNewUnlock) {
-          box.characters.push(characterId)
-        }
-        const existing = box.characterRows.find((r) => r.characterId === characterId)
-        if (existing) {
-          existing.level = level
-        } else {
-          box.characterRows.push({ characterId, level })
-        }
-        saveMockState()
-        return { characterId, level, isNewUnlock }
       }
     }
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Save, Search, Trash2 } from 'lucide-react'
-import { apiSdx, apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
 import { fmtRating } from '@/lib/format'
 import {
@@ -28,7 +28,7 @@ import {
 } from '@/components/ui'
 import { chu3ScoreRankLabel, getErrMessage, getMusicMeta, MusicJacket, useMusicCatalog } from './shared'
 
-// 创哥理赔 — port of the fork's Chu3ClaimController.kt (claim/overview, preview, save, log).
+// 创哥理赔 — port of the fork's Chu3ClaimController.kt, served at /api/sdx/game/chu3/{claim/overview,claim/preview,claims}.
 
 interface ClaimScore {
   musicId: number
@@ -102,11 +102,11 @@ export function Chu3ClaimPage() {
 
   const overviewQuery = useQuery({
     queryKey: ['chu3', 'claim', 'overview'],
-    queryFn: () => apiV2<ClaimOverview>('/api/v2/game/chu3/claim/overview'),
+    queryFn: () => apiSdx<ClaimOverview>('/api/sdx/game/chu3/claim/overview'),
   })
   const logQuery = useQuery({
     queryKey: ['chu3', 'claim', 'log'],
-    queryFn: () => apiV2<ClaimLog[]>('/api/v2/game/chu3/claim/log', { query: { limit: 50 } }),
+    queryFn: () => apiSdx<{ items: ClaimLog[] }>('/api/sdx/game/chu3/claims', { query: { size: 50 } }).then((r) => r.items),
   })
 
   const [search, setSearch] = useState('')
@@ -148,13 +148,13 @@ export function Chu3ClaimPage() {
   const valid = musicId != null && Number.isInteger(Number(score)) && Number(score) >= 0 && Number(score) <= maxScore
 
   const previewMut = useMutation({
-    mutationFn: () => apiV2<ClaimResult>('/api/v2/game/chu3/claim/preview', { body: body() }),
+    mutationFn: () => apiSdx<ClaimResult>('/api/sdx/game/chu3/claim/preview', { method: 'POST', body: body() }),
     onSuccess: (res) => setPreview(res),
     onError: (err) => toast.error(getErrMessage(err)),
   })
 
   const saveMut = useMutation({
-    mutationFn: () => apiV2<ClaimResult>('/api/v2/game/chu3/claim/save', { body: body() }),
+    mutationFn: () => apiSdx<ClaimResult>('/api/sdx/game/chu3/claims', { method: 'POST', body: body() }),
     onSuccess: (res) => {
       setPreview(res)
       setConfirmOpen(false)
@@ -166,9 +166,9 @@ export function Chu3ClaimPage() {
 
   const deleteMut = useMutation({
     mutationFn: () =>
-      apiSdx<ClaimDeleteResult>('/api/sdx/game/chu3/claim/delete', {
-        method: 'POST',
-        body: { musicId, level, deletePlaylogs },
+      apiSdx<ClaimDeleteResult>(`/api/sdx/game/chu3/claims/${musicId}`, {
+        method: 'DELETE',
+        query: { level, deletePlaylogs },
       }),
     onSuccess: (res) => {
       setRemoval(res)
