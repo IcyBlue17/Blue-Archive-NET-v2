@@ -1,38 +1,33 @@
 /* eslint-disable react-refresh/only-export-components -- small hooks / helpers live next to the components that use them */
-import { useMemo, useRef, useState } from 'react'
-import { Check, ImagePlus, Search, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, ImagePlus, Palette, X } from 'lucide-react'
 import type { MusicMeta } from '@/api/types'
 import type { GameId } from '@/lib/config'
 import { GAME_MAP } from '@/lib/config'
 import { cn } from '@/lib/cn'
 import { useI18n } from '@/lib/i18n'
-import { Button, Field, Input, Select, Sheet, Textarea, toast } from '@/components/ui'
+import { Button, Field, Input, Sheet, Textarea, toast } from '@/components/ui'
 import {
   ACCENT_PRESETS,
   BANNER_MAX_BYTES,
-  BANNER_PRESETS,
   bannerBackground,
-  MAX_FAVORITE_SONGS,
   SECTION_IDS,
   type ProfileCustomization,
   type SectionId,
 } from './customization'
 import { VisibilityPicker } from './ProfileSection'
-import type { CollectibleResolver } from './collectibles'
 
 export function useSectionTitles(): Record<SectionId, string> {
   const { bi } = useI18n()
   return {
     stats: bi('数据概览', 'Overview'),
-    showcase: bi('名片（名牌、称号、角色、喜欢的曲目）', 'Showcase'),
-    pinned: bi('置顶成绩', 'Pinned scores'),
     records: bi('个人纪录', 'Personal records'),
+    pinned: bi('置顶成绩', 'Pinned scores'),
     trend: bi('Rating 走势', 'Rating trend'),
+    heatmap: bi('游玩热力图', 'Activity'),
     best: bi('最好成绩', 'Best scores'),
     completion: bi('各等级完成度', 'Completion by level'),
-    heatmap: bi('游玩热力图', 'Activity'),
     timeline: bi('最近游玩', 'Recent activity'),
-    top: bi('最常玩（曲目、店铺）', 'Most played'),
   }
 }
 
@@ -48,7 +43,6 @@ export function CustomizeSheet({
   saving,
   game,
   catalog,
-  collectibles,
   fallbackAbout,
 }: {
   open: boolean
@@ -58,25 +52,14 @@ export function CustomizeSheet({
   saving: boolean
   game: GameId
   catalog: Record<string, MusicMeta> | undefined
-  collectibles: CollectibleResolver
   fallbackAbout?: string | null
 }) {
-  const { bi, locale } = useI18n()
+  const { bi } = useI18n()
   const [draft, setDraft] = useState(value)
-  const [songQuery, setSongQuery] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const titles = useSectionTitles()
   const gameAccent = GAME_MAP[game]?.accent ?? '#0ea5e9'
   const accent = draft.accent ?? gameAccent
-  const favSongs = draft.favoriteSongs[game] ?? []
-
-  const songResults = useMemo(() => {
-    const q = songQuery.trim().toLowerCase()
-    if (!q) return []
-    return Object.values(catalog ?? {})
-      .filter((m) => m.name.toLowerCase().includes(q) || (m.artist ?? '').toLowerCase().includes(q))
-      .slice(0, 8)
-  }, [songQuery, catalog])
 
   const patch = (p: Partial<ProfileCustomization>) => setDraft((d) => ({ ...d, ...p }))
 
@@ -107,7 +90,7 @@ export function CustomizeSheet({
       onClose={onClose}
       width="lg"
       title={bi('自定义主页', 'Customize profile', 'プロフィールをカスタマイズ')}
-      subtitle={bi(`曲目、角色和置顶按游戏分开保存（当前：${GAME_MAP[game]?.name}）`, `Songs, character and pins are per game (now: ${GAME_MAP[game]?.name})`)}
+      subtitle={bi(`置顶成绩按游戏分开保存（当前：${GAME_MAP[game]?.name}）`, `Pins are saved per game (now: ${GAME_MAP[game]?.name})`)}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -124,31 +107,28 @@ export function CustomizeSheet({
         <section className="space-y-3">
           <SubHeading>{bi('横幅', 'Banner')}</SubHeading>
           <div className="h-20 rounded-lg border border-border" style={{ background: bannerBackground(draft, accent) }} />
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {Object.entries(BANNER_PRESETS).map(([key, preset]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => patch({ banner: key })}
-                className={cn(
-                  'relative h-12 overflow-hidden rounded-md border text-[10px] font-medium text-white cursor-pointer',
-                  draft.banner === key ? 'border-fg ring-2 ring-fg/20' : 'border-border',
-                )}
-                style={{ background: preset.css.replaceAll('{a}', accent) }}
-              >
-                <span className="absolute inset-x-0 bottom-0 bg-black/35 py-0.5">{locale === 'zh' ? preset.zh : preset.en}</span>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => patch({ banner: 'plain', bannerImage: undefined })}
+              className={cn(
+                'flex h-10 items-center justify-center gap-1.5 rounded-md border text-xs cursor-pointer',
+                draft.banner === 'plain' ? 'border-fg text-fg ring-2 ring-fg/20' : 'border-border text-fg-muted hover:text-fg',
+              )}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              {bi('主题色', 'Theme colour')}
+            </button>
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
               className={cn(
-                'flex h-12 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed text-[10px] text-fg-muted cursor-pointer hover:text-fg',
-                draft.banner === 'image' ? 'border-fg ring-2 ring-fg/20' : 'border-border-strong',
+                'flex h-10 items-center justify-center gap-1.5 rounded-md border text-xs cursor-pointer',
+                draft.banner === 'image' ? 'border-fg text-fg ring-2 ring-fg/20' : 'border-border text-fg-muted hover:text-fg',
               )}
             >
-              <ImagePlus className="h-4 w-4" />
-              {bi('上传图片', 'Upload')}
+              <ImagePlus className="h-3.5 w-3.5" />
+              {bi('上传图片', 'Upload image')}
             </button>
           </div>
           <input
@@ -163,7 +143,7 @@ export function CustomizeSheet({
               id="banner-url"
               placeholder="https://…"
               value={draft.banner === 'image' && !draft.bannerImage?.startsWith('data:') ? (draft.bannerImage ?? '') : ''}
-              onChange={(e) => patch({ banner: e.target.value ? 'image' : 'aurora', bannerImage: e.target.value })}
+              onChange={(e) => patch(e.target.value ? { banner: 'image', bannerImage: e.target.value } : { banner: 'plain', bannerImage: undefined })}
             />
           </Field>
         </section>
@@ -219,87 +199,6 @@ export function CustomizeSheet({
           />
           <p className="text-right text-[11px] text-fg-subtle tabular-nums">{draft.about.length}/300</p>
         </section>
-
-        {/* Favourite songs */}
-        <section className="space-y-2.5">
-          <SubHeading>
-            {bi('喜欢的曲目', 'Favourite songs')}{' '}
-            <span className="font-normal text-fg-subtle">
-              {favSongs.length}/{MAX_FAVORITE_SONGS}
-            </span>
-          </SubHeading>
-          {favSongs.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {favSongs.map((id) => (
-                <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-surface-subtle py-0.5 pl-2.5 pr-1 text-xs">
-                  <span className="truncate">{catalog?.[String(id)]?.name ?? `#${id}`}</span>
-                  <button
-                    type="button"
-                    aria-label={bi('移除', 'Remove')}
-                    onClick={() => patch({ favoriteSongs: { ...draft.favoriteSongs, [game]: favSongs.filter((x) => x !== id) } })}
-                    className="rounded-full p-0.5 text-fg-subtle hover:text-fg cursor-pointer"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
-            <Input
-              className="pl-8"
-              placeholder={bi('搜索曲名或艺术家', 'Search songs')}
-              value={songQuery}
-              disabled={favSongs.length >= MAX_FAVORITE_SONGS}
-              onChange={(e) => setSongQuery(e.target.value)}
-            />
-          </div>
-          {songResults.length > 0 ? (
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {songResults.map((m) => {
-                const picked = favSongs.includes(m.id)
-                return (
-                  <li key={m.id}>
-                    <button
-                      type="button"
-                      disabled={picked}
-                      onClick={() => {
-                        patch({ favoriteSongs: { ...draft.favoriteSongs, [game]: [...favSongs, m.id].slice(0, MAX_FAVORITE_SONGS) } })
-                        setSongQuery('')
-                      }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs hover:bg-surface-subtle disabled:opacity-50 cursor-pointer"
-                    >
-                      <span className="truncate">
-                        {m.name} <span className="text-fg-subtle">· {m.artist}</span>
-                      </span>
-                      {picked ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : null}
-        </section>
-
-        {/* Favourite character */}
-        {collectibles.characters.length > 0 ? (
-          <section className="space-y-2">
-            <SubHeading>{bi('喜欢的角色', 'Favourite character')}</SubHeading>
-            <Select
-              value={String(draft.favoriteCharacter[game] ?? '')}
-              onChange={(e) =>
-                patch({
-                  favoriteCharacter: {
-                    ...draft.favoriteCharacter,
-                    [game]: e.target.value ? Number(e.target.value) : undefined,
-                  },
-                })
-              }
-              options={[{ value: '', label: bi('不展示', 'None') }, ...collectibles.characters.map((c) => ({ value: String(c.id), label: c.name }))]}
-            />
-          </section>
-        ) : null}
 
         {/* Pins */}
         <section className="space-y-2">

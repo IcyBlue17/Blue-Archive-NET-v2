@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, History, MapPin, Music2, Star, TrendingUp } from 'lucide-react'
+import { ChevronDown, History, Star, TrendingUp } from 'lucide-react'
 import type { GenericGamePlaylog, MusicMeta } from '@/api/types'
 import type { GameId } from '@/lib/config'
-import { fmtAccuracy, fmtNumber, fmtRating } from '@/lib/format'
+import { fmtAccuracy, fmtRating } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { ratingTiers } from '@/lib/ratingTiers'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui'
 import { DifficultyBadge, MusicJacket } from '@/pages/games/shared'
 import { ProfileSection, type SectionAccess } from '../ProfileSection'
-import { isAllPerfectLog, parsePlayTime, timeline, type TopPlace, type TopSong } from '../profileStats'
+import { isAllPerfectLog, parsePlayTime, timeline } from '../profileStats'
 import { apLabel, rankColor, rankLabel } from './ScoreCard'
 
 function fmtDayHeading(date: string, locale: 'zh' | 'en' | 'ja'): string {
@@ -108,7 +108,7 @@ export function TimelineSection({
                               </span>
                             ) : null}
                             {isAllPerfectLog(log) ? (
-                              <span className="rounded bg-gradient-to-r from-amber-400 to-pink-500 px-1 py-px text-[10px] font-bold text-white">
+                              <span className="rounded bg-amber-500 px-1 py-px text-[10px] font-bold text-white">
                                 {apLabel(game)}
                               </span>
                             ) : log.isFullCombo ? (
@@ -151,91 +151,6 @@ export function TimelineSection({
           </Button>
         </div>
       ) : null}
-    </ProfileSection>
-  )
-}
-
-export function TopSection({
-  access,
-  game,
-  songs,
-  places,
-  catalog,
-}: {
-  access: SectionAccess
-  game: GameId
-  songs: TopSong[]
-  places: TopPlace[]
-  catalog: Record<string, MusicMeta> | undefined
-}) {
-  const { bi } = useI18n()
-  const maxSong = songs[0]?.plays ?? 1
-  const maxPlace = places[0]?.plays ?? 1
-
-  return (
-    <ProfileSection id="top" access={access} title={bi('最常玩', 'Most played', 'よく遊ぶ')} icon={<Music2 className="h-4 w-4" />}>
-      <div className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="min-w-0">
-          <h3 className="mb-2 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">{bi('曲目', 'Songs')}</h3>
-          {songs.length === 0 ? (
-            <p className="text-xs text-fg-subtle">—</p>
-          ) : (
-            <ol className="space-y-2">
-              {songs.map((s, i) => {
-                const meta = catalog?.[String(s.musicId)]
-                return (
-                  <li key={s.musicId} className="flex items-center gap-2.5">
-                    <span className="w-4 text-right font-mono text-[11px] text-fg-subtle tabular-nums">{i + 1}</span>
-                    <MusicJacket musicId={s.musicId} game={game} meta={meta} size="sm" />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-fg">{meta?.name ?? `#${s.musicId}`}</span>
-                        <span className="shrink-0 font-mono text-[11px] text-fg-muted tabular-nums">
-                          {fmtNumber(s.plays)} {bi('次', '×')}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-subtle">
-                          <div className="h-full rounded-full bg-[var(--pa)]" style={{ width: `${(s.plays / maxSong) * 100}%` }} />
-                        </div>
-                        <DifficultyBadge game={game} level={s.level} />
-                      </div>
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-        </div>
-        <div className="min-w-0">
-          <h3 className="mb-2 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">{bi('店铺', 'Arcades')}</h3>
-          {places.length === 0 ? (
-            <p className="text-xs text-fg-subtle">{bi('游玩记录里没有店铺名', 'No arcade names in the play logs')}</p>
-          ) : (
-            <ol className="space-y-2.5">
-              {places.map((p) => (
-                <li key={p.name} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-fg">
-                      <MapPin className="h-3 w-3 shrink-0 text-fg-subtle" />
-                      <span className="truncate">{p.name}</span>
-                    </span>
-                    <span className="shrink-0 text-[11px] text-fg-muted tabular-nums">
-                      {fmtNumber(p.plays)} {bi('首', 'plays')} · {p.days} {bi('天', 'd')}
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle">
-                    <div
-                      className="h-full rounded-full bg-[color-mix(in_srgb,var(--pa)_60%,transparent)]"
-                      style={{ width: `${(p.plays / maxPlace) * 100}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </div>
     </ProfileSection>
   )
 }

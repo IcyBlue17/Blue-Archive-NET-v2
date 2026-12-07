@@ -37,15 +37,13 @@ import { bannerBackground, MAX_PINNED, useProfileCustomization, type PinnedChart
 import { type SectionAccess } from './ProfileSection'
 import { normalizeUserMusic } from './profileStats'
 import { useProfileData } from './useProfileData'
-import { useCollectibles } from './collectibles'
 import { CustomizeSheet } from './CustomizeSheet'
 import { RatingTrendSection } from './sections/RatingTrendSection'
 import { ActivityHeatmapSection } from './sections/ActivityHeatmapSection'
 import { BestWallSection } from './sections/BestWallSection'
 import { CompletionSection } from './sections/CompletionSection'
 import { PinnedSection, RecordsSection, StatsSection } from './sections/OverviewSections'
-import { TimelineSection, TopSection } from './sections/ActivitySections'
-import { ShowcaseSection } from './sections/ShowcaseSection'
+import { TimelineSection } from './sections/ActivitySections'
 
 const RICH_GAMES: GameId[] = ['mai2', 'chu3', 'ongeki']
 
@@ -102,9 +100,7 @@ export function UserProfilePage() {
     catalogReady: catalogQuery.isFetched,
     isAuthenticated,
   })
-  const loaded = Boolean(data.summary)
 
-  const collectibles = useCollectibles(currentGame, loaded && rich)
   const custom = useProfileCustomization(username)
 
   const qc = useQueryClient()
@@ -213,9 +209,7 @@ export function UserProfilePage() {
     <div className="space-y-5" style={{ '--pa': accent } as CSSProperties}>
       {/* Hero */}
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="relative h-28 sm:h-44" style={{ background: bannerBackground(c, accent) }}>
-          <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
-        </div>
+        <div className="h-24 sm:h-36" style={{ background: bannerBackground(c, accent) }} />
         <div className="px-4 pb-4 sm:px-6 sm:pb-5">
           <div className="-mt-9 flex flex-wrap items-end justify-between gap-3 sm:-mt-12">
             <PlayerAvatar
@@ -352,25 +346,11 @@ export function UserProfilePage() {
           }
         />
       ) : (
+        // One column of full-width sections: every card shares the same edges, padding and header line.
         <div className="space-y-4">
           <StatsSection access={access} game={currentGame} summary={summary} />
 
-          {rich ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              <ShowcaseSection
-                access={access}
-                game={currentGame}
-                detail={detail}
-                collectibles={collectibles}
-                favoriteSongs={c.favoriteSongs[currentGame] ?? []}
-                favoriteCharacter={c.favoriteCharacter[currentGame]}
-                catalog={catalog}
-              />
-              <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} best={data.best} catalog={catalog} />
-            </div>
-          ) : (
-            <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} best={data.best} catalog={catalog} />
-          )}
+          <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} best={data.best} catalog={catalog} />
 
           {rich ? (
             <PinnedSection
@@ -395,6 +375,8 @@ export function UserProfilePage() {
             />
           )}
 
+          <ActivityHeatmapSection access={access} trend={trend} accent={accent} />
+
           {rich ? (
             <BestWallSection
               access={access}
@@ -409,20 +391,15 @@ export function UserProfilePage() {
             />
           ) : null}
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            {rich ? (
-              <CompletionSection
-                access={access}
-                game={currentGame}
-                catalog={catalog}
-                bests={bests}
-                loading={data.musicLoading || catalogQuery.isLoading}
-              />
-            ) : null}
-            <TopSection access={access} game={currentGame} songs={data.songs} places={data.places} catalog={catalog} />
-          </div>
-
-          <ActivityHeatmapSection access={access} trend={trend} accent={accent} />
+          {rich ? (
+            <CompletionSection
+              access={access}
+              game={currentGame}
+              catalog={catalog}
+              bests={bests}
+              loading={data.musicLoading || catalogQuery.isLoading}
+            />
+          ) : null}
 
           <TimelineSection access={access} game={currentGame} logs={logs} catalog={catalog} />
         </div>
@@ -437,7 +414,6 @@ export function UserProfilePage() {
           saving={custom.isSaving}
           game={currentGame}
           catalog={catalog}
-          collectibles={collectibles}
           fallbackAbout={profile.profileBio}
         />
       ) : null}

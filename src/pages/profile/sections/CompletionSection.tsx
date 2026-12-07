@@ -19,7 +19,7 @@ function Bar({ value, total, color, label }: { value: number; total: number; col
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-        <span className="font-medium text-fg-muted sm:hidden">{label}</span>
+        <span className="font-medium text-fg-muted">{label}</span>
         <span className="ml-auto">
           <span className="font-semibold text-fg">{value}</span>
           <span className="text-fg-subtle">/{total}</span>
@@ -91,31 +91,35 @@ export function CompletionSection({
       ) : rows.length === 0 ? (
         <div className="py-8 text-center text-xs text-fg-subtle">{bi('曲库里没有这个等级以上的谱面', 'No charts at this level')}</div>
       ) : (
+        // Same 4-column grid as the tiles in the other sections: level column, then SSS / FC / AP.
         <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2.5 md:grid-cols-4">
+            <div className="hidden min-w-0 rounded-lg border border-border p-3 md:block">
+              <div className="text-[11px] font-medium text-fg-muted">{bi('谱面', 'Charts')}</div>
+              <div className="mt-1 text-lg font-semibold tracking-tight text-fg tabular-nums">{totals.total}</div>
+            </div>
             {metrics.map((m) => (
-              <div key={m.key} className="rounded-lg bg-surface-subtle px-3 py-2">
+              <div key={m.key} className="min-w-0 rounded-lg border border-border p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-fg-muted">
                   <span className="h-2 w-2 rounded-full" style={{ background: METRIC_COLORS[m.key] }} />
                   {m.label}
                 </div>
-                <div className="mt-0.5 text-base font-semibold text-fg tabular-nums">
+                <div className="mt-1 text-lg font-semibold tracking-tight text-fg tabular-nums">
                   {totals[m.key]}
                   <span className="text-xs font-normal text-fg-subtle">/{totals.total}</span>
                 </div>
               </div>
             ))}
           </div>
-          <div className="hidden grid-cols-[3rem_repeat(3,minmax(0,1fr))] gap-x-4 text-[10px] font-medium uppercase tracking-wider text-fg-subtle sm:grid">
-            <span>Lv</span>
-            {metrics.map((m) => (
-              <span key={m.key} className="text-right">{m.label}</span>
-            ))}
-          </div>
-          <ul className="space-y-2.5">
+          <ul className="divide-y divide-border rounded-lg border border-border">
             {rows.map((r) => (
-              <li key={r.bucket} className="grid grid-cols-[3rem_repeat(3,minmax(0,1fr))] items-end gap-x-3 sm:gap-x-4">
-                <span className="pb-0.5 font-mono text-sm font-semibold text-fg tabular-nums">{r.bucket}</span>
+              <li key={r.bucket} className="grid grid-cols-[3rem_repeat(3,minmax(0,1fr))] items-center gap-x-3 px-3 py-2.5 md:grid-cols-4 md:gap-x-2.5">
+                <span className="flex items-baseline gap-2">
+                  <span className="font-mono text-sm font-semibold text-fg tabular-nums">{r.bucket}</span>
+                  <span className="hidden text-[11px] text-fg-subtle tabular-nums md:inline">
+                    {r.total} {bi('张谱面', 'charts')}
+                  </span>
+                </span>
                 {metrics.map((m) => (
                   <Bar key={m.key} value={r[m.key]} total={r.total} color={METRIC_COLORS[m.key]} label={m.label} />
                 ))}

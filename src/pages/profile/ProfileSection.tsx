@@ -104,7 +104,7 @@ export function ProfileSection({
         className,
       )}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 sm:px-5 sm:pt-4">
+      <header className="flex min-h-[30px] flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
           {icon ? <span className="text-[var(--pa)] shrink-0">{icon}</span> : null}
           <h2 id={`profile-${id}`} className="truncate text-sm font-semibold tracking-tight text-fg">
@@ -120,11 +120,11 @@ export function ProfileSection({
         </div>
       </header>
       {hidden ? (
-        <p className="px-4 pb-4 pt-2 text-xs text-fg-subtle sm:px-5">
+        <p className="px-4 pb-4 pt-3 text-xs text-fg-subtle sm:px-5">
           {bi('这个板块已隐藏，访客看不到，你自己也只看到这行提示。', 'This section is hidden from everyone; only this note is shown to you.')}
         </p>
       ) : (
-        <div className={cn('px-4 pb-4 pt-3 sm:px-5 sm:pb-5', bodyClassName)}>
+        <div className={cn('px-4 pb-4 pt-3 sm:px-5', bodyClassName)}>
           {visibility === 'self' && access.editing ? (
             <p className="mb-3 inline-flex items-center gap-1.5 rounded-md bg-surface-subtle px-2 py-1 text-[11px] text-fg-muted">
               <Lock className="h-3 w-3" />
