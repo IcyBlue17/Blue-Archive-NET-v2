@@ -143,60 +143,6 @@ export function sortLogs(logs: GenericGamePlaylog[]): GenericGamePlaylog[] {
   return [...logs].sort((a, b) => (parsePlayTime(b.userPlayDate ?? b.playDate) || 0) - (parsePlayTime(a.userPlayDate ?? a.playDate) || 0))
 }
 
-export interface TopSong {
-  musicId: number
-  plays: number
-  /** Most played chart of the song. */
-  level: number
-  lastPlayed: string
-}
-
-export function topSongs(logs: GenericGamePlaylog[], limit = 8): TopSong[] {
-  const map = new Map<number, { plays: number; levels: Map<number, number>; last: number; lastStr: string }>()
-  for (const l of logs) {
-    const row = map.get(l.musicId) ?? { plays: 0, levels: new Map(), last: 0, lastStr: l.playDate }
-    row.plays++
-    row.levels.set(l.level, (row.levels.get(l.level) ?? 0) + 1)
-    const t = parsePlayTime(l.playDate) || 0
-    if (t > row.last) {
-      row.last = t
-      row.lastStr = l.playDate
-    }
-    map.set(l.musicId, row)
-  }
-  return [...map.entries()]
-    .map(([musicId, r]) => ({
-      musicId,
-      plays: r.plays,
-      level: [...r.levels.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0,
-      lastPlayed: r.lastStr,
-    }))
-    .sort((a, b) => b.plays - a.plays)
-    .slice(0, limit)
-}
-
-export interface TopPlace {
-  name: string
-  plays: number
-  days: number
-}
-
-export function topPlaces(logs: GenericGamePlaylog[], limit = 5): TopPlace[] {
-  const map = new Map<string, { plays: number; days: Set<string> }>()
-  for (const l of logs) {
-    const name = l.placeName?.trim()
-    if (!name) continue
-    const row = map.get(name) ?? { plays: 0, days: new Set<string>() }
-    row.plays++
-    row.days.add(l.playDate.slice(0, 10))
-    map.set(name, row)
-  }
-  return [...map.entries()]
-    .map(([name, r]) => ({ name, plays: r.plays, days: r.days.size }))
-    .sort((a, b) => b.plays - a.plays)
-    .slice(0, limit)
-}
-
 export interface TimelineEvent {
   log: GenericGamePlaylog
   newRecord: boolean

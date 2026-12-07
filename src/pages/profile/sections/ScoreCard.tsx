@@ -44,17 +44,13 @@ export interface ScoreCardProps {
   onTogglePin?: () => void
 }
 
-function ComboBadges({ game, fc, ap, dark }: { game: GameId; fc?: boolean; ap?: boolean; dark?: boolean }) {
+function ComboBadges({ game, fc, ap }: { game: GameId; fc?: boolean; ap?: boolean }) {
   if (!fc && !ap) return null
   return (
     <span
       className={cn(
         'rounded px-1 py-px text-[10px] font-bold tracking-tight',
-        ap
-          ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-white'
-          : dark
-            ? 'bg-white/20 text-white'
-            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+        ap ? 'bg-amber-500 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
       )}
     >
       {ap ? apLabel(game) : 'FC'}
@@ -118,33 +114,29 @@ export function FeatureScoreCard(p: ScoreCardProps) {
   const { bi } = useI18n()
   const rank = rankLabel(p.game, p.score)
   return (
-    <div className="group relative isolate overflow-hidden rounded-xl border border-border bg-zinc-900 text-white">
-      <div className="absolute inset-0 -z-10 scale-110 opacity-60 blur-xl">
-        <MusicJacket musicId={p.musicId} game={p.game} meta={p.meta} className="h-full w-full rounded-none border-0" />
-      </div>
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/10" />
-      <div className="flex items-start gap-3 p-3.5">
-        <MusicJacket musicId={p.musicId} game={p.game} meta={p.meta} size="lg" className="h-[72px] w-[72px] border-white/20 shadow-lg" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="truncate text-sm font-semibold" title={p.meta?.name}>
+    <div className="group relative flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <MusicJacket musicId={p.musicId} game={p.game} meta={p.meta} size="lg" className="h-14 w-14" />
+        <div className={cn('min-w-0 flex-1 space-y-1', p.onTogglePin && 'pr-5')}>
+          <div className="truncate text-sm font-semibold text-fg" title={p.meta?.name}>
             {p.meta?.name ?? `#${p.musicId}`}
           </div>
-          <div className="truncate text-[11px] text-white/60">{p.meta?.artist ?? ''}</div>
+          <div className="truncate text-[11px] text-fg-subtle">{p.meta?.artist || '\u00a0'}</div>
           <div className="flex items-center gap-1">
             <DifficultyBadge game={p.game} level={p.level} chartLv={p.chartLv} />
-            <ComboBadges game={p.game} fc={p.fc} ap={p.ap} dark />
+            <ComboBadges game={p.game} fc={p.fc} ap={p.ap} />
           </div>
         </div>
       </div>
-      <div className="flex items-end justify-between gap-2 px-3.5 pb-3">
-        <div className="font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{fmtAccuracy(p.game, p.score)}</div>
-        <div className="text-right leading-tight">
-          <div className={cn('text-lg font-black italic tracking-tight', rank.startsWith('SSS') ? 'text-amber-300' : 'text-white')}>{rank}</div>
+      <div className="flex items-baseline justify-between gap-2 border-t border-border pt-2.5">
+        <div className="font-mono text-lg font-semibold tracking-tight text-fg tabular-nums">{fmtAccuracy(p.game, p.score)}</div>
+        <div className="flex items-baseline gap-2 text-right">
           {p.rating != null ? (
-            <div className="font-mono text-[10px] text-white/60 tabular-nums">
+            <span className="font-mono text-[11px] text-fg-subtle tabular-nums">
               {bi('单曲', 'Chart')} {fmtChartRating(p.game, p.rating)}
-            </div>
+            </span>
           ) : null}
+          <span className={cn('text-sm font-bold', rankColor(rank))}>{rank}</span>
         </div>
       </div>
       {p.onTogglePin ? (
@@ -153,7 +145,7 @@ export function FeatureScoreCard(p: ScoreCardProps) {
           onClick={p.onTogglePin}
           aria-label={bi('取消置顶', 'Unpin')}
           title={bi('取消置顶', 'Unpin')}
-          className="absolute right-2 top-2 rounded-md bg-black/30 p-1 text-white/80 opacity-100 transition-opacity hover:text-white sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+          className="absolute right-2 top-2 rounded p-1 text-fg-subtle opacity-100 transition-opacity hover:text-fg sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
         >
           <PinOff className="h-3.5 w-3.5" />
         </button>

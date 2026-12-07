@@ -1,6 +1,5 @@
 /**
- * Profile customization: banner, theme colour, intro, favourite songs / character,
- * pinned scores and per-section visibility.
+ * Profile customization: banner, theme colour, intro, pinned scores and per-section visibility.
  *
  * SorutoDX (`features.sorutoSdx`) stores it per account:
  *   GET  /api/sdx/profile/customization?username=  visitors get non-public sections as 'hidden'
@@ -18,15 +17,13 @@ export type Visibility = 'public' | 'self' | 'hidden'
 
 export const SECTION_IDS = [
   'stats',
-  'showcase',
-  'pinned',
   'records',
+  'pinned',
   'trend',
+  'heatmap',
   'best',
   'completion',
-  'heatmap',
   'timeline',
-  'top',
 ] as const
 export type SectionId = (typeof SECTION_IDS)[number]
 
@@ -37,71 +34,36 @@ export interface PinnedChart {
 
 export interface ProfileCustomization {
   version: 1
-  /** Key of BANNER_PRESETS, or 'image' to use bannerImage. */
-  banner: string
+  /** 'plain' (the theme colour) or 'image' to use bannerImage. */
+  banner: 'plain' | 'image'
   bannerImage?: string
   /** Page accent. null → the current game's colour. */
   accent: string | null
   /** Longer intro shown on the profile. Empty → the account bio. */
   about: string
-  favoriteSongs: Partial<Record<GameId, number[]>>
-  favoriteCharacter: Partial<Record<GameId, number>>
   pinned: Partial<Record<GameId, PinnedChart[]>>
   visibility: Record<SectionId, Visibility>
 }
 
 export const MAX_PINNED = 4
-export const MAX_FAVORITE_SONGS = 6
 export const BANNER_MAX_BYTES = 1_500_000
 
 export const ACCENT_PRESETS = ['#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#10b981', '#14b8a6', '#64748b']
-
-/** CSS backgrounds; `{a}` is replaced with the accent colour. */
-export const BANNER_PRESETS: Record<string, { zh: string; en: string; css: string }> = {
-  aurora: {
-    zh: '极光',
-    en: 'Aurora',
-    css: 'radial-gradient(120% 140% at 0% 0%, {a} 0%, transparent 55%), radial-gradient(90% 120% at 100% 0%, #a855f7 0%, transparent 60%), radial-gradient(120% 120% at 60% 120%, #06b6d4 0%, transparent 55%), #0b1020',
-  },
-  dusk: {
-    zh: '黄昏',
-    en: 'Dusk',
-    css: 'linear-gradient(120deg, #1e1b4b 0%, {a} 55%, #fb923c 100%)',
-  },
-  grid: {
-    zh: '网格',
-    en: 'Grid',
-    css: 'linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(135deg, {a}, #0f172a)',
-  },
-  wave: {
-    zh: '声波',
-    en: 'Wave',
-    css: 'repeating-linear-gradient(100deg, rgba(255,255,255,.07) 0 2px, transparent 2px 14px), linear-gradient(90deg, {a}, #312e81)',
-  },
-  plain: {
-    zh: '纯色',
-    en: 'Solid',
-    css: 'linear-gradient(180deg, {a}, color-mix(in srgb, {a} 70%, #000))',
-  },
-}
 
 export function bannerBackground(c: ProfileCustomization, accent: string): string {
   if (c.banner === 'image' && c.bannerImage) {
     const safe = c.bannerImage.replace(/["\\\n\r]/g, '')
     return `center / cover no-repeat url("${safe}"), ${accent}`
   }
-  const preset = BANNER_PRESETS[c.banner] ?? BANNER_PRESETS.aurora
-  return preset.css.replaceAll('{a}', accent)
+  return accent
 }
 
 export function defaultCustomization(): ProfileCustomization {
   return {
     version: 1,
-    banner: 'aurora',
+    banner: 'plain',
     accent: null,
     about: '',
-    favoriteSongs: {},
-    favoriteCharacter: {},
     pinned: {},
     visibility: Object.fromEntries(SECTION_IDS.map((id) => [id, 'public'])) as Record<SectionId, Visibility>,
   }
@@ -116,14 +78,21 @@ function normalize(raw: unknown): ProfileCustomization {
   const d = defaultCustomization()
   if (!raw || typeof raw !== 'object') return d
   const r = raw as Partial<ProfileCustomization>
+  const image = r.banner === 'image' && r.bannerImage ? r.bannerImage : undefined
+  const visibility = { ...d.visibility }
+  // Older documents may still carry sections that no longer exist; keep only the current ones.
+  for (const id of SECTION_IDS) {
+    const v = r.visibility?.[id]
+    if (v === 'public' || v === 'self' || v === 'hidden') visibility[id] = v
+  }
   return {
-    ...d,
-    ...r,
     version: 1,
-    favoriteSongs: { ...(r.favoriteSongs ?? {}) },
-    favoriteCharacter: { ...(r.favoriteCharacter ?? {}) },
+    banner: image ? 'image' : 'plain',
+    bannerImage: image,
+    accent: typeof r.accent === 'string' ? r.accent : null,
+    about: typeof r.about === 'string' ? r.about : '',
     pinned: { ...(r.pinned ?? {}) },
-    visibility: { ...d.visibility, ...(r.visibility ?? {}) },
+    visibility,
   }
 }
 

@@ -4,7 +4,7 @@ import { apiSdx, apiV2 } from '@/api/client'
 import type { GenericGamePlaylog, GenericGameSummary, TrendEntry } from '@/api/types'
 import type { GameId } from '@/lib/config'
 import { PROFILE_FROM_SDX, type ProfileCustomization } from './customization'
-import { bestPlay, sortLogs, topPlaces, topSongs, type TopPlace, type TopSong, type UserMusicRow } from './profileStats'
+import { bestPlay, sortLogs, type UserMusicRow } from './profileStats'
 
 /** Response of SorutoDX GET|POST /api/sdx/profile/{game}; sections the viewer may not see are absent. */
 export interface ProfileBundle {
@@ -18,8 +18,6 @@ export interface ProfileBundle {
   activity?: {
     totalPlays: number
     bestPlay?: GenericGamePlaylog | null
-    topSongs: TopSong[]
-    topPlaces: TopPlace[]
   }
 }
 
@@ -32,8 +30,6 @@ export interface ProfileData {
   detail?: Record<string, unknown>
   userMusic: UserMusicRow[]
   musicLoading: boolean
-  songs: TopSong[]
-  places: TopPlace[]
   best: GenericGamePlaylog | null
 }
 
@@ -42,7 +38,7 @@ const EMPTY: never[] = []
 /**
  * Everything the profile shows for one game.
  * SorutoDX: one call to /api/sdx/profile/{game}, already filtered by the owner's privacy settings
- * and with the heavy aggregates (most played, best play) computed server-side.
+ * and with the best play computed server-side.
  * AquaDX: the plain /api/v2 endpoints, aggregated here.
  */
 export function useProfileData({
@@ -108,10 +104,7 @@ export function useProfileData({
 
   const bundle = bundleQuery.data
   const v2Logs = recentQuery.data ?? summaryQuery.data?.recent ?? EMPTY
-  const aggregates = useMemo(() => {
-    if (PROFILE_FROM_SDX) return null
-    return { songs: topSongs(v2Logs, 6), places: topPlaces(v2Logs, 5), best: bestPlay(v2Logs) }
-  }, [v2Logs])
+  const v2Best = useMemo(() => (PROFILE_FROM_SDX ? null : bestPlay(v2Logs)), [v2Logs])
   const bundleLogs = useMemo(() => sortLogs(bundle?.recent ?? EMPTY), [bundle?.recent])
 
   if (PROFILE_FROM_SDX) {
@@ -124,8 +117,6 @@ export function useProfileData({
       detail: bundle?.detail,
       userMusic: bundle?.userMusic ?? EMPTY,
       musicLoading: bundleQuery.isLoading,
-      songs: (bundle?.activity?.topSongs ?? EMPTY).slice(0, 6),
-      places: bundle?.activity?.topPlaces ?? EMPTY,
       best: bundle?.activity?.bestPlay ?? null,
     }
   }
@@ -138,8 +129,6 @@ export function useProfileData({
     detail: detailQuery.data,
     userMusic: musicQuery.data ?? EMPTY,
     musicLoading: musicQuery.isLoading,
-    songs: aggregates?.songs ?? EMPTY,
-    places: aggregates?.places ?? EMPTY,
-    best: aggregates?.best ?? null,
+    best: v2Best,
   }
 }

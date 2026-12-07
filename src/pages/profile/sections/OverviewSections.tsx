@@ -9,7 +9,8 @@ import { DifficultyBadge, MusicJacket } from '@/pages/games/shared'
 import { ProfileSection, type SectionAccess } from '../ProfileSection'
 import { streaks, type ChartBest } from '../profileStats'
 import type { PinnedChart } from '../customization'
-import { FeatureScoreCard, rankLabel } from './ScoreCard'
+import { FeatureScoreCard, rankColor, rankLabel } from './ScoreCard'
+import { cn } from '@/lib/cn'
 import { chusanRating, getMult, ongekiRating } from '@/lib/scoring'
 
 function Tile({ label, value, sub, icon }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode }) {
@@ -20,7 +21,8 @@ function Tile({ label, value, sub, icon }: { label: string; value: ReactNode; su
         {icon ? <span className="shrink-0 text-fg-subtle">{icon}</span> : null}
       </div>
       <div className="mt-1 truncate text-lg font-semibold tracking-tight text-fg tabular-nums">{value}</div>
-      {sub != null ? <div className="mt-0.5 truncate text-[11px] text-fg-subtle tabular-nums">{sub}</div> : null}
+      {/* Always render the sub line so every tile in a row has the same height. */}
+      <div className="mt-0.5 truncate text-[11px] text-fg-subtle tabular-nums">{sub ?? '\u00a0'}</div>
     </div>
   )
 }
@@ -103,22 +105,22 @@ export function RecordsSection({
 
   return (
     <ProfileSection id="records" access={access} title={bi('个人纪录', 'Personal records', '自己ベスト')} icon={<Award className="h-4 w-4" />}>
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
-        <div className="col-span-2 flex min-w-0 items-center gap-3 rounded-lg border border-border bg-gradient-to-br from-[color-mix(in_srgb,var(--pa)_14%,transparent)] to-transparent p-3 lg:col-span-3">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+        <div className="col-span-2 flex min-w-0 items-center gap-3 rounded-lg border border-border bg-surface p-3">
           {best ? (
             <>
-              <MusicJacket musicId={best.musicId} game={game} meta={bestMeta} size="lg" className="h-14 w-14" />
+              <MusicJacket musicId={best.musicId} game={game} meta={bestMeta} size="lg" className="h-[52px] w-[52px]" />
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-medium text-fg-muted">{bi('最高单曲成绩', 'Best single score')}</div>
                 <div className="truncate text-sm font-semibold text-fg">{bestMeta?.name ?? `#${best.musicId}`}</div>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <DifficultyBadge game={game} level={best.level} chartLv={bestMeta?.notes?.[best.level]?.lv} />
-                  <span className="text-[11px] text-fg-subtle tabular-nums">{fmtDate(best.playDate)}</span>
+                  <span className="whitespace-nowrap text-[11px] text-fg-subtle tabular-nums">{fmtDate(best.playDate)}</span>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="font-mono text-lg font-semibold text-fg tabular-nums">{fmtAccuracy(game, best.achievement)}</div>
-                <div className="text-xs font-black italic text-amber-500">{rankLabel(game, best.achievement)}</div>
+              <div className="shrink-0 text-right">
+                <div className="font-mono text-base font-semibold text-fg tabular-nums sm:text-lg">{fmtAccuracy(game, best.achievement)}</div>
+                <div className={cn('text-[11px] font-bold', rankColor(rankLabel(game, best.achievement)))}>{rankLabel(game, best.achievement)}</div>
               </div>
             </>
           ) : (

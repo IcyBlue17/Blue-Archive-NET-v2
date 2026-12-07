@@ -137,19 +137,6 @@ export function RatingTrendSection({
           symbolSize: 5,
           lineStyle: { width: 2.2, color: accent },
           itemStyle: { color: accent },
-          areaStyle: {
-            color: {
-              type: 'linear',
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: `${accent}40` },
-                { offset: 1, color: `${accent}00` },
-              ],
-            },
-          },
           markLine:
             ratingHighest && ratingHighest >= min - pad && ratingHighest <= max + pad
               ? {
