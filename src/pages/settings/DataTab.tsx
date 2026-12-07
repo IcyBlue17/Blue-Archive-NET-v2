@@ -46,10 +46,11 @@ export function DataTab() {
   const [lxnsRecent, setLxnsRecent] = useState(true)
   const [lxnsResult, setLxnsResult] = useState<LxnsImportResult | null>(null)
 
-  // port of AquaNet's LXNS import (ChusanLxnsImport.kt: POST /api/v2/game/chu3/import-lxns)
+  // port of AquaNet's LXNS import (ChusanLxnsImport.kt), now POST /api/sdx/game/chu3/import/lxns
   const lxnsMutation = useMutation({
     mutationFn: () =>
-      apiV2<LxnsImportResult>('/api/v2/game/chu3/import-lxns', {
+      apiSdx<LxnsImportResult>('/api/sdx/game/chu3/import/lxns', {
+        method: 'POST',
         body: {
           lxnsToken: lxnsToken.trim(),
           friendCode: lxnsFriendCode.trim() || null,

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Heart, Music, Plus, Search, Trash2, User } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type { Chu3FavoriteBox, Chu3FavoriteKind } from '@/api/types'
 import { useI18n } from '@/lib/i18n'
 import { loadChu3CollectibleCatalog } from '@/lib/collectibleAssets'
@@ -46,17 +46,17 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
 
   const favQuery = useQuery({
     queryKey: ['chu3', 'favorites'],
-    queryFn: () => apiV2<Chu3FavoriteBox>('/api/v2/game/chu3/favorite/list'),
+    queryFn: () => apiSdx<Chu3FavoriteBox>('/api/sdx/game/chu3/favorites'),
   })
 
   const boxQuery = useQuery({
     queryKey: ['chu3', 'user-box'],
-    queryFn: () => apiV2<Chu3UserBox>('/api/v2/game/chu3/user-box'),
+    queryFn: () => apiSdx<Chu3UserBox>('/api/sdx/game/chu3/box'),
   })
 
   const addMut = useMutation({
     mutationFn: ({ kind, id }: { kind: Chu3FavoriteKind; id: number }) =>
-      apiV2<Chu3FavoriteBox>('/api/v2/game/chu3/favorite/add', { query: { kind, id } }),
+      apiSdx<Chu3FavoriteBox>(`/api/sdx/game/chu3/favorites/${kind === 3 ? 'character' : 'music'}/${id}`, { method: 'PUT' }),
     onSuccess: (data) => {
       qc.setQueryData(['chu3', 'favorites'], data)
       toast.success(bi('已添加到收藏夹', 'Added to favorites'))
@@ -66,7 +66,7 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
 
   const removeMut = useMutation({
     mutationFn: ({ kind, id }: { kind: Chu3FavoriteKind; id: number }) =>
-      apiV2<Chu3FavoriteBox>('/api/v2/game/chu3/favorite/remove', { query: { kind, id } }),
+      apiSdx<Chu3FavoriteBox>(`/api/sdx/game/chu3/favorites/${kind === 3 ? 'character' : 'music'}/${id}`, { method: 'DELETE' }),
     onSuccess: (data) => {
       qc.setQueryData(['chu3', 'favorites'], data)
       toast.success(bi('已移除收藏', 'Removed from favorites'))
