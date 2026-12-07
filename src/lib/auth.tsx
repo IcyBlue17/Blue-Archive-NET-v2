@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, apiSdx, apiV2, apiV2Admin, clearStoredToken, getToken, setStoredToken } from '@/api/client'
+import { ApiError, apiSdx, apiV2, clearStoredToken, getToken, setStoredToken } from '@/api/client'
 import type { AquaNetUser, SdxAdminMe } from '@/api/types'
-import { IS_MOCK_DEMO, siteConfig } from '@/lib/config'
+import { IS_MOCK_DEMO } from '@/lib/config'
 
 interface AuthContextValue {
   token: string | null
@@ -82,24 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   async function probeAdmin(): Promise<SdxAdminMe | null> {
-      if (siteConfig.features?.sorutoSdx !== false) {
-        try {
-          return await apiSdx<SdxAdminMe>('/api/sdx/admin/me')
-        } catch (err) {
-          // 401/403 from SorutoDX is a definite "not an admin". Only a missing
-          // endpoint (plain AquaDX, 404) or a network error falls back to v2.
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return null
-        }
-      }
       try {
-        const res = await apiV2Admin<{ isAdmin: boolean; username: string }>('/api/v2/admin/status')
-        if (res?.isAdmin) {
-          return { auId: meQuery.data?.auId ?? 0, username: res.username, role: 'admin', permissions: ['*'] }
-        }
+        return await apiSdx<SdxAdminMe>('/api/sdx/admin/me')
       } catch {
-        // not admin
+        // 401/403 (or anything else) means "not an admin".
+        return null
       }
-      return null
   }
 
   const setToken = useCallback(
