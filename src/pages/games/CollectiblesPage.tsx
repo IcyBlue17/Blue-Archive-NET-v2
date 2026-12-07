@@ -286,7 +286,10 @@ export function CollectiblesPage({
   // Queries
   const boxQuery = useQuery({
     queryKey: ['user-box', game],
-    queryFn: () => apiV2<GenericUserBox>(`/api/v2/game/${game}/user-box`),
+    queryFn: () =>
+      game === 'ongeki'
+        ? apiV2<GenericUserBox>(`/api/v2/game/${game}/user-box`)
+        : apiSdx<GenericUserBox>(`/api/sdx/game/${game}/box`),
     retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
   })
 
@@ -314,13 +317,13 @@ export function CollectiblesPage({
   const chu3FavQuery = useQuery({
     queryKey: ['chu3', 'favorites'],
     enabled: game === 'chu3',
-    queryFn: () => apiV2<Chu3FavoriteBox>('/api/v2/game/chu3/favorite/list'),
+    queryFn: () => apiSdx<Chu3FavoriteBox>('/api/sdx/game/chu3/favorites'),
   })
 
   const portraitQuery = useQuery({
     queryKey: ['mai2', 'my-portrait'],
     enabled: game === 'mai2',
-    queryFn: () => apiV2<PortraitStatus>('/api/v2/game/mai2/my-portrait'),
+    queryFn: () => apiSdx<PortraitStatus>('/api/sdx/game/mai2/portrait'),
   })
 
   const box = boxQuery.data
@@ -450,8 +453,9 @@ export function CollectiblesPage({
         if (game === 'chu3' && item.field === 'characterId') {
           const id = Number(item.value) || 0
           if (id > 0 && !ownedIdsByField.get('characterId')?.has(id)) {
-            await apiV2('/api/v2/game/chu3/user-character-unlock', {
-              query: { characterId: id, level: Math.max(1, Number(chu3CharLevel) || 50) },
+            await apiSdx(`/api/sdx/game/chu3/characters/${id}`, {
+              method: 'PUT',
+              body: { level: Math.max(1, Number(chu3CharLevel) || 50) },
             })
           }
         } else if (game === 'ongeki' && item.field === 'cardId') {
@@ -488,8 +492,9 @@ export function CollectiblesPage({
 
   const chu3CharUnlockMut = useMutation({
     mutationFn: ({ characterId, level }: { characterId: number; level: number }) =>
-      apiV2<{ characterId: number; level: number; isNewUnlock: boolean }>('/api/v2/game/chu3/user-character-unlock', {
-        query: { characterId, level },
+      apiSdx<{ characterId: number; level: number; isNewUnlock: boolean }>(`/api/sdx/game/chu3/characters/${characterId}`, {
+        method: 'PUT',
+        body: { level },
       }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['user-box', 'chu3'] })
@@ -504,9 +509,7 @@ export function CollectiblesPage({
 
   const chu3FavToggleMut = useMutation({
     mutationFn: ({ id, isFav }: { id: number; isFav: boolean }) =>
-      apiV2(`/api/v2/game/chu3/favorite/${isFav ? 'remove' : 'add'}`, {
-        query: { kind: 3, id },
-      }),
+      apiSdx(`/api/sdx/game/chu3/favorites/character/${id}`, { method: isFav ? 'DELETE' : 'PUT' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['chu3', 'favorites'] })
     },
@@ -517,7 +520,7 @@ export function CollectiblesPage({
     mutationFn: async (file: File) => {
       const fd = new FormData()
       fd.append('file', file)
-      return apiV2<{ ok?: boolean }>('/api/v2/game/mai2/upload-portrait', { formData: fd })
+      return apiSdx<PortraitStatus>('/api/sdx/game/mai2/portrait', { method: 'PUT', formData: fd })
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['mai2', 'my-portrait'] })
