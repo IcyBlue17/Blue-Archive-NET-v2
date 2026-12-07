@@ -22,6 +22,7 @@ import {
 } from '@/pages/core'
 import { NotFoundPage } from '@/pages/misc/NotFoundPage'
 import { AppErrorBoundary } from '@/components/ErrorBoundary'
+import { TopProgressBar } from '@/components/TopProgressBar'
 
 // Everything past the home page and sign-in is split into its own chunk so the
 // first load does not pull in the admin console or the collectibles editor.
@@ -59,6 +60,7 @@ export function App() {
       <I18nProvider>
         <AppErrorBoundary>
         <QueryClientProvider client={queryClient}>
+          <TopProgressBar />
           <AuthProvider>
             <BrowserRouter>
               <Suspense fallback={<PageSkeleton />}>

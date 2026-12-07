@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- the chunk-error helpers belong with the boundary */
-import { Suspense, type ReactNode } from 'react'
+import { Fragment, Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import * as Sentry from '@sentry/react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
@@ -89,18 +89,44 @@ export function AppErrorBoundary({ children }: { children: ReactNode }) {
 /**
  * Wraps a layout's <Outlet />: an error stays inside the page (nav and header
  * keep working) and clears itself on the next navigation.
+ *
+ * Only the page inside Suspense is keyed by path. Keying the boundaries
+ * themselves would remount Suspense and flash a full skeleton on every
+ * navigation; this way the router's transition keeps the old page on screen
+ * while the next chunk loads, and the top progress bar shows the wait.
  */
-export function RouteBoundary({ children }: { children: ReactNode }) {
+export function RouteBoundary({
+  children,
+  pageKey = (pathname) => pathname,
+}: {
+  children: ReactNode
+  /** Which part of the path identifies a page; a nested layout keeps its own key so it is not remounted. */
+  pageKey?: (pathname: string) => string
+}) {
   const { pathname } = useLocation()
+  const key = pageKey(pathname)
+  const boundaryRef = useRef<Sentry.ErrorBoundary>(null)
+  const firstRender = useRef(true)
+
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    boundaryRef.current?.resetErrorBoundary()
+  }, [key])
+
   return (
     <Sentry.ErrorBoundary
-      key={pathname}
+      ref={boundaryRef}
       fallback={({ error, resetError }) => <ErrorFallback error={error} resetError={resetError} />}
       onError={(error) => {
         if (isChunkLoadError(error)) reloadForNewDeploy()
       }}
     >
-      <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+      <Suspense fallback={<PageSkeleton />}>
+        <Fragment key={key}>{children}</Fragment>
+      </Suspense>
     </Sentry.ErrorBoundary>
   )
 }
