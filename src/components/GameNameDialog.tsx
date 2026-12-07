@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Save } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import { GAME_MAP, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { Badge, Button, Dialog, Input, toast } from '@/components/ui'
@@ -49,8 +49,9 @@ export function GameNameButton({
 
   const renameMut = useMutation({
     mutationFn: (newName: string) =>
-      apiV2<{ newName?: string }>(`/api/v2/game/${game}/change-name`, {
-        query: { newName },
+      apiSdx<{ name: string }>(`/api/sdx/game/${game}/name`, {
+        method: 'PUT',
+        body: { name: newName },
       }),
     onSuccess: (res) => {
       setOpen(false)
@@ -59,8 +60,8 @@ export function GameNameButton({
       void qc.invalidateQueries({ queryKey: ['game', game, 'ranking'] })
       toast.success(
         bi(
-          `游戏名已修改为 ${res?.newName ?? value}`,
-          `In-game name updated to ${res?.newName ?? value}`,
+          `游戏名已修改为 ${res?.name ?? value}`,
+          `In-game name updated to ${res?.name ?? value}`,
         ),
       )
     },

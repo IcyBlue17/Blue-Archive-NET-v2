@@ -58,6 +58,28 @@ export interface AquaNetUser {
   keychip?: string | null
 }
 
+/** GET /api/sdx/users/{username}: the public part of an account (no email, cards or keychips). */
+export interface PublicUser {
+  username: string
+  displayName: string
+  profilePicture?: string | null
+  profileBio?: string | null
+  profileLocation?: string | null
+  /** Absent when the owner hides it. */
+  country?: string
+  regTime: number
+  /** Not sent by SorutoDX; the profile header shows it only if present. */
+  region?: string
+}
+
+/** GET /api/sdx/users/{username}/avatar: game art for the default avatar (204 when none). */
+export interface PublicAvatar {
+  game: string
+  iconId?: number
+  characterId?: number
+  cardId?: number
+}
+
 export interface OAuthLinkedAccount {
   provider: string
   providerUserId?: string
@@ -82,6 +104,7 @@ export interface BotBindingInfo {
 
 export interface CardSummaryGame {
   name: string
+  /** Missing on another player's /api/sdx/users/{username}/games when their stats are not public. */
   rating: number
   lastLogin: string
 }

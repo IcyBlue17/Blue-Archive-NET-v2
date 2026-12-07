@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Crown, LocateFixed, Search, Trophy } from 'lucide-react'
-import { apiV2 } from '@/api/client'
-import type { GenericGameSummary, GenericRankingPlayer } from '@/api/types'
+import { apiSdx } from '@/api/client'
+import type { GenericGameSummary, GenericRankingPlayer, PaginatedResp } from '@/api/types'
 import { GAME_MAP, isGameId, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/lib/auth'
@@ -67,9 +67,7 @@ export function RankingPage({
   const mySummaryQuery = useQuery({
     queryKey: ['game', game, 'summary', user?.username],
     queryFn: () =>
-      apiV2<GenericGameSummary>(`/api/v2/game/${game}/user-summary`, {
-        query: { username: user?.username },
-      }),
+      apiSdx<GenericGameSummary>(`/api/sdx/game/${game}/summary`),
     enabled: Boolean(user?.username),
     retry: false,
   })
@@ -78,8 +76,8 @@ export function RankingPage({
   const rankingQuery = useQuery({
     queryKey: ['game', game, 'ranking', page],
     queryFn: () =>
-      apiV2<GenericRankingPlayer[]>(`/api/v2/game/${game}/ranking`, {
-        query: { page },
+      apiSdx<PaginatedResp<GenericRankingPlayer>>(`/api/sdx/game/${game}/ranking`, {
+        query: { page, size: RANKING_PAGE_SIZE },
       }),
   })
 
@@ -94,7 +92,7 @@ export function RankingPage({
   }
 
   const rows = useMemo(() => {
-    const list = rankingQuery.data ?? []
+    const list = rankingQuery.data?.items ?? []
     const q = search.trim().toLowerCase()
     if (!q) return list
     return list.filter(
@@ -103,8 +101,7 @@ export function RankingPage({
   }, [rankingQuery.data, search])
 
   const meta = GAME_MAP[game]
-  // SorutoDX / AquaDX return 100 players per page.
-  const hasMore = (rankingQuery.data?.length ?? 0) >= RANKING_PAGE_SIZE
+  const totalPages = Math.max(1, rankingQuery.data?.totalPages ?? page + 1)
 
   const jumpToMe = () => {
     if (!myRank) return
@@ -252,7 +249,7 @@ export function RankingPage({
 
           <Pagination
             page={page}
-            totalPages={hasMore ? page + 2 : page + 1}
+            totalPages={totalPages}
             onPageChange={(next) => setPage(Math.max(0, next))}
           />
         </>
