@@ -42,7 +42,7 @@ export function SettingsPage({ defaultTab = 'profile' }: { defaultTab?: Settings
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title={t('nav.settings')} />
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>

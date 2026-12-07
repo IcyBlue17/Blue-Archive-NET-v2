@@ -11,12 +11,12 @@ export interface StatProps {
 
 export function Stat({ label, value, meta, icon, className }: StatProps) {
   return (
-    <div className={cn('rounded-lg border border-border bg-surface p-3.5', className)}>
+    <div className={cn('rounded-lg border border-border bg-surface p-3', className)}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-fg-muted truncate">{label}</span>
         {icon ? <span className="text-fg-subtle shrink-0">{icon}</span> : null}
       </div>
-      <div className="mt-1.5 text-xl font-semibold tracking-tight tabular-nums text-fg truncate">
+      <div className="mt-1 text-lg font-semibold tracking-tight tabular-nums text-fg truncate">
         {value}
       </div>
       {meta != null ? <div className="mt-1 text-xs text-fg-subtle tabular-nums truncate">{meta}</div> : null}
@@ -26,7 +26,7 @@ export function Stat({ label, value, meta, icon, className }: StatProps) {
 
 export function StatGrid({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-3 sm:grid-cols-4', className)}>
+    <div className={cn('grid grid-cols-2 gap-2.5 sm:grid-cols-4', className)}>
       {children}
     </div>
   )
@@ -41,8 +41,8 @@ export function Card({ padding = 'md', className, ...props }: CardProps) {
     <div
       className={cn(
         'rounded-lg border border-border bg-surface',
-        padding === 'sm' && 'p-3',
-        padding === 'md' && 'p-4',
+        padding === 'sm' && 'p-2.5',
+        padding === 'md' && 'p-3 sm:p-3.5',
         className,
       )}
       {...props}
@@ -78,7 +78,7 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, badge, actions, className }: PageHeaderProps) {
   return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border', className)}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border', className)}>
       <div className="flex items-center gap-2.5 min-w-0">
         <h1 className="text-lg font-semibold tracking-tight text-fg truncate">{title}</h1>
         {badge}

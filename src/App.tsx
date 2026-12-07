@@ -21,6 +21,7 @@ import {
   VerifyEmailPage,
 } from '@/pages/core'
 import { NotFoundPage } from '@/pages/misc/NotFoundPage'
+import { AppErrorBoundary } from '@/components/ErrorBoundary'
 
 // Everything past the home page and sign-in is split into its own chunk so the
 // first load does not pull in the admin console or the collectibles editor.
@@ -56,6 +57,7 @@ export function App() {
   return (
     <ThemeProvider>
       <I18nProvider>
+        <AppErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <BrowserRouter>
@@ -135,6 +137,7 @@ export function App() {
             <Toaster />
           </AuthProvider>
         </QueryClientProvider>
+        </AppErrorBoundary>
       </I18nProvider>
     </ThemeProvider>
   )

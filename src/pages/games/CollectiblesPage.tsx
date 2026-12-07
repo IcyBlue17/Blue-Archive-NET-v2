@@ -203,7 +203,7 @@ function TrophyPlate({
         compact ? 'h-8 px-2.5' : 'h-16 px-4',
       )}
     >
-      <img
+      <img loading="lazy" decoding="async"
         src={frameUrl}
         alt=""
         aria-hidden
@@ -830,7 +830,7 @@ export function CollectiblesPage({
   // No save for this game: the editors would only fail on save, so explain instead.
   if (boxQuery.isError) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         {!embedded ? (
           <PageHeader
             title={bi('收藏品与外观', 'Collectibles & Loadout')}
@@ -866,7 +866,7 @@ export function CollectiblesPage({
   }
 
   return (
-    <div ref={pageRef} className="space-y-5">
+    <div ref={pageRef} className="space-y-4">
       <PortraitCropDialog
         file={cropFile}
         busy={uploadPortraitMut.isPending}
@@ -1005,7 +1005,7 @@ export function CollectiblesPage({
                             className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-subtle/40 p-2"
                           >
                             {img ? (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={img}
                                 alt=""
                                 className="h-11 w-11 rounded-md border border-border object-cover shrink-0"
@@ -1093,7 +1093,7 @@ export function CollectiblesPage({
                     return (
                       <Card key={cardId} padding="sm" className="flex items-start gap-3">
                         {img ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={img}
                             alt={meta?.name ?? `#${cardId}`}
                             className="h-14 w-14 rounded-lg border border-border object-cover shrink-0"
@@ -1197,7 +1197,7 @@ export function CollectiblesPage({
                   <Card key={charaId} className="space-y-3">
                     <div className="flex items-center gap-3">
                       {img ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={img}
                           alt={name}
                           className="h-12 w-12 rounded-lg border border-border object-cover shrink-0"
@@ -1310,7 +1310,7 @@ export function CollectiblesPage({
           </TabPanel>
         </Tabs>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* Equipped Loadout Grid */}
           <LoadoutGrid
             game={game}
@@ -1369,7 +1369,7 @@ export function CollectiblesPage({
                           ) : null}
                         </div>
                         {img ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={img}
                             alt=""
                             className="aspect-[3/4] w-full rounded-lg border border-border object-contain bg-surface-subtle"
@@ -1407,7 +1407,7 @@ export function CollectiblesPage({
                 <SectionHeader title={bi('机台头像 (Icon #10)', 'Cabinet Portrait (Icon #10)')} />
                 <div className="flex items-center gap-3">
                   {portraitSrc ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={portraitSrc}
                       alt="Cabinet Portrait"
                       className="h-20 w-20 rounded-xl border border-border object-cover shrink-0 bg-surface-subtle"
@@ -1687,7 +1687,7 @@ export function CollectiblesPage({
                           tileKind(game, modalLogicalField) === 'square' && 'aspect-square',
                         )}
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={img}
                           alt={opt.name}
                           className="h-full w-full object-contain group-hover:scale-[1.03] transition-transform"
@@ -2019,7 +2019,7 @@ function LoadoutGrid({
                 )}
               >
                 {img ? (
-                  <img src={img} alt={name} className="h-full max-h-full w-full object-contain" />
+                  <img loading="lazy" decoding="async" src={img} alt={name} className="h-full max-h-full w-full object-contain" />
                 ) : (
                   <span className="text-xs text-fg-subtle">{bi('未设置', 'None')}</span>
                 )}

@@ -58,7 +58,7 @@ export function TimelineSection({
       {days.length === 0 ? (
         <div className="py-8 text-center text-xs text-fg-subtle">{bi('还没有游玩记录', 'No plays yet')}</div>
       ) : (
-        <ol className="relative space-y-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-border">
+        <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-border">
           {days.map((day) => {
             const highlights = day.events.filter((e) => e.newRecord || e.tierUp != null).length
             return (

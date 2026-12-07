@@ -133,6 +133,21 @@ export default defineConfig(({ mode }) => {
       },
       ...sentryPlugins,
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Long-lived vendor chunks: a deploy that only touches app code keeps
+          // these cached in the browser, and they download in parallel.
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 30 },
+              { name: 'sentry', test: /node_modules[\\/]@sentry(-internal)?[\\/]/, priority: 20 },
+              { name: 'vendor', test: /node_modules[\\/](@tanstack|gsap|sonner|tailwind-merge|clsx|lucide-react)[\\/]/, priority: 10 },
+            ],
+          },
+        },
+      },
+    },
     server: {
       proxy: {
         '/api': {

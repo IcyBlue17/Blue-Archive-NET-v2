@@ -104,7 +104,7 @@ export function UserOptionsPage({ game }: { game: OptionGame }) {
   const save = (field: string, value: number) => setMut.mutate({ field, value })
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-4 max-w-2xl">
       <p className="text-xs text-fg-subtle">
         {bi(
           '这些是机台上的游玩选项，下次刷卡登录生效。CHUNITHM 若用的是预设选项档，改任意一项后请把「选项档」切到自定义。',

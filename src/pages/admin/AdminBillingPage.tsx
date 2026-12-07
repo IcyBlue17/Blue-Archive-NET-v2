@@ -115,7 +115,7 @@ export function AdminBillingPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title={bi('计费 Billing', 'Billing')}
         badge={fleet.data ? <Badge mono>{fleet.data.total}</Badge> : undefined}
@@ -377,7 +377,7 @@ function BillingSerialSheet({ serial, onClose }: { serial: string | null; onClos
       ) : !summary.data ? (
         <EmptyState title={bi('加载失败', 'Failed to load')} />
       ) : (
-        <div className="space-y-5 text-xs">
+        <div className="space-y-4 text-xs">
           {summary.data.states.length === 0 ? (
             <EmptyState title={bi('没有签到状态', 'No check-in state')} />
           ) : (

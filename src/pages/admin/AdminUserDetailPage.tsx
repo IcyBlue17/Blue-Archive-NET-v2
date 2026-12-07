@@ -173,7 +173,7 @@ export function AdminUserDetailPage({ auId: auIdProp }: { auId?: number } = {}) 
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-fg-muted">
         <Link to="/admin/users" className="inline-flex items-center gap-1 hover:text-fg">
           <ArrowLeft className="h-3.5 w-3.5" />

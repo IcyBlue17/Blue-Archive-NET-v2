@@ -189,7 +189,7 @@ export function FriendsPage({
   if (isLoading) return <PageSkeleton />
 
   return (
-    <div ref={pageRef} className="space-y-5">
+    <div ref={pageRef} className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={bi('Rivals与好友', 'Rivals & Friends')}

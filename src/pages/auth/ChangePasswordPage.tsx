@@ -39,7 +39,7 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <h1 className="text-base font-semibold tracking-tight text-fg">
         {bi('设置新密码', 'Set new password')}
       </h1>

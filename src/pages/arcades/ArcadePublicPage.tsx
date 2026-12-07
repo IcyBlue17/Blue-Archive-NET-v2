@@ -48,7 +48,7 @@ export function ArcadePublicPage() {
   const offlineCount = Math.max(0, arcade.machineCount - arcade.onlineCount)
 
   return (
-    <div ref={pageRef} className="space-y-6">
+    <div ref={pageRef} className="space-y-4">
       <PageHeader
         title={arcade.name}
         badge={

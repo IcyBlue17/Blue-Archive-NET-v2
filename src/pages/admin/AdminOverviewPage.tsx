@@ -83,7 +83,7 @@ export function AdminOverviewPage() {
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={bi('管理总览', 'Admin Overview')}
         badge={

@@ -124,7 +124,7 @@ export function RankingPage({
   usePageEnter(pageRef, [embedded ? 'embedded' : game])
 
   return (
-    <div ref={pageRef} className="space-y-5">
+    <div ref={pageRef} className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={bi('全服排行榜', 'Server Leaderboard')}

@@ -285,7 +285,7 @@ export function TeamCirclePage({
   if (isLoading) return <PageSkeleton />
 
   return (
-    <div ref={pageRef} className="space-y-5">
+    <div ref={pageRef} className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={isChu3 ? bi('CHUNITHM 团队', 'CHUNITHM Team') : bi('maimai DX 社团', 'maimai DX Circle')}
@@ -317,7 +317,7 @@ export function TeamCirclePage({
         </TabList>
 
         {/* ── MY TEAM / CIRCLE ── */}
-        <TabPanel value="my" className="space-y-5">
+        <TabPanel value="my" className="space-y-4">
           {hasGroup ? (
             <>
               <Card className="space-y-4">
@@ -636,7 +636,7 @@ export function TeamCirclePage({
         </TabPanel>
 
         {/* ── REQUESTS TAB ── */}
-        <TabPanel value="requests" className="space-y-5">
+        <TabPanel value="requests" className="space-y-4">
           {/* Outgoing */}
           {(isChu3 ? chu3ReqQuery.data?.outgoing : mai2ReqQuery.data?.outgoing) ? (
             <Card className="flex flex-wrap items-center justify-between gap-3">

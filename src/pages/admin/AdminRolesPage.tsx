@@ -80,7 +80,7 @@ export function AdminRolesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('admin.roles')}
         badge={data ? <Badge mono>{data.roles.length}</Badge> : undefined}

@@ -342,7 +342,7 @@ export function MyArcadesPage() {
     Boolean(activeArcade?.isAdminAccess)
 
   return (
-    <div ref={pageRef} className="space-y-6">
+    <div ref={pageRef} className="space-y-4">
       <PageHeader
         title={t('nav.arcades')}
         badge={<Badge mono>{arcades.length}</Badge>}
@@ -355,7 +355,7 @@ export function MyArcadesPage() {
           description={bi('机厅由管理员创建并分配', 'Arcades are created and assigned by admins')}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Assigned Arcade selector strip */}
           <div ref={cardsRef} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {arcades.map((arcade) => {

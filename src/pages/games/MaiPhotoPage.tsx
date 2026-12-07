@@ -48,7 +48,7 @@ export function MaiPhotoPage({ embedded = false }: { embedded?: boolean } = {}) 
   if (photosQuery.isLoading) return <PageSkeleton />
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={bi('maimai DX 纪念照片', 'maimai DX Souvenir Photos')}
@@ -69,7 +69,7 @@ export function MaiPhotoPage({ embedded = false }: { embedded?: boolean } = {}) 
             return (
               <Card key={fileName} padding="none" className="overflow-hidden group">
                 <div className="relative aspect-[3/2] bg-surface-subtle overflow-hidden">
-                  <img
+                  <img decoding="async"
                     src={url}
                     alt={fileName}
                     loading="lazy"
@@ -138,7 +138,7 @@ export function MaiPhotoPage({ embedded = false }: { embedded?: boolean } = {}) 
         }
       >
         {previewFile ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={getPhotoUrl(previewFile)}
             alt={previewFile}
             className="w-full rounded-md border border-border object-contain max-h-[60vh] bg-surface-subtle"

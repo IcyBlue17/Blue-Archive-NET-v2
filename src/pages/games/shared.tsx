@@ -113,7 +113,7 @@ export function MusicJacket({
   }
 
   return (
-    <img
+    <img decoding="async"
       key={src}
       src={src}
       alt={meta?.name ?? `#${musicId}`}

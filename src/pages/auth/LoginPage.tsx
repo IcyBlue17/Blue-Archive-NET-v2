@@ -132,7 +132,7 @@ export function LoginPage() {
   const providers = providersQuery.data ?? []
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-base font-semibold tracking-tight text-fg">{t('auth.signIn')}</h1>
         {IS_MOCK_DEMO ? <Badge tone="success">{t('common.demoMode')}</Badge> : null}

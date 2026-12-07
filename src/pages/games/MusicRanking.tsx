@@ -189,7 +189,7 @@ export function MusicRankingSheet({
           <Skeleton className="h-40 w-full" />
         </div>
       ) : levels.length > 0 && hasMusicRanking(game) ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {levels.map((lv) => (
             <LevelStats key={lv.level} game={game} lv={lv} chartLv={meta?.notes?.[lv.level]?.lv} />
           ))}

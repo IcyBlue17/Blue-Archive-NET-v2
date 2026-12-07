@@ -19,14 +19,14 @@ export function usePageEnter(
     const el = ref.current
     if (!el || prefersReducedMotion()) return
 
+    // fromTo with explicit end values: a tween cut short by a fast re-render can
+    // never leave the page parked at a half-faded state.
     const ctx = gsap.context(() => {
-      gsap.from(el, {
-        opacity: 0,
-        y: 8,
-        duration: 0.32,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-      })
+      gsap.fromTo(
+        el,
+        { opacity: 0, y: 6 },
+        { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', overwrite: true, clearProps: 'transform,opacity' },
+      )
     }, ref)
 
     return () => ctx.revert()
@@ -43,6 +43,10 @@ export interface StaggerRevealOptions {
   duration?: number
 }
 
+/** Only this many elements get the staggered entrance; the rest show at once. */
+const STAGGER_LIMIT = 16
+const REVEALED = 'data-revealed'
+
 export function useStaggerReveal(
   ref: RefObject<HTMLElement | null>,
   selector = '[data-animate]',
@@ -51,20 +55,29 @@ export function useStaggerReveal(
 ): void {
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el || prefersReducedMotion()) return
+    if (!el) return
 
-    const targets = el.querySelectorAll(selector)
-    if (targets.length === 0) return
+    // Elements that already played their entrance stay put: clicking the same
+    // tab or filter again must not fade the whole page out and back in.
+    const fresh = [...el.querySelectorAll<HTMLElement>(selector)].filter((t) => !t.hasAttribute(REVEALED))
+    for (const t of fresh) t.setAttribute(REVEALED, '')
+    if (fresh.length === 0 || prefersReducedMotion()) return
 
+    const targets = fresh.slice(0, STAGGER_LIMIT)
     const ctx = gsap.context(() => {
-      gsap.from(targets, {
-        opacity: 0,
-        y: options.y ?? 10,
-        duration: options.duration ?? 0.35,
-        stagger: options.stagger ?? 0.045,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-      })
+      gsap.fromTo(
+        targets,
+        { opacity: 0, y: options.y ?? 8 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: options.duration ?? 0.24,
+          stagger: Math.min(options.stagger ?? 0.03, 0.4 / targets.length),
+          ease: 'power2.out',
+          overwrite: true,
+          clearProps: 'transform,opacity',
+        },
+      )
     }, ref)
 
     return () => ctx.revert()
@@ -103,12 +116,12 @@ export function useDetailUnfold(
     const rows = first ? items : items.slice(1)
 
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: 'power2.out' } })
+      const tl = gsap.timeline({ defaults: { ease: 'power2.out', overwrite: true } })
       if (target - from > 2) {
         tl.fromTo(
           el,
           { height: from, overflow: 'hidden' },
-          { height: target, duration: 0.3, clearProps: 'height,overflow' },
+          { height: target, duration: 0.24, clearProps: 'height,overflow' },
           0,
         )
       }
@@ -119,8 +132,8 @@ export function useDetailUnfold(
           {
             opacity: 1,
             y: 0,
-            duration: 0.22,
-            stagger: 0.03,
+            duration: 0.18,
+            stagger: Math.min(0.03, 0.24 / rows.length),
             clearProps: 'transform,opacity',
           },
           0.04,

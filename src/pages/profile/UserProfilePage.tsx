@@ -206,7 +206,7 @@ export function UserProfilePage() {
   const detail = data.detail
 
   return (
-    <div className="space-y-5" style={{ '--pa': accent } as CSSProperties}>
+    <div className="space-y-4" style={{ '--pa': accent } as CSSProperties}>
       {/* Hero */}
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="h-24 sm:h-36" style={{ background: bannerBackground(c, accent) }} />
