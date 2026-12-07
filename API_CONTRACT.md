@@ -231,12 +231,18 @@ type Chu3LxnsImportResult = {
   recentsFetched: number; recentsInserted: number; recentsSkipped: number;
   currentRating: number; highestRating: number; lastPlayDate?: string | null; warnings: string[];
 }
+type Mai2LxnsImportResult = {
+  playerName?: string | null; friendCodeUsed?: number | null; lxnsRating?: number | null;
+  scoresFetched: number; scoresInserted: number; scoresUpdated: number; scoresUnchanged: number; scoresSkipped: number;
+  currentRating: number; highestRating: number; warnings: string[];
+}
 ```
 | Method | Path | Auth | Query / Body | Response |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/v2/game/chu3/user-box` | Token | — | `{ user: unknown, items: unknown[], characters?: number[], characterRows?: { characterId: number, level: number }[] }` |
 | `POST` | `/api/v2/game/chu3/user-character-unlock` | Token | Query: `characterId`, `level` | `{ characterId: number, level: number, isNewUnlock: boolean }` |
-| `POST` | `/api/v2/game/chu3/import-lxns` | Token | JSON: `{ lxnsToken: string, friendCode?: string, importRecent?: boolean }` | `Chu3LxnsImportResult` |
+| `POST` | `/api/sdx/game/chu3/import/lxns` | Bearer | JSON: `{ lxnsToken: string, importRecent?: boolean }` (LXNS personal API key) | `Chu3LxnsImportResult` |
+| `POST` | `/api/sdx/game/mai2/import/lxns` | Bearer | JSON: `{ lxnsToken: string }` (LXNS personal API key); 404 `Game data not found` without a maimai DX profile | `Mai2LxnsImportResult` |
 | `POST` | `/api/v2/game/chu3/rival/list` | Token | — | `Chu3RivalEntry[]` |
 | `POST` | `/api/v2/game/chu3/rival/add` | Token | Query: `username` | `Chu3RivalEntry` |
 | `POST` | `/api/v2/game/chu3/rival/remove` | Token | Query: `rivalExtId` | `void` |
