@@ -63,15 +63,30 @@ export async function mockDispatch(
     return { items: [] }
   }
 
-  // ── 1. Auth & User (/api/v2/user/*) ────────────────────────────────────────
-  if (pathname === '/api/v2/user/login') return { token: MOCK_TOKEN }
-  if (pathname === '/api/v2/user/register') return { ok: true, token: MOCK_TOKEN }
-  if (pathname === '/api/v2/user/logout') return null
-  if (pathname === '/api/v2/user/reset-password') return { ok: true }
-  if (pathname === '/api/v2/user/change-password') return { ok: true }
-  if (pathname === '/api/v2/user/confirm-email') return { ok: true }
-  if (pathname === '/api/v2/user/resend-confirmation') return { ok: true }
-  if (pathname === '/api/v2/user/me') return state.me
+  // ── 1. Auth (/api/sdx/auth/*) & current user (/api/sdx/me/*) ──────────────
+  if (pathname === '/api/sdx/auth/login') return { token: MOCK_TOKEN }
+  if (pathname === '/api/sdx/auth/register') return { token: MOCK_TOKEN, emailConfirmRequired: false }
+  if (pathname === '/api/sdx/auth/passkey/verify') return { token: MOCK_TOKEN }
+  if (pathname === '/api/sdx/auth/passkey/options') {
+    return { challenge: 'mock-challenge', timeout: 120000, rpId: 'localhost', userVerification: 'preferred', allowCredentials: [] }
+  }
+  if (pathname === '/api/sdx/auth/oauth/providers') return { items: ['discord', 'github'] }
+  if (pathname.startsWith('/api/sdx/auth/')) return null // logout, password, email: 204
+  if (pathname === '/api/sdx/me') {
+    if (m === 'PATCH') {
+      const str = (k: string) => (typeof payload[k] === 'string' ? (payload[k] as string) : undefined)
+      if (str('displayName') !== undefined) state.me.displayName = str('displayName')!
+      if (str('profileLocation') !== undefined) state.me.profileLocation = str('profileLocation')!
+      if (str('profileBio') !== undefined) state.me.profileBio = str('profileBio')!
+      if (str('country') !== undefined) state.me.country = str('country')!
+      if (typeof payload.optOutOfLeaderboard === 'boolean') state.me.optOutOfLeaderboard = payload.optOutOfLeaderboard
+      if (payload.regionId != null) state.me.region = String(payload.regionId)
+      saveMockState()
+    }
+    if (m === 'DELETE') return null
+    return { ...state.me, isAdmin: true }
+  }
+  if (pathname === '/api/sdx/me/password') return null
   if (pathname === '/api/v2/user/user-info') {
     const uname = params.get('username') || state.me.username
     const found = state.adminUsers.find((u) => u.username === uname)
@@ -89,18 +104,7 @@ export async function mockDispatch(
       profileLocation: found.region,
     }
   }
-  if (pathname === '/api/v2/user/setting') {
-    const key = params.get('key') || ''
-    const val = params.get('value') || ''
-    if (key === 'displayName') state.me.displayName = val
-    if (key === 'profileLocation') state.me.profileLocation = val
-    if (key === 'profileBio') state.me.profileBio = val
-    if (key === 'country') state.me.country = val
-    if (key === 'optOutOfLeaderboard') state.me.optOutOfLeaderboard = val === 'true'
-    saveMockState()
-    return { ok: true }
-  }
-  if (pathname === '/api/v2/user/upload-pfp') {
+  if (pathname === '/api/sdx/me/avatar') {
     if (typeof FormData !== 'undefined' && body instanceof FormData) {
       const file = body.get('file')
       if (file instanceof File) {
@@ -116,84 +120,94 @@ export async function mockDispatch(
         }
       }
     }
-    return { ok: true }
+    return { profilePicture: state.me.profilePicture ?? '' }
   }
-  if (pathname === '/api/v2/user/change-region') {
-    state.me.region = params.get('regionId') || state.me.region
-    saveMockState()
-    return { ok: true }
-  }
-  if (pathname === '/api/v2/user/delete-account') return { ok: true }
 
   // Keychips
-  if (pathname === '/api/v2/user/keychip') return { keychips: state.keychips }
-  if (pathname === '/api/v2/user/keychip/allocate') {
-    const id = `A63E-01D${String(Math.floor(10000000 + Math.random() * 89999999))}`
-    state.keychips.push(id)
-    saveMockState()
-    return { keychipId: id }
+  const toKeychip = (id: string) => {
+    const n = id.replace(/[\s-]+/g, '').toUpperCase()
+    return { keychipId: `${n.slice(0, 4)}-${n.slice(4)}`, serial: n, short: n.slice(0, 11) }
   }
-  if (pathname === '/api/v2/user/keychip/add') {
-    const id = params.get('keychipId')
-    if (id && !state.keychips.includes(id)) {
-      state.keychips.push(id)
-      saveMockState()
+  if (pathname === '/api/sdx/me/keychips') {
+    if (m === 'POST') {
+      const raw = String(payload.keychipId ?? '')
+      let id = `A63E-${String(Math.floor(1000000 + Math.random() * 8999999))}1337`
+      if (raw) {
+        const n = raw.replace(/[\s-]+/g, '').toUpperCase()
+        if (!/^A[0-9A-Z]{14}$/.test(n)) throw new Error('Invalid keychip format')
+        id = `${n.slice(0, 4)}-${n.slice(4)}`
+      }
+      if (!state.keychips.includes(id)) {
+        state.keychips.push(id)
+        saveMockState()
+      }
+      return toKeychip(id)
     }
-    return { ok: true }
+    return { items: state.keychips.map(toKeychip) }
   }
-  if (pathname === '/api/sdx/keychip/generate') {
-    const id = `A63E-${String(Math.floor(1000000 + Math.random() * 8999999))}1337`
-    state.keychips.push(id)
+  const keychipDel = pathname.match(/^\/api\/sdx\/me\/keychips\/([^/]+)$/)
+  if (keychipDel) {
+    const serial = decodeURIComponent(keychipDel[1]).replace(/[\s-]+/g, '').toUpperCase()
+    state.keychips = state.keychips.filter((k) => k.replace(/[\s-]+/g, '').toUpperCase() !== serial)
     saveMockState()
-    return { keychipId: id, serial: id.replace('-', ''), short: id.replace('-', '').slice(0, 11) }
-  }
-  if (pathname === '/api/sdx/keychip/add') {
-    const raw = String(payload.keychipId ?? params.get('keychipId') ?? '')
-    const n = raw.replace(/[\s-]+/g, '').toUpperCase()
-    if (!/^A[0-9A-Z]{14}$/.test(n)) throw new Error('Invalid keychip format')
-    const id = `${n.slice(0, 4)}-${n.slice(4)}`
-    if (!state.keychips.includes(id)) {
-      state.keychips.push(id)
-      saveMockState()
-    }
-    return { keychipId: id, serial: n, short: n.slice(0, 11) }
-  }
-  if (pathname === '/api/v2/user/keychip/delete') {
-    const id = params.get('keychipId')
-    state.keychips = state.keychips.filter((k) => k !== id)
-    saveMockState()
-    return { ok: true }
+    return null
   }
 
   // Bot binding
-  if (pathname === '/api/v2/user/bot-binding') return { binding: state.botBinding }
-  if (pathname === '/api/v2/user/bot-binding/code') {
-    return { code: 'SDX-492018', expiresAt: Math.floor(Date.now() / 1000) + 600 }
+  if (pathname === '/api/sdx/me/bot') {
+    if (m === 'DELETE') {
+      state.botBinding = null
+      saveMockState()
+      return null
+    }
+    return { binding: state.botBinding }
   }
-  if (pathname === '/api/v2/user/bot-binding/unbind') {
-    state.botBinding = null
-    saveMockState()
-    return { ok: true }
+  if (pathname === '/api/sdx/me/bot/code') {
+    return { code: '492018', expiresAt: Date.now() + 600_000 }
   }
 
   // OAuth & Passkey
-  if (pathname === '/api/v2/user/oauth/providers') return ['discord', 'github']
-  if (pathname === '/api/v2/user/oauth/accounts') return state.oauthAccounts
-  if (pathname === '/api/v2/user/oauth/unlink') {
-    const provider = params.get('provider')
+  if (pathname === '/api/sdx/me/oauth') return { items: state.oauthAccounts }
+  const oauthDel = pathname.match(/^\/api\/sdx\/me\/oauth\/([^/]+)$/)
+  if (oauthDel) {
+    const provider = decodeURIComponent(oauthDel[1])
     state.oauthAccounts = state.oauthAccounts.filter((a) => a.provider !== provider)
     saveMockState()
     return null
   }
-  if (pathname === '/api/v2/user/passkey/list') return state.passkeys
-  if (pathname === '/api/v2/user/passkey/remove') {
-    const cid = String(payload.credentialId ?? '')
+  if (pathname === '/api/sdx/me/passkeys/options') {
+    return { challenge: 'mock-challenge', rp: { id: 'localhost', name: 'SorutoDX' }, user: { id: 'AQ', name: state.me.username, displayName: state.me.displayName }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
+  }
+  if (pathname === '/api/sdx/me/passkeys') {
+    if (m === 'POST') {
+      const row = { credentialId: `mock-${Date.now()}`, label: String(payload.label ?? 'Passkey'), createdAt: new Date().toISOString() }
+      state.passkeys.push(row)
+      saveMockState()
+      return row
+    }
+    return { items: state.passkeys }
+  }
+  const passkeyDel = pathname.match(/^\/api\/sdx\/me\/passkeys\/([^/]+)$/)
+  if (passkeyDel) {
+    const cid = decodeURIComponent(passkeyDel[1])
     state.passkeys = state.passkeys.filter((p) => p.credentialId !== cid)
     saveMockState()
     return null
   }
-  if (pathname === '/api/v2/user/passkey/login/verify') return { token: MOCK_TOKEN }
-  if (pathname.startsWith('/api/v2/user/passkey/')) return { ok: true }
+
+  // Game settings
+  if (pathname === '/api/sdx/me/settings') {
+    if (m === 'PATCH') {
+      for (const [key, raw] of Object.entries(payload)) {
+        const item = state.settings.find((x) => x.key === key)
+        if (!item) continue
+        const v = raw == null ? '' : String(raw)
+        item.value = item.type === 'boolean' ? v === 'true' : item.type === 'number' ? Number(v) : v
+      }
+      saveMockState()
+    }
+    return { items: state.settings }
+  }
 
   // ── 2. Cards, Bridge & Transfer ────────────────────────────────────────────
   if (pathname === '/api/v2/card/summary') {
@@ -1118,19 +1132,6 @@ export async function mockDispatch(
       if (action.startsWith('user-')) return { ok: true }
     }
 
-    return { ok: true }
-  }
-
-  // ── 4. Settings (/api/v2/settings/*) ───────────────────────────────────────
-  if (pathname === '/api/v2/settings/get') return state.settings
-  if (pathname === '/api/v2/settings/set') {
-    const key = params.get('key')
-    const raw = params.get('value')
-    const item = state.settings.find((x) => x.key === key)
-    if (item && raw != null) {
-      item.value = item.type === 'boolean' ? raw === 'true' : item.type === 'number' ? Number(raw) : raw
-      saveMockState()
-    }
     return { ok: true }
   }
 

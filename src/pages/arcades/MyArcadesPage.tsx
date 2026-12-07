@@ -15,7 +15,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { apiSdx, apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import type {
   AllNetRegionsResp,
   ArcadeWritePayload,
@@ -27,6 +27,7 @@ import type {
 import { useI18n } from '@/lib/i18n'
 import { fmtRelative, formatKeychip, normalizeKeychip } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
+import { addMyKeychip, deleteMyKeychip, fetchMyKeychips, MY_KEYCHIPS_KEY } from '@/lib/keychips'
 import { PlayerAvatar } from '@/components/Avatar'
 import { CountryCode } from '@/components/CountryCode'
 import {
@@ -115,8 +116,8 @@ export function MyArcadesPage() {
   })
 
   const keychipsQuery = useQuery({
-    queryKey: ['settings', 'keychips'],
-    queryFn: () => apiV2<{ keychips?: string[] }>('/api/v2/user/keychip'),
+    queryKey: MY_KEYCHIPS_KEY,
+    queryFn: fetchMyKeychips,
   })
 
   const arcades = useMemo(() => arcadesQuery.data ?? [], [arcadesQuery.data])
@@ -169,10 +170,7 @@ export function MyArcadesPage() {
   })
 
   const allocateKeychipMutation = useMutation({
-    // Append-only: /api/v2 allocate (AquaDX) deletes every existing keychip,
-    // which silently unbinds cabinets registered with an earlier one.
-    mutationFn: () =>
-      apiSdx<{ keychipId: string }>('/api/sdx/keychip/generate', { method: 'POST' }),
+    mutationFn: () => addMyKeychip(),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
       toast.success(`${bi('已生成 Keychip', 'Keychip generated')}: ${formatKeychip(res.keychipId)}`)
@@ -188,8 +186,7 @@ export function MyArcadesPage() {
   })
 
   const deleteKeychipMutation = useMutation({
-    mutationFn: (keychipId: string) =>
-      apiV2('/api/v2/user/keychip/delete', { query: { keychipId } }),
+    mutationFn: (keychipId: string) => deleteMyKeychip(keychipId),
     onSuccess: () => {
       setDeleteKeychipTarget(null)
       void qc.invalidateQueries({ queryKey: ['settings', 'keychips'] })
@@ -328,7 +325,7 @@ export function MyArcadesPage() {
   const regionList = regionsQuery.data?.regions?.[arcadeForm.country ?? 'JPN'] ?? []
   const machines = machinesQuery.data ?? activeArcade?.machines ?? []
   const members = membersQuery.data ?? activeArcade?.members ?? []
-  const keychips = keychipsQuery.data?.keychips ?? []
+  const keychips = keychipsQuery.data ?? []
 
   const machineBySerial = new Map<string, SdxMachine>()
   for (const m of machines) {

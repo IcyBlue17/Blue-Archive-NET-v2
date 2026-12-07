@@ -56,6 +56,23 @@ export interface AquaNetUser {
   ghostCard?: Card
   cards?: Card[]
   keychip?: string | null
+  /** `GET /api/sdx/me` extras. */
+  hideCountry?: boolean
+  displayCandidates?: boolean
+  canModifyKeychips?: boolean
+  computedName?: string
+  /** Has an admin-panel role; permissions come from `/api/sdx/admin/me`. */
+  isAdmin?: boolean
+}
+
+/** One of the signed-in user's keychips (`/api/sdx/me/keychips`). */
+export interface Keychip {
+  /** Segatools form, `A63E-01234561337`. */
+  keychipId: string
+  /** Normalized, no dash. */
+  serial: string
+  /** The 11 characters a cabinet sends. */
+  short: string
 }
 
 export interface OAuthLinkedAccount {
