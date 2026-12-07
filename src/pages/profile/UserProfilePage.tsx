@@ -8,11 +8,8 @@ import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type {
   AquaNetUser,
   CardSummary,
-  GenericGamePlaylog,
-  GenericGameSummary,
   ModerationKind,
   ReportResponse,
-  TrendEntry,
 } from '@/api/types'
 import { GAMES, GAME_MAP, isGameId, type GameId } from '@/lib/config'
 import { playedGames } from '@/lib/games'
@@ -38,7 +35,8 @@ import {
 } from '@/components/ui'
 import { bannerBackground, MAX_PINNED, useProfileCustomization, type PinnedChart, type SectionId, type Visibility } from './customization'
 import { type SectionAccess } from './ProfileSection'
-import { normalizeUserMusic, type UserMusicRow } from './profileStats'
+import { normalizeUserMusic } from './profileStats'
+import { useProfileData } from './useProfileData'
 import { useCollectibles } from './collectibles'
 import { CustomizeSheet } from './CustomizeSheet'
 import { RatingTrendSection } from './sections/RatingTrendSection'
@@ -91,53 +89,20 @@ export function UserProfilePage() {
   const hasSave = gamesQuery.isSuccess ? played.includes(currentGame) : true
   const rich = RICH_GAMES.includes(currentGame)
 
-  const summaryQuery = useQuery({
-    queryKey: ['profile', 'game-summary', username, currentGame],
-    queryFn: () =>
-      apiV2<GenericGameSummary>(`/api/v2/game/${currentGame}/user-summary`, {
-        query: { username },
-        noAuth: !isAuthenticated,
-      }),
-    enabled: Boolean(username) && gamesQuery.isFetched && hasSave,
-  })
-  const loaded = Boolean(summaryQuery.data)
-
   const catalogQuery = useMusicCatalog(currentGame, Boolean(username) && hasSave)
   const catalog = catalogQuery.data
-
-  const trendQuery = useQuery({
-    queryKey: ['profile', 'trend', username, currentGame],
-    queryFn: () => apiV2<TrendEntry[]>(`/api/v2/game/${currentGame}/trend`, { query: { username }, noAuth: !isAuthenticated }),
-    enabled: loaded,
-  })
-
-  // Every playlog (AquaDX `recent` is not paged). Feeds the timeline, most played and records.
-  const recentQuery = useQuery({
-    queryKey: ['profile', 'recent', username, currentGame],
-    queryFn: () =>
-      apiV2<GenericGamePlaylog[]>(`/api/v2/game/${currentGame}/recent`, { query: { username }, noAuth: !isAuthenticated }),
-    enabled: loaded,
-  })
-
-  const detailQuery = useQuery({
-    queryKey: ['profile', 'user-detail', username, currentGame],
-    queryFn: () =>
-      apiV2<Record<string, unknown>>(`/api/v2/game/${currentGame}/user-detail`, { query: { username }, noAuth: !isAuthenticated }),
-    enabled: loaded && rich,
-  })
-
   const musicIds = useMemo(() => Object.keys(catalog ?? {}).map(Number).filter(Boolean), [catalog])
-  // Best score per chart, for completion, pinned cards and FC / AP marks on the wall.
-  const musicQuery = useQuery({
-    queryKey: ['profile', 'user-music', username, currentGame, musicIds.length],
-    queryFn: () =>
-      apiV2<UserMusicRow[]>(`/api/v2/game/${currentGame}/user-music-from-list`, {
-        query: { username },
-        body: musicIds,
-        noAuth: !isAuthenticated,
-      }),
-    enabled: loaded && rich && musicIds.length > 0,
+
+  const data = useProfileData({
+    username,
+    game: currentGame,
+    rich,
+    enabled: Boolean(username) && gamesQuery.isFetched && hasSave,
+    musicIds,
+    catalogReady: catalogQuery.isFetched,
+    isAuthenticated,
   })
+  const loaded = Boolean(data.summary)
 
   const collectibles = useCollectibles(currentGame, loaded && rich)
   const custom = useProfileCustomization(username)
@@ -150,7 +115,7 @@ export function UserProfilePage() {
         await apiV2(`/api/v2/game/${currentGame}/rival/add`, { query: { username } })
         return
       }
-      const id = summaryQuery.data?.rivalExtId
+      const id = data.summary?.rivalExtId
       if (id == null) throw new Error(bi('找不到Rivals ID', 'Missing rival id'))
       await apiV2(`/api/v2/game/${currentGame}/rival/remove`, {
         query: currentGame === 'mai2' ? { rivalId: id } : { rivalExtId: id },
@@ -158,6 +123,7 @@ export function UserProfilePage() {
     },
     onSuccess: (_r, add) => {
       void qc.invalidateQueries({ queryKey: ['profile', 'game-summary', username, currentGame] })
+      void qc.invalidateQueries({ queryKey: ['profile', 'bundle', username, currentGame] })
       void qc.invalidateQueries({ queryKey: ['rivals', currentGame] })
       toast.success(add ? bi('已添加Rivals', 'Rival added') : bi('已移除Rivals', 'Rival removed'))
     },
@@ -185,14 +151,14 @@ export function UserProfilePage() {
     },
   })
 
-  const summary = summaryQuery.data
+  const summary = data.summary
   const groups = useMemo(
     () => parseRatingComposition(currentGame, summary?.ratingComposition, summary?.lastVersion, catalog),
     [currentGame, summary?.ratingComposition, summary?.lastVersion, catalog],
   )
-  const bests = useMemo(() => normalizeUserMusic(currentGame, musicQuery.data), [currentGame, musicQuery.data])
-  const logs = recentQuery.data ?? summary?.recent ?? []
-  const trend = trendQuery.data ?? []
+  const bests = useMemo(() => normalizeUserMusic(currentGame, data.userMusic), [currentGame, data.userMusic])
+  const logs = data.logs
+  const trend = data.trend
 
   if (profileQuery.isLoading) return <PageSkeleton />
 
@@ -241,7 +207,7 @@ export function UserProfilePage() {
     }
   }
 
-  const detail = detailQuery.data
+  const detail = data.detail
 
   return (
     <div className="space-y-5" style={{ '--pa': accent } as CSSProperties}>
@@ -375,7 +341,7 @@ export function UserProfilePage() {
         </TabList>
       </Tabs>
 
-      {summaryQuery.isLoading || gamesQuery.isLoading ? (
+      {data.summaryLoading || gamesQuery.isLoading ? (
         <PageSkeleton />
       ) : !summary ? (
         <EmptyState
@@ -400,10 +366,10 @@ export function UserProfilePage() {
                 favoriteCharacter={c.favoriteCharacter[currentGame]}
                 catalog={catalog}
               />
-              <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} logs={logs} catalog={catalog} />
+              <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} best={data.best} catalog={catalog} />
             </div>
           ) : (
-            <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} logs={logs} catalog={catalog} />
+            <RecordsSection access={access} game={currentGame} summary={summary} trend={trend} best={data.best} catalog={catalog} />
           )}
 
           {rich ? (
@@ -417,7 +383,7 @@ export function UserProfilePage() {
             />
           ) : null}
 
-          {trendQuery.isLoading ? (
+          {data.trendLoading ? (
             <Skeleton className="h-72 w-full rounded-xl" />
           ) : (
             <RatingTrendSection
@@ -450,10 +416,10 @@ export function UserProfilePage() {
                 game={currentGame}
                 catalog={catalog}
                 bests={bests}
-                loading={musicQuery.isLoading || catalogQuery.isLoading}
+                loading={data.musicLoading || catalogQuery.isLoading}
               />
             ) : null}
-            <TopSection access={access} game={currentGame} logs={logs} catalog={catalog} />
+            <TopSection access={access} game={currentGame} songs={data.songs} places={data.places} catalog={catalog} />
           </div>
 
           <ActivityHeatmapSection access={access} trend={trend} accent={accent} />

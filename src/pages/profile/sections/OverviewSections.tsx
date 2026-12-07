@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n'
 import { tierOf } from '@/lib/ratingTiers'
 import { DifficultyBadge, MusicJacket } from '@/pages/games/shared'
 import { ProfileSection, type SectionAccess } from '../ProfileSection'
-import { bestPlay, streaks, type ChartBest } from '../profileStats'
+import { streaks, type ChartBest } from '../profileStats'
 import type { PinnedChart } from '../customization'
 import { FeatureScoreCard, rankLabel } from './ScoreCard'
 import { chusanRating, getMult, ongekiRating } from '@/lib/scoring'
@@ -85,18 +85,17 @@ export function RecordsSection({
   game,
   summary,
   trend,
-  logs,
+  best,
   catalog,
 }: {
   access: SectionAccess
   game: GameId
   summary: GenericGameSummary
   trend: TrendEntry[]
-  logs: GenericGamePlaylog[]
+  best: GenericGamePlaylog | null
   catalog: Record<string, MusicMeta> | undefined
 }) {
   const { bi } = useI18n()
-  const best = bestPlay(logs)
   const info = streaks(trend)
   // AquaDX estimates totalPlayTime as plays × 3 (minutes); say it is an estimate.
   const hours = Math.round((summary.totalPlayTime || summary.plays * 3) / 60)

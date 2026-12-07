@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui'
 import { DifficultyBadge, MusicJacket } from '@/pages/games/shared'
 import { ProfileSection, type SectionAccess } from '../ProfileSection'
-import { isAllPerfectLog, parsePlayTime, timeline, topPlaces, topSongs } from '../profileStats'
+import { isAllPerfectLog, parsePlayTime, timeline, type TopPlace, type TopSong } from '../profileStats'
 import { apLabel, rankColor, rankLabel } from './ScoreCard'
 
 function fmtDayHeading(date: string, locale: 'zh' | 'en' | 'ja'): string {
@@ -158,17 +158,17 @@ export function TimelineSection({
 export function TopSection({
   access,
   game,
-  logs,
+  songs,
+  places,
   catalog,
 }: {
   access: SectionAccess
   game: GameId
-  logs: GenericGamePlaylog[]
+  songs: TopSong[]
+  places: TopPlace[]
   catalog: Record<string, MusicMeta> | undefined
 }) {
   const { bi } = useI18n()
-  const songs = useMemo(() => topSongs(logs, 6), [logs])
-  const places = useMemo(() => topPlaces(logs, 5), [logs])
   const maxSong = songs[0]?.plays ?? 1
   const maxPlace = places[0]?.plays ?? 1
 

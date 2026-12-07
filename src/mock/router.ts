@@ -2,7 +2,7 @@ import type { GameId } from '@/lib/config'
 import { isGameId } from '@/lib/config'
 import { avatarSvg } from './art'
 import { getCardSummaryForMock, getMockState, MOCK_TOKEN, saveMockState } from './state'
-import { catalogWithExtras, mockRecent, mockSummary, mockTrend, mockUserMusic } from './profileHistory'
+import { catalogWithExtras, mockProfileRoute, mockRecent, mockSummary, mockTrend, mockUserMusic } from './profileHistory'
 
 function paginate<T>(items: T[], page: number, size: number) {
   const safeSize = Math.max(1, size)
@@ -513,6 +513,14 @@ export async function mockDispatch(
       ratingRecomputed: true,
       playlogId: dryRun ? null : playlogId,
     }
+  }
+
+  // ── Player profile (/api/sdx/profile/*) ────────────────────────────────────
+  if (pathname.startsWith('/api/sdx/profile/')) {
+    const res = await mockProfileRoute(state, m, pathname, params, body, (game, username) =>
+      mockDispatch('GET', `/api/v2/game/${game}/user-detail?username=${encodeURIComponent(username)}`),
+    )
+    if (res !== undefined) return res
   }
 
   // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────

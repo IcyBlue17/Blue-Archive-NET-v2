@@ -447,3 +447,179 @@ export function mockSummary(state: MockState, game: GameId): GenericGameSummary 
     recent: logs.slice(0, 100),
   }
 }
+
+/* ── /api/sdx/profile/* (mirrors internal/webapi/gameapi/profile.go in SorutoDX) ── */
+
+type Vis = 'public' | 'self' | 'hidden'
+interface MockCustomization {
+  version: 1
+  banner: string
+  bannerImage?: string
+  accent: string | null
+  about: string
+  favoriteSongs: Record<string, number[]>
+  favoriteCharacter: Record<string, number>
+  pinned: Record<string, Array<{ musicId: number; level: number }>>
+  visibility: Record<string, Vis>
+}
+
+const SECTIONS = ['stats', 'showcase', 'pinned', 'records', 'trend', 'best', 'completion', 'heatmap', 'timeline', 'top']
+const CUSTOM_KEY = 'banet-mock-profile-custom-v1'
+
+function defaultCustom(): MockCustomization {
+  return {
+    version: 1,
+    banner: 'aurora',
+    accent: null,
+    about: '',
+    favoriteSongs: {},
+    favoriteCharacter: {},
+    pinned: {},
+    visibility: Object.fromEntries(SECTIONS.map((s) => [s, 'public'])) as Record<string, Vis>,
+  }
+}
+
+/** The seeded user's page, so screenshots show a customised profile. */
+function demoCustom(): MockCustomization {
+  const c = defaultCustom()
+  return {
+    ...c,
+    accent: '#6366f1',
+    about: '周末常驻涩谷，主推 maimai 和 CHUNITHM。目标是今年把 Rating 推到彩框，欢迎一起拼机！',
+    favoriteSongs: { mai2: [11521, 11204, 10511, 10455], chu3: [2041, 2190, 2378], ongeki: [3165, 3078] },
+    favoriteCharacter: { chu3: 101, mai2: 17, ongeki: 1000 },
+    pinned: {
+      mai2: [
+        { musicId: 11432, level: 3 },
+        { musicId: 11521, level: 3 },
+        { musicId: 11204, level: 3 },
+      ],
+      chu3: [
+        { musicId: 2142, level: 3 },
+        { musicId: 2041, level: 3 },
+      ],
+      ongeki: [{ musicId: 3165, level: 3 }],
+    },
+    visibility: { ...c.visibility, top: 'self' },
+  }
+}
+
+function readCustoms(): Record<string, MockCustomization> {
+  try {
+    return JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? '{}') as Record<string, MockCustomization>
+  } catch {
+    return {}
+  }
+}
+
+function customFor(state: MockState, username: string): MockCustomization {
+  const saved = readCustoms()[username.toLowerCase()]
+  if (saved) return { ...defaultCustom(), ...saved, visibility: { ...defaultCustom().visibility, ...saved.visibility } }
+  return username.toLowerCase() === state.me.username.toLowerCase() ? demoCustom() : defaultCustom()
+}
+
+function forViewer(c: MockCustomization, owner: boolean): MockCustomization {
+  if (owner) return c
+  const visibility = Object.fromEntries(Object.entries(c.visibility).map(([k, v]) => [k, v === 'public' ? 'public' : 'hidden'])) as Record<string, Vis>
+  return {
+    ...c,
+    visibility,
+    favoriteSongs: visibility.showcase === 'public' ? c.favoriteSongs : {},
+    favoriteCharacter: visibility.showcase === 'public' ? c.favoriteCharacter : {},
+    pinned: visibility.pinned === 'public' ? c.pinned : {},
+  }
+}
+
+function playlogTime(l: GenericGamePlaylog): number {
+  const s = l.userPlayDate ?? l.playDate
+  const t = Date.parse(s.includes('T') ? s : s.replace(' ', 'T'))
+  return Number.isFinite(t) ? t : 0
+}
+
+/**
+ * Handles /api/sdx/profile/customization and /api/sdx/profile/{game}; returns undefined for other paths.
+ * `userDetail` is the router's own user-detail handler, reused for the showcase.
+ */
+export async function mockProfileRoute(
+  state: MockState,
+  method: string,
+  pathname: string,
+  params: URLSearchParams,
+  body: unknown,
+  userDetail: (game: GameId, username: string) => Promise<unknown>,
+): Promise<unknown> {
+  const m = pathname.match(/^\/api\/sdx\/profile\/([^/]+)$/)
+  if (!m) return undefined
+  const username = params.get('username') || state.me.username
+  const owner = username.toLowerCase() === state.me.username.toLowerCase()
+
+  if (m[1] === 'customization') {
+    if (method === 'GET') return forViewer(customFor(state, username), owner)
+    const next = { ...defaultCustom(), ...(body as MockCustomization) }
+    const all = readCustoms()
+    all[state.me.username.toLowerCase()] = next
+    try {
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(all))
+    } catch {
+      throw new Error('Storage is full: try a smaller banner image')
+    }
+    return next
+  }
+
+  const game = m[1] as GameId
+  const c = customFor(state, username)
+  const visible = (...s: string[]) => owner || s.some((x) => c.visibility[x] === 'public')
+  const summary: Record<string, unknown> = { ...mockSummary(state, game) }
+  delete summary.recent
+  if (!visible('best')) delete summary.ratingComposition
+
+  const out: Record<string, unknown> = { owner, customization: forViewer(c, owner), summary }
+  if (visible('trend', 'heatmap', 'records')) {
+    const trend = mockTrend(state, game)
+    out.trend = visible('trend') ? trend : trend.map(({ date, plays }) => ({ date, plays }))
+  }
+  if (visible('timeline', 'top', 'records')) {
+    const logs = [...mockRecent(state, game)].sort((a, b) => playlogTime(b) - playlogTime(a))
+    const songs = new Map<number, { plays: number; levels: Map<number, number>; last: string }>()
+    const places = new Map<string, { plays: number; days: Set<string> }>()
+    let best: GenericGamePlaylog | null = null
+    for (const l of logs) {
+      const s = songs.get(l.musicId) ?? { plays: 0, levels: new Map(), last: l.playDate }
+      s.plays++
+      s.levels.set(l.level, (s.levels.get(l.level) ?? 0) + 1)
+      songs.set(l.musicId, s)
+      if (l.placeName) {
+        const p = places.get(l.placeName) ?? { plays: 0, days: new Set<string>() }
+        p.plays++
+        p.days.add(l.playDate.slice(0, 10))
+        places.set(l.placeName, p)
+      }
+      if (!best || l.achievement > best.achievement || (l.achievement === best.achievement && l.level > best.level)) best = l
+    }
+    out.activity = {
+      totalPlays: logs.length,
+      bestPlay: visible('records') ? best : null,
+      topSongs: visible('top')
+        ? [...songs.entries()]
+            .map(([musicId, s]) => ({ musicId, plays: s.plays, level: [...s.levels.entries()].sort((a, b) => b[1] - a[1])[0][0], lastPlayed: s.last }))
+            .sort((a, b) => b.plays - a.plays)
+            .slice(0, 8)
+        : [],
+      topPlaces: visible('top')
+        ? [...places.entries()].map(([name, p]) => ({ name, plays: p.plays, days: p.days.size })).sort((a, b) => b.plays - a.plays).slice(0, 5)
+        : [],
+    }
+    if (visible('timeline')) out.recent = logs.slice(0, 300)
+  }
+  if (visible('showcase')) out.detail = await userDetail(game, username)
+  if (visible('best', 'completion', 'pinned')) {
+    const ids = Array.isArray(body) ? new Set(body.map(Number)) : null
+    let rows = mockUserMusic(state, game, ids) as Array<{ musicId: number; level: number }>
+    if (!visible('best', 'completion')) {
+      const pins = c.pinned[game] ?? []
+      rows = rows.filter((r) => pins.some((p) => p.musicId === r.musicId && p.level === r.level))
+    }
+    out.userMusic = rows
+  }
+  return out
+}
