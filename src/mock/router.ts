@@ -279,6 +279,67 @@ export async function mockDispatch(
   if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
   if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
 
+  // ── CHUNITHM nationwide per-song stats (/api/sdx/game/chu3/music-stats*) ────
+  if (pathname === '/api/sdx/game/chu3/music-stats-summary') {
+    return Object.fromEntries(Object.keys(state.musicCatalog.chu3).map((id, i) => [id, { plays: 90 + i * 27, players: 31 + i * 7 }]))
+  }
+  if (pathname === '/api/sdx/game/chu3/music-stats') {
+    const musicId = Number(params.get('musicId') || 0)
+    const mine = state.chu3Music.filter((row) => row.musicId === musicId)
+    const names = [
+      ['hina', 'HINA', 1002],
+      ['arisu', 'ARISU', 1003],
+      ['yuuka', 'YUUKA', 1004],
+      ['noa', 'NOA', 1005],
+      ['koyuki', 'KOYUKI', 1006],
+      ['mika', 'MIKA', 1007],
+    ] as const
+    const levels = [0, 1, 2, 3].map((level) => {
+      const top = 1010000 - level * 900 - (musicId % 7) * 350
+      const myRow = mine.find((row) => row.level === level)
+      type Entry = { rank: number; anonymous: boolean; username?: string; userName?: string; profilePicture?: string; characterId?: number; scoreMax: number; scoreRank: number; isFullCombo: boolean; isAllJustice: boolean }
+      const board: Entry[] = names.map(([username, userName, seed], i) => ({
+        rank: i + 1,
+        anonymous: i === 3,
+        ...(i === 3 ? {} : { username, userName, profilePicture: avatarSvg(seed, userName.slice(0, 2)), characterId: 100 + i }),
+        scoreMax: Math.max(800000, top - i * (2100 + level * 300)),
+        scoreRank: i < 2 ? 13 : i < 4 ? 12 : 11,
+        isFullCombo: i < 4,
+        isAllJustice: i === 0 && level >= 2,
+      }))
+      if (myRow) {
+        const myRank = board.filter((e) => e.scoreMax > myRow.scoreMax).length + 1
+        board.splice(myRank - 1, 0, {
+          rank: myRank,
+          anonymous: false,
+          username: state.me.username,
+          userName: state.gameSummary.chu3.name ?? 'SENSEI',
+          profilePicture: state.me.profilePicture ?? undefined,
+          characterId: 1,
+          scoreMax: myRow.scoreMax,
+          scoreRank: myRow.scoreRank,
+          isFullCombo: Boolean(myRow.isFullCombo),
+          isAllJustice: Boolean(myRow.isAllJustice),
+        })
+        board.forEach((e, i) => (e.rank = i + 1))
+      }
+      const players = 40 + level * 12 + (musicId % 5)
+      return {
+        level,
+        plays: players * 3 + 7,
+        players,
+        avgScore: 968000 + level * 4000,
+        maxScore: board[0].scoreMax,
+        fullCombos: 9 + level * 2,
+        allJustices: level >= 2 ? 2 : 0,
+        scoreRanks: { '13': 4, '12': 8, '11': 10, '10': 12 },
+        ...(myRow ? { myRank: board.findIndex((e) => e.username === state.me.username) + 1 } : {}),
+        leaderboard: board.slice(0, Number(params.get('limit') || 20)),
+      }
+    })
+    return { musicId, levels }
+  }
+
   // ── delete a claimed chart (/api/sdx/game/{mai2|chu3}/claim/delete) ────────
   const claimDelete = pathname.match(/^\/api\/sdx\/game\/(mai2|chu3)\/claim\/delete$/)
   if (claimDelete && m === 'POST') {

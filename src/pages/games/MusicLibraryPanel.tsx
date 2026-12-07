@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Search, Star } from 'lucide-react'
+import { Search, Star, Trophy } from 'lucide-react'
 import { apiV2 } from '@/api/client'
 import type { Chu3FavoriteBox, MusicMeta } from '@/api/types'
 import type { GameId } from '@/lib/config'
@@ -21,6 +21,8 @@ import {
   mai2SyncLabel,
   rankTone,
 } from './shared'
+import { MusicRankingCard } from './MusicRanking'
+import { hasMusicRanking, useMusicStatsSummary } from './musicStats'
 
 const PAGE_SIZE = 20
 
@@ -186,12 +188,15 @@ export function MusicLibraryPanel({
   catalogLoading,
   scoreRows,
   canFavorite,
+  onOpenRanking,
 }: {
   game: GameId
   catalog: Record<string, MusicMeta> | undefined
   catalogLoading: boolean
   scoreRows: unknown[]
   canFavorite: boolean
+  /** Opens the full nationwide ranking sheet (mai2 / chu3). */
+  onOpenRanking?: (musicId: number, level: number) => void
 }) {
   const { bi, t } = useI18n()
   const qc = useQueryClient()
@@ -204,6 +209,8 @@ export function MusicLibraryPanel({
   const [page, setPage] = useState(0)
   const [pickId, setPickId] = useState<number | null>(null)
   const query = useDeferredValue(search.trim().toLowerCase())
+  const ranked = hasMusicRanking(game)
+  const summaryQuery = useMusicStatsSummary(game, ranked)
 
   const favQuery = useQuery({
     queryKey: ['chu3', 'favorites'],
@@ -502,6 +509,16 @@ export function MusicLibraryPanel({
                             {bi(`游玩${fmtNumber(song.playCount)}次`, `${fmtNumber(song.playCount)} plays`, `${fmtNumber(song.playCount)}回`)}
                           </span>
                         ) : null}
+                        {ranked && summaryQuery.data?.[String(song.musicId)] ? (
+                          <span className="inline-flex items-center gap-0.5 text-[11px] leading-4 text-fg-subtle tabular-nums">
+                            <Trophy className="h-3 w-3" />
+                            {bi(
+                              `全服${fmtNumber(summaryQuery.data[String(song.musicId)].players)}人`,
+                              `${fmtNumber(summaryQuery.data[String(song.musicId)].players)} players`,
+                              `${fmtNumber(summaryQuery.data[String(song.musicId)].players)}人`,
+                            )}
+                          </span>
+                        ) : null}
                         {canFavorite ? (
                           <button
                             type="button"
@@ -554,7 +571,7 @@ export function MusicLibraryPanel({
         ) : null}
       </div>
 
-      <Card className="min-w-0 space-y-4 xl:sticky xl:top-4">
+      <Card className="min-w-0 space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
         {picked ? (
           <div ref={detailRef} className="space-y-4">
             <div data-unfold className="flex gap-3">
@@ -650,6 +667,18 @@ export function MusicLibraryPanel({
                 )
               })}
             </div>
+
+            {ranked ? (
+              <div data-unfold>
+                <MusicRankingCard
+                  key={picked.musicId}
+                  game={game}
+                  musicId={picked.musicId}
+                  preferLevels={picked.levels}
+                  onOpenFull={(level) => onOpenRanking?.(picked.musicId, level)}
+                />
+              </div>
+            ) : null}
           </div>
         ) : (
           <p className="text-sm text-fg-subtle">{bi('选择一首乐曲，查看各难度的最好成绩。', 'Select a song to see the best score on each chart.', '曲を選ぶと、各難易度のベストスコアを表示します。')}</p>

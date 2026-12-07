@@ -663,6 +663,36 @@ export interface Mai2MusicStats {
 
 export type Mai2MusicStatsSummary = Record<string, { plays: number; players: number }>
 
+/** SorutoDX /api/sdx/game/chu3/music-stats (AquaDX only has the maimai DX version). */
+export interface Chu3MusicStats {
+  musicId: number
+  levels: Array<{
+    level: number
+    plays: number
+    players: number
+    avgScore: number
+    maxScore: number
+    fullCombos: number
+    allJustices: number
+    scoreRanks: Record<string, number>
+    myRank?: number
+    leaderboard: Array<{
+      rank: number
+      anonymous: boolean
+      userName?: string
+      username?: string
+      profilePicture?: string
+      characterId?: number
+      scoreMax: number
+      scoreRank: number
+      isFullCombo: boolean
+      isAllJustice: boolean
+    }>
+  }>
+}
+
+export type Chu3MusicStatsSummary = Mai2MusicStatsSummary
+
 export interface Mai2UserUdemae {
   rate: number
   maxRate: number

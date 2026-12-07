@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Award,
-  BarChart3,
   ChevronRight,
   Disc3,
   Flame,
@@ -17,8 +16,6 @@ import type {
   Chu3UserMusicDetail,
   GenericGamePlaylog,
   GenericGameSummary,
-  Mai2MusicStats,
-  Mai2MusicStatsSummary,
   Mai2UserMusicDetail,
   OngekiUserMusicDetail,
   RecentPlaylogPage,
@@ -43,7 +40,6 @@ import {
 } from '@/lib/format'
 import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import { GameIcon } from '@/components/GameIcon'
-import { PlayerAvatar } from '@/components/Avatar'
 import { GameNameButton } from '@/components/GameNameDialog'
 import {
   Badge,
@@ -56,7 +52,6 @@ import {
   Pagination,
   SectionHeader,
   Select,
-  Sheet,
   Skeleton,
   Stat,
   StatGrid,
@@ -92,6 +87,8 @@ import {
   fmtRatingDelta,
 } from './PlaylogDetailSheet'
 import { MusicLibraryPanel } from './MusicLibraryPanel'
+import { MusicRankingSheet } from './MusicRanking'
+import { hasMusicRanking, useMusicStatsSummary } from './musicStats'
 import { RankingPage } from './RankingPage'
 import { lazyNamed } from '@/lib/lazy'
 import {
@@ -179,6 +176,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const [sortBy, setSortBy] = useState<'score' | 'plays' | 'id'>('score')
   const [songPage, setSongPage] = useState(0)
   const [statsMusicId, setStatsMusicId] = useState<number | null>(null)
+  const [statsLevel, setStatsLevel] = useState<number | null>(null)
 
   // Playlogs filters, pagination & detail sheet
   const [playlogSearch, setPlaylogSearch] = useState('')
@@ -334,20 +332,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     enabled: hasData && catalogQuery.isFetched && (musicIds.length > 0 || summaryQuery.isFetched),
   })
 
-  const mai2StatsSummaryQuery = useQuery({
-    queryKey: ['game', 'mai2', 'music-stats-summary'],
-    queryFn: () => apiV2<Mai2MusicStatsSummary>('/api/v2/game/mai2/music-stats-summary'),
-    enabled: game === 'mai2' && tab === 'songs',
-  })
-
-  const mai2MusicStatsQuery = useQuery({
-    queryKey: ['game', 'mai2', 'music-stats', statsMusicId],
-    queryFn: () =>
-      apiV2<Mai2MusicStats>('/api/v2/game/mai2/music-stats', {
-        query: { musicId: statsMusicId ?? 0, limit: 20 },
-      }),
-    enabled: game === 'mai2' && statsMusicId != null,
-  })
+  const statsSummaryQuery = useMusicStatsSummary(game, tab === 'songs')
 
   const normalizedMusic = useMemo(() => {
     const raw = musicQuery.data ?? []
@@ -714,6 +699,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
             catalogLoading={catalogQuery.isLoading}
             scoreRows={musicQuery.data ?? []}
             canFavorite={game === 'chu3' && hasData}
+            onOpenRanking={(musicId, level) => {
+              setStatsLevel(level)
+              setStatsMusicId(musicId)
+            }}
           />
         </TabPanel>
 
@@ -802,7 +791,9 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                     <TableHeader className="text-right">{t('metric.score')}</TableHeader>
                     <TableHeader>{bi('标记', 'Flags')}</TableHeader>
                     <TableHeader className="text-right">{t('metric.plays')}</TableHeader>
-                    {game === 'mai2' ? <TableHeader className="text-right">{bi('全国统计', 'Stats')}</TableHeader> : null}
+                    {hasMusicRanking(game) ? (
+                      <TableHeader className="text-right">{bi('全服排行', 'Ranking', 'ランキング')}</TableHeader>
+                    ) : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -817,7 +808,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                         : game === 'chu3'
                           ? chu3ScoreRankLabel(row.scoreRank)
                           : null
-                    const natSummary = mai2StatsSummaryQuery.data?.[String(row.musicId)]
+                    const natSummary = statsSummaryQuery.data?.[String(row.musicId)]
 
                     return (
                       <TableRow key={`${row.musicId}-${row.level}`}>
@@ -867,15 +858,21 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                         <TableCell className="text-right font-mono tabular-nums text-fg-muted">
                           {fmtNumber(row.playCount)}
                         </TableCell>
-                        {game === 'mai2' ? (
+                        {hasMusicRanking(game) ? (
                           <TableCell className="text-right">
                             <Button
                               size="xs"
                               variant="outline"
-                              onClick={() => setStatsMusicId(row.musicId)}
+                              title={bi('查看这首歌的全服排行', 'Server ranking for this song', 'この曲のサーバーランキング')}
+                              onClick={() => {
+                                setStatsLevel(row.level)
+                                setStatsMusicId(row.musicId)
+                              }}
                             >
-                              <BarChart3 className="h-3 w-3" />
-                              {natSummary ? fmtNumber(natSummary.plays) : bi('统计', 'Stats')}
+                              <Trophy className="h-3 w-3" />
+                              {natSummary
+                                ? bi(`${fmtNumber(natSummary.players)} 人`, `${fmtNumber(natSummary.players)}`, `${fmtNumber(natSummary.players)}人`)
+                                : bi('排行', 'Rank', '順位')}
                             </Button>
                           </TableCell>
                         ) : null}
@@ -1132,113 +1129,14 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         </TabPanel>
       </Tabs>
 
-      {/* mai2 Nationwide Song Stats Sheet */}
-      <Sheet
-        open={statsMusicId != null}
+      {/* Nationwide per-song ranking (mai2, chu3) */}
+      <MusicRankingSheet
+        game={game}
+        musicId={statsMusicId}
+        focusLevel={statsLevel}
+        catalog={catalog}
         onClose={() => setStatsMusicId(null)}
-        title={getMusicMeta(catalog, statsMusicId ?? 0)?.name ?? `Music #${statsMusicId ?? ''}`}
-        subtitle={getMusicMeta(catalog, statsMusicId ?? 0)?.artist}
-        width="lg"
-      >
-        {mai2MusicStatsQuery.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        ) : mai2MusicStatsQuery.data && mai2MusicStatsQuery.data.levels.length > 0 ? (
-          <div className="space-y-5">
-            {mai2MusicStatsQuery.data.levels.map((lv) => (
-              <div key={lv.level} className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <DifficultyBadge game="mai2" level={lv.level} />
-                  {lv.myRank != null ? (
-                    <Badge tone="accent" mono>
-                      {bi('我的排名', 'My Rank')} #{lv.myRank}
-                    </Badge>
-                  ) : null}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="rounded-md border border-border bg-surface p-2.5">
-                    <div className="text-[11px] text-fg-subtle">{bi('游玩次数', 'Plays')}</div>
-                    <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums">{fmtNumber(lv.plays)}</div>
-                  </div>
-                  <div className="rounded-md border border-border bg-surface p-2.5">
-                    <div className="text-[11px] text-fg-subtle">{bi('玩家数', 'Players')}</div>
-                    <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums">{fmtNumber(lv.players)}</div>
-                  </div>
-                  <div className="rounded-md border border-border bg-surface p-2.5">
-                    <div className="text-[11px] text-fg-subtle">{bi('平均达成率', 'Avg')}</div>
-                    <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums">
-                      {fmtAccuracy('mai2', lv.avgAchievement)}
-                    </div>
-                  </div>
-                  <div className="rounded-md border border-border bg-surface p-2.5">
-                    <div className="text-[11px] text-fg-subtle">{bi('最高达成率', 'Max')}</div>
-                    <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums">
-                      {fmtAccuracy('mai2', lv.maxAchievement)}
-                    </div>
-                  </div>
-                </div>
-
-                {lv.leaderboard.length > 0 ? (
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableHeader>#</TableHeader>
-                        <TableHeader>{bi('玩家', 'Player')}</TableHeader>
-                        <TableHeader className="text-right">{t('metric.accuracy')}</TableHeader>
-                        <TableHeader className="text-right">DX</TableHeader>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {lv.leaderboard.map((entry) => (
-                        <TableRow key={entry.rank}>
-                          <TableCell className="font-mono tabular-nums text-fg-subtle">#{entry.rank}</TableCell>
-                          <TableCell className="font-medium">
-                            {entry.anonymous || !entry.userName ? (
-                              <span className="text-fg-subtle">{bi('匿名', 'Anonymous')}</span>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <PlayerAvatar
-                                  game="mai2"
-                                  name={entry.userName}
-                                  username={entry.username}
-                                  profilePicture={entry.profilePicture}
-                                  iconId={entry.iconId}
-                                  size="xs"
-                                />
-                                {entry.username ? (
-                                  <Link
-                                    to={`/u/${encodeURIComponent(entry.username)}`}
-                                    className="hover:underline truncate"
-                                  >
-                                    {entry.userName}
-                                  </Link>
-                                ) : (
-                                  <span className="truncate">{entry.userName}</span>
-                                )}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums font-semibold">
-                            {fmtAccuracy('mai2', entry.achievement)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-fg-muted">
-                            {fmtNumber(entry.deluxscoreMax)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState title={bi('暂无全国统计数据', 'No nationwide stats available')} />
-        )}
-      </Sheet>
+      />
 
       {/* Playlog Detail Slide-Over Sheet */}
       <PlaylogDetailSheet
