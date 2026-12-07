@@ -166,9 +166,9 @@ export function Chu3ClaimPage() {
 
   const deleteMut = useMutation({
     mutationFn: () =>
-      apiSdx<ClaimDeleteResult>(`/api/sdx/game/chu3/claims/${musicId}`, {
+      apiSdx<ClaimDeleteResult>(`/api/sdx/game/chu3/claims/${musicId}/${level}`, {
         method: 'DELETE',
-        query: { level, deletePlaylogs },
+        query: { deletePlaylogs },
       }),
     onSuccess: (res) => {
       setRemoval(res)

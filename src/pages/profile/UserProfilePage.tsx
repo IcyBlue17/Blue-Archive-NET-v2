@@ -4,7 +4,7 @@ import { CountryCode } from '@/components/CountryCode'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar, Eye, EyeOff, Flag, Globe, MapPin, Palette, Pencil, UserMinus, UserPlus } from 'lucide-react'
-import { apiSdx, ApiError } from '@/api/client'
+import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type {
   CardSummary,
   PublicUser,

@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Download, Upload } from 'lucide-react'
-import { apiSdx, apiStreamNDJSON, apiV2, ApiError } from '@/api/client'
+import { apiSdx, apiStreamNDJSON, ApiError } from '@/api/client'
 import type { AllNetClient, TrCheckGood, TrStreamMessage } from '@/api/types'
 import { GAMES, type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'

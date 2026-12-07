@@ -14,7 +14,7 @@ import {
   Trophy,
   User,
 } from 'lucide-react'
-import { apiSdx, apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type { GenericGamePlaylog, GenericGameSummary } from '@/api/types'
 import { GAMES, siteConfig, type GameId, type GameMeta } from '@/lib/config'
 import { useUserGames } from '@/lib/useUserGames'

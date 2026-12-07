@@ -242,8 +242,6 @@ export async function mockDispatch(
 
   // ── 2. Cards, Bridge & Transfer ────────────────────────────────────────────
   if (pathname === '/api/sdx/me/games' && m === 'GET') return getCardSummaryForMock(state)
-  // UserProfilePage still asks the old route until it moves to /api/sdx/users/{username}/games.
-  if (pathname === '/api/v2/card/user-games') return getCardSummaryForMock(state)
   if (pathname === '/api/sdx/me/cards' && m === 'GET') return { items: state.me.cards ?? [] }
   if (pathname === '/api/sdx/me/cards/preview' && m === 'POST') {
     const cardId = String(payload.cardId ?? '') || state.me.cards?.[0]?.luid || ''
@@ -825,10 +823,10 @@ export async function mockDispatch(
     if (route === 'POST circle/leave' || route === 'DELETE circle' || route === 'DELETE circle/requests/mine') return null
   }
 
-  // ── 3. Games (/api/v2/game/{game}/*) ───────────────────────────────────────
-  const gameMatch = pathname.match(/^\/api\/v2\/game\/([^/]+)\/(.+)$/)
-  if (gameMatch) {
-    const [, rawGame, action] = gameMatch
+  // ── Shared game routes (/api/sdx/game/{game}/*, the demo user's own data) ──
+  const sdxGameMatch = pathname.match(/^\/api\/sdx\/game\/([^/]+)\/(summary|trend|music\/query|detail|options|name|ranking|playlogs\/(\d+))$/)
+  if (sdxGameMatch) {
+    const [, rawGame, action, playlogId] = sdxGameMatch
     const game: GameId = isGameId(rawGame) ? rawGame : 'mai2'
     if (action === 'summary') return mockSummary(state, game)
     if (action === 'trend') return { items: game === 'wacca' ? state.gameTrends[game] : mockTrend(state, game) }
