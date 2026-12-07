@@ -210,8 +210,12 @@ export async function mockDispatch(
   }
 
   // ── 2. Cards, Bridge & Transfer ────────────────────────────────────────────
-  if (pathname === '/api/v2/card/summary') {
-    const cardId = params.get('cardId') || state.me.cards?.[0]?.luid || ''
+  if (pathname === '/api/sdx/me/games' && m === 'GET') return getCardSummaryForMock(state)
+  // UserProfilePage still asks the old route until it moves to /api/sdx/users/{username}/games.
+  if (pathname === '/api/v2/card/user-games') return getCardSummaryForMock(state)
+  if (pathname === '/api/sdx/me/cards' && m === 'GET') return { items: state.me.cards ?? [] }
+  if (pathname === '/api/sdx/me/cards/preview' && m === 'POST') {
+    const cardId = String(payload.cardId ?? '') || state.me.cards?.[0]?.luid || ''
     const card = state.me.cards?.find((c) => c.luid === cardId) ?? {
       id: ++state.nextId,
       extId: 100199,
@@ -223,33 +227,31 @@ export async function mockDispatch(
     }
     return { card, summary: getCardSummaryForMock(state) }
   }
-  if (pathname === '/api/v2/card/link') {
-    const cardId = (params.get('cardId') || '').replace(/\s+/g, '')
-    if (cardId && !state.me.cards?.some((c) => c.luid === cardId)) {
-      state.me.cards = [
-        ...(state.me.cards ?? []),
-        {
-          id: ++state.nextId,
-          extId: 100100 + (state.me.cards?.length ?? 0) + 1,
-          luid: cardId,
-          registerTime: new Date().toISOString(),
-          accessTime: new Date().toISOString(),
-          isGhost: false,
-          rankingBanned: false,
-        },
-      ]
+  if (pathname === '/api/sdx/me/cards' && m === 'POST') {
+    const cardId = String(payload.cardId ?? '').replace(/\s+/g, '')
+    let card = state.me.cards?.find((c) => c.luid === cardId)
+    if (cardId && !card) {
+      card = {
+        id: ++state.nextId,
+        extId: 100100 + (state.me.cards?.length ?? 0) + 1,
+        luid: cardId,
+        registerTime: new Date().toISOString(),
+        accessTime: new Date().toISOString(),
+        isGhost: false,
+        rankingBanned: false,
+      }
+      state.me.cards = [...(state.me.cards ?? []), card]
       saveMockState()
     }
-    return { ok: true }
+    return card ?? null
   }
-  if (pathname === '/api/v2/card/unlink') {
-    const cardId = params.get('cardId')
+  const unlinkMatch = pathname.match(/^\/api\/sdx\/me\/cards\/([^/]+)$/)
+  if (unlinkMatch && m === 'DELETE') {
+    const cardId = decodeURIComponent(unlinkMatch[1])
     state.me.cards = (state.me.cards ?? []).filter((c) => c.luid !== cardId)
     saveMockState()
-    return { ok: true }
+    return null
   }
-  if (pathname === '/api/v2/card/user-games') return getCardSummaryForMock(state)
-  if (pathname === '/api/v2/card/default-game') return { ok: true }
   if (pathname === '/api/sdx/card/spad0') {
     const accessCode = '01145140998877665544'
     if (payload.bindToUser && !state.me.cards?.some((c) => c.luid === accessCode)) {
@@ -291,8 +293,16 @@ export async function mockDispatch(
     saveMockState()
     return { accessCode }
   }
-  if (pathname === '/api/v2/transfer/check') return { ok: true, latencyMs: 32, server: 'SorutoDX Demo' }
-  if (pathname === '/api/v2/transfer/push') return { ok: true, imported: 42 }
+  if (pathname === '/api/sdx/transfer/check') return { gameUrl: 'http://demo.sorutodx.invalid/g/', userId: 10001 }
+  if (pathname === '/api/sdx/transfer/push') return null
+  const saveMatch = pathname.match(/^\/api\/sdx\/me\/games\/([^/]+)\/(export|import)$/)
+  if (saveMatch && isGameId(saveMatch[1])) {
+    const game = saveMatch[1]
+    if (saveMatch[2] === 'export' && m === 'GET') {
+      return { game, exportedAt: new Date().toISOString(), summary: state.gameSummary[game] }
+    }
+    if (saveMatch[2] === 'import' && m === 'POST') return null
+  }
 
   // ── CHUNITHM nationwide per-song stats (/api/sdx/game/chu3/music-stats*) ────
   if (pathname === '/api/sdx/game/chu3/music-stats-summary') {
@@ -750,8 +760,7 @@ export async function mockDispatch(
       return { newName }
     }
     if (action === 'set-rival') return { ok: true }
-    if (action === 'export') return { game, exportedAt: new Date().toISOString(), summary: state.gameSummary[game] }
-    if (action === 'import' || action === 'import-music-detail') return { ok: true }
+    if (action === 'import-music-detail') return { ok: true }
     if (action === 'user-box') {
       if (game === 'chu3') return state.chu3UserBox
       if (game === 'mai2') return state.mai2UserBox
