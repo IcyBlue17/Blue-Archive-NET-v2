@@ -27,6 +27,8 @@ import { usePageEnter, useStaggerReveal } from '@/lib/motion'
 import {
   CHU3_APPEARANCE_FIELD_ORDER,
   CHU3_MATE_NONE_ID,
+  CHU3_TROPHY_SUB_FIELDS,
+  CHU3_TROPHY_SUB_NONE_ID,
   CHU3_TROPHY_FIELDS,
   MAI2_MODAL_FIELDS,
   ON9_APPEARANCE_FIELD_ORDER,
@@ -676,8 +678,12 @@ export function CollectiblesPage({
 
   const modalAllOptions = useMemo<CollectibleOption[]>(() => {
     if (!modalTarget) return []
+    const subTrophyNone = game === 'chu3' && CHU3_TROPHY_SUB_FIELDS.has(modalLogicalField)
+    const noneOpt: CollectibleOption = { itemId: CHU3_TROPHY_SUB_NONE_ID, name: bi('无', 'None') }
     if (!unlockAll) {
-      return ownedRows.find((r) => r.field === modalLogicalField)?.options ?? []
+      const owned = ownedRows.find((r) => r.field === modalLogicalField)?.options ?? []
+      if (!subTrophyNone) return owned
+      return [noneOpt, ...owned.filter((o) => o.itemId !== CHU3_TROPHY_SUB_NONE_ID)]
     }
     let catalogOpts: CollectibleOption[] = []
     if (game === 'chu3' && chu3Catalog) {
@@ -697,6 +703,10 @@ export function CollectiblesPage({
     if (modalLogicalField === 'mateId' && game === 'chu3' && !map.has(CHU3_MATE_NONE_ID)) {
       map.set(CHU3_MATE_NONE_ID, { itemId: CHU3_MATE_NONE_ID, name: bi('无', 'None') })
     }
+    if (subTrophyNone) {
+      map.delete(CHU3_TROPHY_SUB_NONE_ID)
+      return [noneOpt, ...map.values()]
+    }
     return [...map.values()]
   }, [modalTarget, unlockAll, ownedRows, modalLogicalField, game, chu3Catalog, mai2Catalog, on9Catalog, mergedUser, bi])
 
@@ -713,7 +723,7 @@ export function CollectiblesPage({
     const ownedSet = ownedIdsByField.get(modalLogicalField) ?? new Set<number>()
     const q = modalSearch.trim().toLowerCase()
     return modalAllOptions.filter((opt) => {
-      const isOwned = ownedSet.has(opt.itemId) || opt.itemId === 0 || opt.itemId === CHU3_MATE_NONE_ID
+      const isOwned = ownedSet.has(opt.itemId) || opt.itemId === 0 || opt.itemId === CHU3_MATE_NONE_ID || opt.itemId === CHU3_TROPHY_SUB_NONE_ID
       if (unlockAll && modalOwnedFilter === 'owned' && !isOwned) return false
       if (unlockAll && modalOwnedFilter === 'unowned' && isOwned) return false
 
@@ -1653,7 +1663,7 @@ export function CollectiblesPage({
                 const isSelected = opt.itemId === modalCurrentValue
                 const ownedSet = ownedIdsByField.get(modalLogicalField)
                 const isOwned =
-                  Boolean(ownedSet?.has(opt.itemId)) || opt.itemId === 0 || opt.itemId === CHU3_MATE_NONE_ID
+                  Boolean(ownedSet?.has(opt.itemId)) || opt.itemId === 0 || opt.itemId === CHU3_MATE_NONE_ID || opt.itemId === CHU3_TROPHY_SUB_NONE_ID
                 const img = resolveImage(modalLogicalField, opt.itemId)
                 const isTrophy = game === 'chu3' && CHU3_TROPHY_FIELDS.has(modalLogicalField)
                 const meta: Chu3CatalogItemMeta | undefined =
