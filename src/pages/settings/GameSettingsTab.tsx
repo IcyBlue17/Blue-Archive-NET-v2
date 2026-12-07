@@ -196,7 +196,7 @@ export function GameSettingsTab({ game }: { game?: GameId } = {}) {
 
   if (grouped.length === 0) {
     return (
-      <div className="space-y-6 max-w-2xl">
+      <div className="space-y-4 max-w-2xl">
         {game ? (
           <EmptyState
             icon={<SlidersHorizontal className="h-5 w-5" />}
@@ -210,7 +210,7 @@ export function GameSettingsTab({ game }: { game?: GameId } = {}) {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-4 max-w-2xl">
       {perGameLinks}
       <p className="text-xs text-fg-subtle">
         {bi('这些设置在下次刷卡登录游戏时生效。', 'Changes apply the next time you log in on a cabinet.')}

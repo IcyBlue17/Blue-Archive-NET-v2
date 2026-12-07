@@ -1,5 +1,4 @@
-import { Suspense } from 'react'
-import { PageSkeleton } from '@/components/ui'
+import { RouteBoundary } from '@/components/ErrorBoundary'
 import { Outlet } from 'react-router-dom'
 import { Brand } from '@/components/Brand'
 import { LanguageSelect, ThemeToggle } from '@/components/HeaderControls'
@@ -19,9 +18,9 @@ export function AuthShell() {
 
       <main className="flex flex-1 items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 shadow-sm">
-          <Suspense fallback={<PageSkeleton />}>
+          <RouteBoundary>
             <Outlet />
-          </Suspense>
+          </RouteBoundary>
         </div>
       </main>
     </div>

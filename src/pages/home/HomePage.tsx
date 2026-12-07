@@ -204,7 +204,7 @@ export function HomePage() {
   ]
 
   return (
-    <div ref={pageRef} className="space-y-6">
+    <div ref={pageRef} className="space-y-4">
       {/* Greeting Header */}
       <div data-animate className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3 min-w-0">

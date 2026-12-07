@@ -1,4 +1,5 @@
-import { Suspense, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { RouteBoundary } from '@/components/ErrorBoundary'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Activity,
@@ -58,7 +59,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
   ]
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 border-b border-border overflow-x-auto">
         <nav className="flex items-center gap-0.5 min-w-0" aria-label="Admin sections">
           {tabs.map((tab) => (
@@ -87,9 +88,11 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
         ) : null}
       </div>
 
-      {children ?? <Suspense fallback={<PageSkeleton />}>
-            <Outlet />
-          </Suspense>}
+      {children ?? (
+        <RouteBoundary>
+          <Outlet />
+        </RouteBoundary>
+      )}
     </div>
   )
 }

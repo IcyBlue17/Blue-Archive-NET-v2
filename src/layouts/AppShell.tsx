@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, Suspense } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { RouteBoundary } from '@/components/ErrorBoundary'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
@@ -30,7 +31,7 @@ import { PlayerAvatar } from '@/components/Avatar'
 import { GameIcon } from '@/components/GameIcon'
 import { Brand } from '@/components/Brand'
 import { LanguageSelect, ThemeToggle } from '@/components/HeaderControls'
-import { PageSkeleton, toast } from '@/components/ui'
+import { toast } from '@/components/ui'
 
 interface NavItem {
   to: string
@@ -201,13 +202,11 @@ export function AppShell() {
       return
     }
     const ctx = gsap.context(() => {
-      gsap.from(el, {
-        x: -24,
-        opacity: 0,
-        duration: 0.24,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-      })
+      gsap.fromTo(
+        el,
+        { x: -24, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.2, ease: 'power2.out', overwrite: true, clearProps: 'transform,opacity' },
+      )
     }, drawerRef)
     return () => ctx.revert()
   }, [mobileOpen])
@@ -410,10 +409,10 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="flex-1 w-full outline-none max-w-6xl mx-auto px-4 sm:px-6 py-6">
-          <Suspense fallback={<PageSkeleton />}>
+        <main id="main" tabIndex={-1} className="flex-1 w-full outline-none max-w-7xl mx-auto px-3 sm:px-5 py-4">
+          <RouteBoundary>
             <Outlet />
-          </Suspense>
+          </RouteBoundary>
         </main>
       </div>
     </div>

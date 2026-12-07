@@ -258,7 +258,7 @@ export function Mai2ClaimPage() {
   const levelName = LEVEL_NAMES[level] ?? levelLabel('mai2', level)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <StatGrid>
         <Stat label="Rating" value={fmtRating('mai2', ov?.playerRating ?? 0)} />
         <Stat label={bi('最高 Rating', 'Highest')} value={fmtRating('mai2', ov?.highestRating ?? 0)} />

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 import './styles/index.css'
 import { App } from './App'
+import { reloadForNewDeploy } from './components/ErrorBoundary'
 import { siteConfig } from './lib/config'
 import { getToken, syncImageCookie } from './api/client'
 
@@ -18,6 +19,11 @@ function loadAnalytics() {
   s.dataset.websiteId = id
   document.head.appendChild(s)
 }
+
+// A preloaded chunk or stylesheet from an older deploy is gone: reload once to get the new build.
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadForNewDeploy()) event.preventDefault()
+})
 
 async function boot() {
   // Demo fixtures are loaded on demand so they never ship in a normal build.

@@ -97,7 +97,7 @@ export function SetupPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-4 max-w-3xl">
       <PageHeader
         title="segatools.ini"
         badge={

@@ -165,7 +165,7 @@ export function Mai2RankPage({ embedded = false }: { embedded?: boolean } = {}) 
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={bi('maimai DX 友人对战与赛季', 'maimai DX Friend Battle & Seasons')}

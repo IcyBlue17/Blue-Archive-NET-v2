@@ -191,7 +191,7 @@ export function Chu3ClaimPage() {
   const selectedMeta = musicId != null ? getMusicMeta(catalog, musicId) : undefined
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <StatGrid>
         <Stat label="Rating" value={fmtRating('chu3', ov?.playerRating ?? 0)} />
         <Stat label={bi('最高 Rating', 'Highest')} value={fmtRating('chu3', ov?.highestRating ?? 0)} />

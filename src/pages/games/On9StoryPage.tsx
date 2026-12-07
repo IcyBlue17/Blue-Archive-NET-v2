@@ -113,7 +113,7 @@ export function On9StoryPage({ embedded = false }: { embedded?: boolean } = {}) 
   if (progressQuery.isLoading) return <PageSkeleton />
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={bi('O.N.G.E.K.I. 章节与剧情进度', 'O.N.G.E.K.I. Story Progress')}

@@ -76,7 +76,7 @@ export function KeychipsTab() {
   }
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-4 max-w-2xl">
       <SectionHeader
         title="Keychips"
         meta={keychips.length}

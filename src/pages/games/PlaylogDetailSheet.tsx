@@ -1000,7 +1000,7 @@ export function PlaylogDetailSheet({
       subtitle={musicMeta?.artist ?? `ID ${log.musicId}`}
       width="lg"
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Hero Summary */}
         <div className="flex items-start gap-3.5 rounded-lg border border-border bg-surface p-3.5">
           <MusicJacket musicId={log.musicId} game={game} meta={musicMeta} size="lg" />

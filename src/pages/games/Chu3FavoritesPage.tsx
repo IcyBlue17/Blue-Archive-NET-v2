@@ -106,7 +106,7 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
   if (favQuery.isLoading) return <PageSkeleton />
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {!embedded ? (
         <PageHeader
           title={bi('CHUNITHM 收藏夹', 'CHUNITHM Favorites')}
@@ -126,7 +126,7 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
           </Tab>
         </TabList>
 
-        <TabPanel value="music" className="space-y-5">
+        <TabPanel value="music" className="space-y-4">
           {/* Current Favorite Music */}
           <Card className="space-y-3">
             <SectionHeader
@@ -223,7 +223,7 @@ export function Chu3FavoritesPage({ embedded = false }: { embedded?: boolean } =
           </Card>
         </TabPanel>
 
-        <TabPanel value="character" className="space-y-5">
+        <TabPanel value="character" className="space-y-4">
           <Card className="space-y-3">
             <SectionHeader
               title={bi('已收藏角色', 'Pinned Characters')}

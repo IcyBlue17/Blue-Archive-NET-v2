@@ -534,7 +534,7 @@ export function AdminLegacyPage({ initialTab }: { initialTab?: LegacySection } =
               )}
             </TabPanel>
 
-            <TabPanel value="reports" className="space-y-5">
+            <TabPanel value="reports" className="space-y-4">
               <div className="space-y-2">
                 <SectionHeader
                   title={bi('下载上报', 'Download Reports')}

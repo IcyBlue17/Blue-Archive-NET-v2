@@ -476,7 +476,7 @@ export function AdminArcadesPage() {
           {policiesQuery.isLoading ? (
             <TableSkeleton rows={5} cols={2} />
           ) : (
-            <Card className="max-w-2xl space-y-5">
+            <Card className="max-w-2xl space-y-4">
               <SectionHeader title={bi('ALL.Net 机台与校验策略', 'ALL.Net Place Policies')} />
               <div className="divide-y divide-border">
                 <div className="flex items-center justify-between py-2.5">
@@ -557,7 +557,7 @@ export function AdminArcadesPage() {
         </TabPanel>
 
         {/* Conflicts Tab */}
-        <TabPanel value="conflicts" className="space-y-5">
+        <TabPanel value="conflicts" className="space-y-4">
           {conflictsQuery.isLoading ? (
             <TableSkeleton rows={5} cols={4} />
           ) : !conflictsQuery.data || conflictsQuery.data.totalIssues === 0 ? (

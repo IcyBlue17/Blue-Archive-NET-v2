@@ -407,7 +407,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   }
 
   return (
-    <div ref={pageRef} className="space-y-5">
+    <div ref={pageRef} className="space-y-4">
       <PageHeader
         title={meta.name}
         badge={
@@ -444,7 +444,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
         ) : null}
 
         {/* ── OVERVIEW TAB ── */}
-        <TabPanel value="overview" className="space-y-5">
+        <TabPanel value="overview" className="space-y-4">
           {noSave ? (
             <EmptyState
               icon={<Gamepad2 className="h-7 w-7" />}
@@ -575,7 +575,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
                     {group.items.length === 0 ? (
                       <div className="text-xs text-fg-subtle">{t('common.empty')}</div>
                     ) : (
-                      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                         {group.items.map((item, idx) => {
                           const m = getMusicMeta(catalog, item.musicId)
                           return (
