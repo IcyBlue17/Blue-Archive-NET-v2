@@ -143,6 +143,12 @@ export type Chu3AppearanceField = (typeof CHU3_APPEARANCE_FIELD_ORDER)[number]
 
 export const CHU3_MATE_NONE_ID = 99999
 export const CHU3_TROPHY_FIELDS = new Set<string>(['trophyId', 'trophyIdSub1', 'trophyIdSub2'])
+/**
+ * The game's "no sub trophy" value. 0 is a real trophy id (NEW COMER), so writing 0
+ * into a sub slot makes the cabinet show NEW COMER and reshuffle the slots.
+ */
+export const CHU3_TROPHY_SUB_NONE_ID = -1
+export const CHU3_TROPHY_SUB_FIELDS = new Set<string>(['trophyIdSub1', 'trophyIdSub2'])
 
 export const CHU3_FIELD_ALL_ITEMS_KEY: Record<Chu3AppearanceField, string> = {
   nameplateId: 'namePlate',
@@ -402,7 +408,8 @@ export function resolveChu3ItemName(
   noneLabel = '—',
 ): string {
   if (itemId < 0) return noneLabel
-  if (itemId === 0 && field !== 'characterId') return noneLabel
+  // Trophy 0 is NEW COMER, not "none": show it as the trophy the game will display.
+  if (itemId === 0 && field !== 'characterId' && !CHU3_TROPHY_FIELDS.has(field)) return noneLabel
   if (field === 'mateId' && itemId === CHU3_MATE_NONE_ID) return noneLabel
   if (field === 'stageId' && itemId === 99999) return noneLabel
   const key = CHU3_FIELD_ALL_ITEMS_KEY[field as Chu3AppearanceField]
@@ -507,11 +514,12 @@ export function buildChu3OwnedRows(
 
   byField.set('characterId', [...ownedCharIds])
   byField.set('mateId', [...mateRows.map((m) => m.mateId), CHU3_MATE_NONE_ID])
+  for (const f of CHU3_TROPHY_SUB_FIELDS) byField.set(f, [...(byField.get(f) ?? []), CHU3_TROPHY_SUB_NONE_ID])
 
   return CHU3_APPEARANCE_FIELD_ORDER.map((f) => {
     const cur = Number(user[f] ?? 0) || 0
     const set = new Set((byField.get(f) ?? []).filter((n) => Number.isFinite(n)))
-    if (cur > 0) set.add(cur)
+    if (cur > 0 || (cur === 0 && CHU3_TROPHY_FIELDS.has(f))) set.add(cur)
     const options = [...set]
       .sort((a, b) => a - b)
       .map((itemId) => ({ itemId, name: resolveChu3ItemName(f, itemId, catalog) }))
