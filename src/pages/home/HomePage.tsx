@@ -14,7 +14,7 @@ import {
   Trophy,
   User,
 } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx, apiV2 } from '@/api/client'
 import type { GenericGamePlaylog, GenericGameSummary } from '@/api/types'
 import { GAMES, siteConfig, type GameId, type GameMeta } from '@/lib/config'
 import { useUserGames } from '@/lib/useUserGames'
@@ -118,9 +118,7 @@ export function HomePage() {
   const primarySummaryQuery = useQuery({
     queryKey: ['game', primaryGame, 'summary', user?.username],
     queryFn: () =>
-      apiV2<GenericGameSummary>(`/api/v2/game/${primaryGame}/user-summary`, {
-        query: { username: user?.username },
-      }),
+      apiSdx<GenericGameSummary>(`/api/sdx/game/${primaryGame}/summary`),
     enabled: Boolean(user?.username) && hasAnySave,
   })
 

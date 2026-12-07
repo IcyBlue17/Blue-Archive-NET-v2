@@ -19,7 +19,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
-import { ApiError, apiV2, getPortraitUrl } from '@/api/client'
+import { ApiError, apiSdx, apiV2, getPortraitUrl } from '@/api/client'
 import { cn } from '@/lib/cn'
 import { type GameId } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
@@ -469,8 +469,9 @@ export function CollectiblesPage({
             })
           }
         }
-        await apiV2(`/api/v2/game/${game}/user-detail-set`, {
-          query: { field: item.field, value: item.value },
+        await apiSdx(`/api/sdx/game/${game}/detail`, {
+          method: 'PATCH',
+          body: { [item.field]: item.value },
         })
       }
     },

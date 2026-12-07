@@ -8,10 +8,10 @@
  * endpoints the profile reads from it, the way AquaDX would:
  *
  * - `/d/{game}/00/all-music.json`  catalog + extra charts
- * - `/api/v2/game/{game}/recent`   every playlog
- * - `/api/v2/game/{game}/trend`    per-day rating + play count
- * - `/api/v2/game/{game}/user-summary` plays / FC / AP / ratingComposition from the history
- * - `/api/v2/game/{game}/user-music-from-list` best score per chart
+ * - `/api/sdx/game/{game}/recent`   every playlog
+ * - `/api/sdx/game/{game}/trend`    per-day rating + play count
+ * - `/api/sdx/game/{game}/summary`  plays / FC / AP / ratingComposition from the history
+ * - `/api/sdx/game/{game}/music/query` best score per chart
  *
  * Only loaded in demo mode (through the mock router).
  */
@@ -518,6 +518,19 @@ function customFor(state: MockState, username: string): MockCustomization {
   return username.toLowerCase() === state.me.username.toLowerCase() ? demoCustom() : defaultCustom()
 }
 
+/** Whether a visitor may see this user's stats (SorutoDX drops `rating` from /users/{u}/games otherwise). */
+export function mockStatsPublic(state: MockState, username: string): boolean {
+  return customFor(state, username).visibility.stats === 'public'
+}
+
+// Summary fields by profile section, as SorutoDX filters them for visitors (gameapi/profile.go).
+const SUMMARY_HEADER = ['name', 'iconId', 'rating', 'ratingHighest', 'lastVersion', 'rival', 'rivalExtId', 'aquaUser']
+const SUMMARY_SECTIONS: Record<string, string[]> = {
+  stats: ['serverRank', 'accuracy', 'ranks', 'detailedRanks', 'fullCombo', 'allPerfect', 'plays', 'lastSeen', 'totalScore'],
+  records: ['plays', 'totalPlayTime', 'maxCombo', 'joined'],
+  best: ['ratingComposition'],
+}
+
 function forViewer(c: MockCustomization, owner: boolean): MockCustomization {
   if (owner) return c
   const visibility = Object.fromEntries(Object.entries(c.visibility).map(([k, v]) => [k, v === 'public' ? 'public' : 'hidden'])) as Record<string, Vis>
@@ -567,9 +580,12 @@ export async function mockProfileRoute(
   const game = m[1] as GameId
   const c = customFor(state, username)
   const visible = (...s: string[]) => owner || s.some((x) => c.visibility[x] === 'public')
-  const summary: Record<string, unknown> = { ...mockSummary(state, game) }
-  delete summary.recent
-  if (!visible('best')) delete summary.ratingComposition
+  const full: Record<string, unknown> = { ...mockSummary(state, game) }
+  delete full.recent
+  const keep = owner
+    ? Object.keys(full)
+    : [...SUMMARY_HEADER, ...Object.entries(SUMMARY_SECTIONS).flatMap(([sec, f]) => (visible(sec) ? f : []))]
+  const summary = Object.fromEntries(keep.filter((k) => k in full).map((k) => [k, full[k]]))
 
   const out: Record<string, unknown> = { owner, customization: forViewer(c, owner), summary }
   if (visible('trend', 'heatmap', 'records')) {

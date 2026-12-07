@@ -3,7 +3,7 @@ import { isGameId } from '@/lib/config'
 import { avatarSvg } from './art'
 import { mockBillingCharges, mockBillingCounts, mockBillingFleet, mockBillingRollup, mockBillingSerial } from './billing'
 import { getCardSummaryForMock, getMockState, MOCK_TOKEN, saveMockState } from './state'
-import { catalogWithExtras, mockProfileRoute, mockRecent, mockSummary, mockTrend, mockUserMusic } from './profileHistory'
+import { catalogWithExtras, mockProfileRoute, mockRecent, mockStatsPublic, mockSummary, mockTrend, mockUserMusic } from './profileHistory'
 
 function paginate<T>(items: T[], page: number, size: number) {
   const safeSize = Math.max(1, size)
@@ -42,6 +42,65 @@ function addAudit(action: string, targetType: string, targetId: string, reason?:
     ip: '127.0.0.1',
     createdAt: new Date().toISOString(),
   })
+}
+
+type MockState = ReturnType<typeof getMockState>
+
+/** A player's game profile (user-detail): the demo user's real loadout, a seeded avatar for others. */
+function mockUserDetail(state: MockState, game: GameId, username: string): Record<string, unknown> {
+  const base = {
+    userName: username === state.me.username ? state.gameSummary[game].name : username,
+    playerRating: state.gameSummary[game].rating,
+    highestRating: state.gameSummary[game].ratingHighest,
+    classRank: game === 'mai2' ? state.mai2FriendBattle.classRank : 10,
+    courseRank: 8,
+    playCount: state.gameSummary[game].plays,
+  }
+  // Shiroko has no game save, so the account avatar stays the monogram.
+  if (username === 'shiroko') return base
+  // Yuuka has no CHUNITHM or maimai save; the default avatar is the ongeki (mu3) card.
+  if (username === 'yuuka' && game !== 'ongeki') return base
+  if (username === state.me.username) {
+    if (game === 'chu3') {
+      const u = state.chu3UserBox.user
+      return { ...base, characterId: u.characterId, nameplateId: u.nameplateId, trophyId: u.trophyId, frameId: u.frameId }
+    }
+    if (game === 'mai2') {
+      const u = state.mai2UserBox.user
+      return { ...base, iconId: u.iconId, plateId: u.plateId, titleId: u.titleId, partnerId: u.partnerId, frameId: u.frameId }
+    }
+    if (game === 'ongeki') {
+      return {
+        ...base,
+        cardId: state.ongekiUserBox.user.cardId,
+        characterId: state.ongekiUserBox.user.characterId,
+        nameplateId: state.ongekiUserBox.user.nameplateId,
+        trophyId: state.ongekiUserBox.user.trophyId,
+      }
+    }
+    return base
+  }
+  let seed = 0
+  for (const ch of username) seed = (seed * 33 + ch.charCodeAt(0)) | 0
+  const n = Math.abs(seed) % 8
+  if (game === 'chu3') return { ...base, characterId: 101 + n }
+  if (game === 'mai2') return { ...base, iconId: 101 + n }
+  if (game === 'ongeki') return { ...base, cardId: 1001, characterId: 1000 + n }
+  return base
+}
+
+/** Best score per chart (music/query); `ids` null or empty means every chart. */
+function mockMusicRows(state: MockState, game: GameId, ids: Set<number> | null): unknown[] {
+  if (game !== 'wacca') {
+    // Seeded rows (edited by the claim pages) win over rows derived from the demo history.
+    const seeded = (game === 'mai2' ? state.mai2Music : game === 'chu3' ? state.chu3Music : state.ongekiMusic) as Array<{ musicId: number; level: number }>
+    const seen = new Set(seeded.map((r) => `${r.musicId}:${r.level}`))
+    const derived = (mockUserMusic(state, game, ids) as Array<{ musicId: number; level: number }>).filter((r) => !seen.has(`${r.musicId}:${r.level}`))
+    const own = ids && ids.size > 0 ? seeded.filter((r) => ids.has(r.musicId)) : seeded
+    return [...own, ...derived]
+  }
+  const list = state.waccaMusic
+  return ids && ids.size > 0 ? list.filter((r) => ids.has(r.musicId)) : list
 }
 
 export async function mockDispatch(
@@ -87,23 +146,6 @@ export async function mockDispatch(
     return { ...state.me, isAdmin: true }
   }
   if (pathname === '/api/sdx/me/password') return null
-  if (pathname === '/api/v2/user/user-info') {
-    const uname = params.get('username') || state.me.username
-    const found = state.adminUsers.find((u) => u.username === uname)
-    if (!found || found.username === state.me.username) return state.me
-    return {
-      auId: found.auId,
-      username: found.username,
-      displayName: found.displayName,
-      profilePicture: found.profilePicture,
-      country: found.country,
-      region: found.region,
-      regTime: found.regTime,
-      lastLogin: found.lastLogin,
-      profileBio: `${found.displayName} · SorutoDX`,
-      profileLocation: found.region,
-    }
-  }
   if (pathname === '/api/sdx/me/avatar') {
     if (typeof FormData !== 'undefined' && body instanceof FormData) {
       const file = body.get('file')
@@ -601,10 +643,105 @@ export async function mockDispatch(
     }
   }
 
+  // ── Public users (/api/sdx/users/{username}[/games|/avatar]) ───────────────
+  const usersMatch = pathname.match(/^\/api\/sdx\/users\/([^/]+)(?:\/(games|avatar))?$/)
+  if (usersMatch) {
+    const uname = decodeURIComponent(usersMatch[1])
+    const isMe = uname === state.me.username
+    const found = state.adminUsers.find((u) => u.username === uname)
+    if (usersMatch[2] === 'avatar') {
+      for (const g of ['chu3', 'mai2', 'ongeki', 'wacca'] as GameId[]) {
+        const d = mockUserDetail(state, g, uname)
+        const ids = Object.fromEntries(['iconId', 'characterId', 'cardId'].filter((k) => Number(d[k]) > 0).map((k) => [k, d[k]]))
+        if (Object.keys(ids).length > 0) return { game: g, ...ids }
+      }
+      return null
+    }
+    if (!isMe && !found) throw new Error('User not found')
+    if (usersMatch[2] === 'games') {
+      const sum = getCardSummaryForMock(state) as Record<string, Record<string, unknown> | null>
+      if (isMe || mockStatsPublic(state, uname)) return sum
+      return Object.fromEntries(
+        Object.entries(sum).map(([g, v]) => [g, v ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'rating')) : v]),
+      )
+    }
+    const u = isMe ? state.me : found!
+    return {
+      username: u.username,
+      displayName: u.displayName,
+      profilePicture: u.profilePicture,
+      profileBio: isMe ? state.me.profileBio : `${u.displayName} · SorutoDX`,
+      profileLocation: isMe ? state.me.profileLocation : found!.region,
+      country: u.country,
+      regTime: u.regTime,
+    }
+  }
+
+  // ── Shared game routes (/api/sdx/game/{game}/*, the demo user's own data) ──
+  const sdxGameMatch = pathname.match(/^\/api\/sdx\/game\/([^/]+)\/(summary|trend|music\/query|detail|options|name|ranking|playlogs\/(\d+))$/)
+  if (sdxGameMatch) {
+    const [, rawGame, action, playlogId] = sdxGameMatch
+    const game: GameId = isGameId(rawGame) ? rawGame : 'mai2'
+    if (action === 'summary') return mockSummary(state, game)
+    if (action === 'trend') return { items: game === 'wacca' ? state.gameTrends[game] : mockTrend(state, game) }
+    if (action === 'ranking') {
+      return paginate(state.gameRankings[game] ?? [], Number(params.get('page') ?? 0), Number(params.get('size') ?? 100))
+    }
+    if (playlogId) {
+      const log = mockRecent(state, game).find((l) => Number((l as { id?: number }).id) === Number(playlogId))
+      if (!log) throw new Error('Playlog not found')
+      return log
+    }
+    if (action === 'music/query') {
+      const ids = Array.isArray(payload.musicIds) ? new Set(payload.musicIds.map(Number)) : null
+      return { items: ids && ids.size > 0 ? mockMusicRows(state, game, ids) : [] }
+    }
+    if (action === 'detail') {
+      if (m === 'PATCH') {
+        for (const [field, value] of Object.entries(payload)) {
+          const rawValue = String(value)
+          if (game === 'chu3') {
+            ;(state.chu3UserBox.user as unknown as Record<string, unknown>)[field] = Number(rawValue) || 0
+          } else if (game === 'mai2') {
+            const u = state.mai2UserBox.user as unknown as Record<string, unknown>
+            if (field === 'charaSlot') {
+              u.charaSlot = rawValue
+                .split(',')
+                .map((s) => Number(s.trim()) || 0)
+                .slice(0, 5)
+            } else {
+              u[field] = Number(rawValue) || 0
+            }
+          } else if (game === 'ongeki') {
+            ;(state.ongekiUserBox.user as unknown as Record<string, unknown>)[field] = Number(rawValue) || 0
+          }
+        }
+        saveMockState()
+      }
+      return mockUserDetail(state, game, state.me.username)
+    }
+    if (action === 'options') {
+      if (m === 'PATCH') {
+        for (const [field, value] of Object.entries(payload)) state.gameOptions[game][field] = Number(value)
+        saveMockState()
+      }
+      return state.gameOptions[game] ?? null
+    }
+    if (action === 'name') {
+      const newName = String(payload.name ?? '') || state.gameSummary[game].name
+      state.gameSummary[game].name = newName
+      if (game === 'chu3') state.chu3UserBox.user.userName = newName
+      if (game === 'mai2') state.mai2UserBox.user.userName = newName
+      if (game === 'ongeki') state.ongekiUserBox.user.userName = newName
+      saveMockState()
+      return { name: newName }
+    }
+  }
+
   // ── Player profile (/api/sdx/profile/*) ────────────────────────────────────
   if (pathname.startsWith('/api/sdx/profile/')) {
-    const res = await mockProfileRoute(state, m, pathname, params, body, (game, username) =>
-      mockDispatch('GET', `/api/v2/game/${game}/user-detail?username=${encodeURIComponent(username)}`),
+    const res = await mockProfileRoute(state, m, pathname, params, body, async (game, username) =>
+      mockUserDetail(state, game, username),
     )
     if (res !== undefined) return res
   }
@@ -615,89 +752,6 @@ export async function mockDispatch(
     const [, rawGame, action] = gameMatch
     const game: GameId = isGameId(rawGame) ? rawGame : 'mai2'
 
-    if (action === 'user-summary') return mockSummary(state, game)
-    if (action === 'trend') return game === 'wacca' ? state.gameTrends[game] : mockTrend(state, game)
-    if (action === 'recent') return mockRecent(state, game)
-    if (action === 'ranking') return state.gameRankings[game]
-    if (action === 'user-music-from-list') {
-      const ids = Array.isArray(body) ? new Set(body.map(Number)) : null
-      if (game !== 'wacca') {
-        // Seeded rows (edited by the claim pages) win over rows derived from the demo history.
-        const seeded = (game === 'mai2' ? state.mai2Music : game === 'chu3' ? state.chu3Music : state.ongekiMusic) as Array<{ musicId: number; level: number }>
-        const seen = new Set(seeded.map((r) => `${r.musicId}:${r.level}`))
-        const derived = (mockUserMusic(state, game, ids) as Array<{ musicId: number; level: number }>).filter((r) => !seen.has(`${r.musicId}:${r.level}`))
-        const own = ids && ids.size > 0 ? seeded.filter((r) => ids.has(r.musicId)) : seeded
-        return [...own, ...derived]
-      }
-      const list = state.waccaMusic
-      return ids && ids.size > 0 ? list.filter((r) => ids.has(r.musicId)) : list
-    }
-    if (action === 'user-detail') {
-      const username = params.get('username') || state.me.username
-      const base = {
-        userName: username === state.me.username ? state.gameSummary[game].name : username,
-        playerRating: state.gameSummary[game].rating,
-        highestRating: state.gameSummary[game].ratingHighest,
-        classRank: game === 'mai2' ? state.mai2FriendBattle.classRank : 10,
-        courseRank: 8,
-        playCount: state.gameSummary[game].plays,
-      }
-      // Shiroko has no game save, so the account avatar stays the monogram.
-      if (username === 'shiroko') return base
-      // Yuuka has no CHUNITHM or maimai save; the default avatar is the ongeki (mu3) card.
-      if (username === 'yuuka' && game !== 'ongeki') return base
-      if (username === state.me.username) {
-        if (game === 'chu3') {
-          const u = state.chu3UserBox.user
-          return { ...base, characterId: u.characterId, nameplateId: u.nameplateId, trophyId: u.trophyId, frameId: u.frameId }
-        }
-        if (game === 'mai2') {
-          const u = state.mai2UserBox.user
-          return { ...base, iconId: u.iconId, plateId: u.plateId, titleId: u.titleId, partnerId: u.partnerId, frameId: u.frameId }
-        }
-        if (game === 'ongeki') {
-          return {
-            ...base,
-            cardId: state.ongekiUserBox.user.cardId,
-            characterId: state.ongekiUserBox.user.characterId,
-            nameplateId: state.ongekiUserBox.user.nameplateId,
-            trophyId: state.ongekiUserBox.user.trophyId,
-          }
-        }
-        return base
-      }
-      let seed = 0
-      for (const ch of username) seed = (seed * 33 + ch.charCodeAt(0)) | 0
-      const n = Math.abs(seed) % 8
-      if (game === 'chu3') return { ...base, characterId: 101 + n }
-      if (game === 'mai2') return { ...base, iconId: 101 + n }
-      if (game === 'ongeki') return { ...base, cardId: 1001, characterId: 1000 + n }
-      return base
-    }
-    if (action === 'user-detail-set') {
-      const field = params.get('field') || ''
-      const rawValue = params.get('value') ?? ''
-      if (field) {
-        if (game === 'chu3') {
-          ;(state.chu3UserBox.user as unknown as Record<string, unknown>)[field] = Number(rawValue) || 0
-        } else if (game === 'mai2') {
-          const u = state.mai2UserBox.user as unknown as Record<string, unknown>
-          if (field === 'charaSlot') {
-            u.charaSlot = rawValue
-              .split(',')
-              .map((s) => Number(s.trim()) || 0)
-              .slice(0, 5)
-          } else {
-            u[field] = Number(rawValue) || 0
-          }
-        } else if (game === 'ongeki') {
-          ;(state.ongekiUserBox.user as unknown as Record<string, unknown>)[field] = Number(rawValue) || 0
-        }
-        saveMockState()
-      }
-      return { ok: true, field, value: rawValue }
-    }
-    if (action === 'user-option') return state.gameOptions[game]
     if (game === 'chu3' && action === 'claim/overview') {
       return {
         userName: state.gameSummary.chu3.name,
@@ -741,26 +795,6 @@ export async function mockDispatch(
       const limit = Number(params.get('limit') ?? 50) || 50
       return state.chu3ClaimLog.slice(0, limit)
     }
-    if (action === 'user-option-set') {
-      const field = params.get('field') || ''
-      const value = Number(params.get('value') ?? 0)
-      if (field) {
-        state.gameOptions[game][field] = value
-        saveMockState()
-      }
-      return { ok: true }
-    }
-    if (action === 'change-name') {
-      const newName = params.get('newName') || state.gameSummary[game].name
-      state.gameSummary[game].name = newName
-      if (game === 'chu3') state.chu3UserBox.user.userName = newName
-      if (game === 'mai2') state.mai2UserBox.user.userName = newName
-      if (game === 'ongeki') state.ongekiUserBox.user.userName = newName
-      saveMockState()
-      return { newName }
-    }
-    if (action === 'set-rival') return { ok: true }
-    if (action === 'import-music-detail') return { ok: true }
     if (action === 'user-box') {
       if (game === 'chu3') return state.chu3UserBox
       if (game === 'mai2') return state.mai2UserBox
@@ -1153,7 +1187,7 @@ export async function mockDispatch(
     const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.trunc(pageRaw) : 1
     const sizeRaw = Number(payload.pageSize ?? params.get('pageSize') ?? 20)
     const pageSize = Number.isFinite(sizeRaw) ? Math.min(200, Math.max(1, Math.trunc(sizeRaw))) : 20
-    const q = String(payload.q ?? params.get('q') ?? '').trim().toLowerCase()
+    const q = String(payload.search ?? payload.q ?? params.get('search') ?? params.get('q') ?? '').trim().toLowerCase()
     const filter = String(payload.filter ?? params.get('filter') ?? '').trim().toLowerCase()
     const musicIdsRaw = Array.isArray(payload.musicIds)
       ? payload.musicIds

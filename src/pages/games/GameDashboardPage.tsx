@@ -11,7 +11,7 @@ import {
   Search,
   Trophy,
 } from 'lucide-react'
-import { ApiError, apiSdx, apiV2 } from '@/api/client'
+import { ApiError, apiSdx } from '@/api/client'
 import type {
   Chu3UserMusicDetail,
   GenericGamePlaylog,
@@ -185,14 +185,12 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const [selectedLog, setSelectedLog] = useState<GenericGamePlaylog | null>(null)
   const [playlogPage, setPlaylogPage] = useState(0)
   const [playlogPageSize, setPlaylogPageSize] = useState(DEFAULT_PLAYLOG_PAGE_SIZE)
-  const [useLegacyRecent, setUseLegacyRecent] = useState(false)
 
   const [prevGame, setPrevGame] = useState(game)
   if (game !== prevGame) {
     setPrevGame(game)
     setSongPage(0)
     setPlaylogPage(0)
-    setUseLegacyRecent(false)
   }
 
   useEffect(() => {
@@ -214,9 +212,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const summaryQuery = useQuery({
     queryKey: ['game', game, 'summary', username],
     queryFn: () =>
-      apiV2<GenericGameSummary>(`/api/v2/game/${game}/user-summary`, {
-        query: { username },
-      }),
+      apiSdx<GenericGameSummary>(`/api/sdx/game/${game}/summary`),
     // Skip the request when the card summary already says there is no save.
     enabled: Boolean(username) && !(userGames.isSuccess && !userGames.data?.[game]),
     retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
@@ -233,9 +229,7 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const trendQuery = useQuery({
     queryKey: ['game', game, 'trend', username],
     queryFn: () =>
-      apiV2<TrendEntry[]>(`/api/v2/game/${game}/trend`, {
-        query: { username },
-      }),
+      apiSdx<{ items: TrendEntry[] }>(`/api/sdx/game/${game}/trend`).then((r) => r.items),
     enabled: hasData,
   })
 
@@ -272,38 +266,20 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
       playlogFilter,
       debouncedPlaylogSearch ? matchedCatalogIds : null,
     ],
-    queryFn: async () => {
-      try {
-        return await apiSdx<RecentPlaylogPage>(`/api/sdx/game/${game}/recent`, {
-          method: 'POST',
-          body: {
-            username,
-            page: playlogPage + 1,
-            pageSize: playlogPageSize,
-            q: debouncedPlaylogSearch,
-            filter: playlogFilter === 'all' ? '' : playlogFilter,
-            musicIds: matchedCatalogIds.length > 0 ? matchedCatalogIds : undefined,
-          },
-        })
-      } catch (err) {
-        if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
-          setUseLegacyRecent(true)
-        }
-        throw err
-      }
-    },
-    enabled: hasData && tab === 'playlogs' && !useLegacyRecent,
-    placeholderData: (prev) => prev,
-    retry: (count, err) => !(err instanceof ApiError && (err.status === 404 || err.status === 405)) && count < 1,
-  })
-
-  const legacyRecentQuery = useQuery({
-    queryKey: ['game', game, 'recent-legacy', username],
     queryFn: () =>
-      apiV2<GenericGamePlaylog[]>(`/api/v2/game/${game}/recent`, {
-        query: { username },
+      apiSdx<RecentPlaylogPage>(`/api/sdx/game/${game}/recent`, {
+        method: 'POST',
+        body: {
+          page: playlogPage + 1,
+          pageSize: playlogPageSize,
+          search: debouncedPlaylogSearch,
+          filter: playlogFilter === 'all' ? '' : playlogFilter,
+          musicIds: matchedCatalogIds.length > 0 ? matchedCatalogIds : undefined,
+        },
       }),
-    enabled: hasData && tab === 'playlogs' && useLegacyRecent,
+    enabled: hasData && tab === 'playlogs',
+    placeholderData: (prev) => prev,
+    retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 1,
   })
 
   // Ask for every song in the catalog; if the catalog could not be loaded (e.g. the
@@ -322,13 +298,10 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
   const musicQuery = useQuery({
     queryKey: ['game', game, 'music', username, musicIds.length],
     queryFn: () =>
-      apiV2<Array<Mai2UserMusicDetail | Chu3UserMusicDetail | OngekiUserMusicDetail | Record<string, unknown>>>(
-        `/api/v2/game/${game}/user-music-from-list`,
-        {
-          query: { username },
-          body: musicIds,
-        },
-      ),
+      apiSdx<{ items: Array<Mai2UserMusicDetail | Chu3UserMusicDetail | OngekiUserMusicDetail | Record<string, unknown>> }>(
+        `/api/sdx/game/${game}/music/query`,
+        { method: 'POST', body: { musicIds } },
+      ).then((r) => r.items),
     enabled: hasData && catalogQuery.isFetched && (musicIds.length > 0 || summaryQuery.isFetched),
   })
 
@@ -404,49 +377,13 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     [summary?.ranks],
   )
 
-  const legacyFilteredPlaylogs = useMemo(() => {
-    if (!useLegacyRecent) return [] as GenericGamePlaylog[]
-    const list = legacyRecentQuery.data ?? []
-    const q = debouncedPlaylogSearch.toLowerCase()
-    return list.filter((log) => {
-      if (playlogFilter === 'fc') {
-        const isFcOrBetter = Boolean(
-          log.isFullCombo ||
-            log.isAllPerfect ||
-            log.isAllJustice ||
-            log.isAllBreak ||
-            (log.comboStatus ?? 0) >= 1,
-        )
-        if (!isFcOrBetter) return false
-      } else if (playlogFilter === 'new') {
-        if (!log.isNewRecord && !log.isTechNewRecord && !log.isAchieveNewRecord && !log.newRecord) return false
-      }
-      if (!q) return true
-      const m = getMusicMeta(catalog, log.musicId)
-      return (
-        String(log.musicId).includes(q) ||
-        (m?.name?.toLowerCase().includes(q) ?? false) ||
-        (m?.artist?.toLowerCase().includes(q) ?? false) ||
-        (log.placeName?.toLowerCase().includes(q) ?? false)
-      )
-    })
-  }, [useLegacyRecent, legacyRecentQuery.data, playlogFilter, debouncedPlaylogSearch, catalog])
-
-  const playlogTotal = useLegacyRecent
-    ? legacyFilteredPlaylogs.length
-    : (playlogPageQuery.data?.total ?? 0)
+  const playlogTotal = playlogPageQuery.data?.total ?? 0
   const playlogTotalPages = Math.max(1, Math.ceil(playlogTotal / playlogPageSize))
   const safePlaylogPage = Math.min(playlogPage, playlogTotalPages - 1)
-  const playlogItems = useMemo(() => {
-    if (useLegacyRecent) {
-      const start = safePlaylogPage * playlogPageSize
-      return legacyFilteredPlaylogs.slice(start, start + playlogPageSize)
-    }
-    return playlogPageQuery.data?.items ?? []
-  }, [useLegacyRecent, legacyFilteredPlaylogs, safePlaylogPage, playlogPageSize, playlogPageQuery.data?.items])
+  const playlogItems = useMemo(() => playlogPageQuery.data?.items ?? [], [playlogPageQuery.data?.items])
 
-  const playlogsLoading = useLegacyRecent ? legacyRecentQuery.isLoading : playlogPageQuery.isLoading
-  const playlogsFetching = useLegacyRecent ? legacyRecentQuery.isFetching : playlogPageQuery.isFetching
+  const playlogsLoading = playlogPageQuery.isLoading
+  const playlogsFetching = playlogPageQuery.isFetching
   const hasActivePlaylogFilters = Boolean(debouncedPlaylogSearch || playlogFilter !== 'all')
 
   usePageEnter(pageRef, [game])
@@ -463,7 +400,6 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
     if (id === 'playlogs') {
       return (
         playlogPageQuery.data?.total ??
-        (useLegacyRecent ? legacyRecentQuery.data?.length : undefined) ??
         (summary?.plays || undefined)
       )
     }
@@ -943,19 +879,17 @@ export function GameDashboardPage({ defaultSection }: { defaultSection?: Section
               <Skeleton className="h-16 w-full" />
               <Skeleton className="h-16 w-full" />
             </div>
-          ) : (!useLegacyRecent && playlogPageQuery.isError) || (useLegacyRecent && legacyRecentQuery.isError) ? (
+          ) : playlogPageQuery.isError ? (
             <EmptyState
               title={bi('读取游玩记录失败', 'Failed to load playlogs')}
               description={
-                (useLegacyRecent ? legacyRecentQuery.error : playlogPageQuery.error) instanceof Error
-                  ? (useLegacyRecent ? legacyRecentQuery.error : playlogPageQuery.error)?.message
-                  : undefined
+                playlogPageQuery.error instanceof Error ? playlogPageQuery.error.message : undefined
               }
               action={
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void (useLegacyRecent ? legacyRecentQuery.refetch() : playlogPageQuery.refetch())}
+                  onClick={() => void playlogPageQuery.refetch()}
                 >
                   {bi('重试', 'Retry')}
                 </Button>

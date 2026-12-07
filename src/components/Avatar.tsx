@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { apiV2, resolvePortraitUrl } from '@/api/client'
-import type { AquaNetUser } from '@/api/types'
+import { apiSdx, resolvePortraitUrl } from '@/api/client'
+import type { PublicAvatar, PublicUser } from '@/api/types'
 import { gameAvatarUrls } from '@/lib/collectibleAssets'
 import type { GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
@@ -124,36 +124,20 @@ export interface PlayerAvatarProps {
   className?: string
 }
 
-/**
- * Account avatar when the user has not uploaded one.
- * CHUNITHM's equipped character, then maimai DX's icon, then O.N.G.E.K.I. (mu3), then WACCA.
- */
-const DEFAULT_AVATAR_GAMES = ['chu3', 'mai2', 'ongeki', 'wacca'] as const
 const NO_AVATAR_URLS: string[] = []
 
 function isUnboundCardUsername(username: string): boolean {
   return /^user\d+$/i.test(username)
 }
 
-interface GameDetailAvatarFields {
-  iconId?: number | null
-  characterId?: number | null
-  cardId?: number | null
-}
-
+/**
+ * Account avatar when the user has not uploaded one: CHUNITHM's equipped character, then
+ * maimai DX's icon, then O.N.G.E.K.I. (mu3), then WACCA. The server picks the game and
+ * returns 204 when none has art.
+ */
 async function resolveDefaultAvatarUrls(username: string): Promise<string[]> {
-  for (const game of DEFAULT_AVATAR_GAMES) {
-    try {
-      const detail = await apiV2<GameDetailAvatarFields>(`/api/v2/game/${game}/user-detail`, {
-        query: { username },
-      })
-      const urls = gameAvatarUrls(game, detail)
-      if (urls.length > 0) return urls
-    } catch {
-      // No save for this game. Try the next one.
-    }
-  }
-  return []
+  const avatar = await apiSdx<PublicAvatar | undefined>(`/api/sdx/users/${encodeURIComponent(username)}/avatar`)
+  return avatar ? gameAvatarUrls(avatar.game, avatar) : []
 }
 
 /**
@@ -216,9 +200,7 @@ export function PlayerAvatar({
   const infoQuery = useQuery({
     queryKey: ['profile', 'info', cleanUsername],
     queryFn: () =>
-      apiV2<AquaNetUser>('/api/v2/user/user-info', {
-        query: { username: cleanUsername },
-      }),
+      apiSdx<PublicUser>(`/api/sdx/users/${encodeURIComponent(cleanUsername)}`),
     enabled: canQuery && !unboundCard,
     staleTime: 10 * 60_000,
     retry: false,
