@@ -56,6 +56,45 @@ export interface AquaNetUser {
   ghostCard?: Card
   cards?: Card[]
   keychip?: string | null
+  /** `GET /api/sdx/me` extras. */
+  hideCountry?: boolean
+  displayCandidates?: boolean
+  canModifyKeychips?: boolean
+  computedName?: string
+  /** Has an admin-panel role; permissions come from `/api/sdx/admin/me`. */
+  isAdmin?: boolean
+}
+
+/** One of the signed-in user's keychips (`/api/sdx/me/keychips`). */
+export interface Keychip {
+  /** Segatools form, `A63E-01234561337`. */
+  keychipId: string
+  /** Normalized, no dash. */
+  serial: string
+  /** The 11 characters a cabinet sends. */
+  short: string
+}
+
+/** GET /api/sdx/users/{username}: the public part of an account (no email, cards or keychips). */
+export interface PublicUser {
+  username: string
+  displayName: string
+  profilePicture?: string | null
+  profileBio?: string | null
+  profileLocation?: string | null
+  /** Absent when the owner hides it. */
+  country?: string
+  regTime: number
+  /** Not sent by SorutoDX; the profile header shows it only if present. */
+  region?: string
+}
+
+/** GET /api/sdx/users/{username}/avatar: game art for the default avatar (204 when none). */
+export interface PublicAvatar {
+  game: string
+  iconId?: number
+  characterId?: number
+  cardId?: number
 }
 
 export interface OAuthLinkedAccount {
@@ -82,6 +121,7 @@ export interface BotBindingInfo {
 
 export interface CardSummaryGame {
   name: string
+  /** Missing on another player's /api/sdx/users/{username}/games when their stats are not public. */
   rating: number
   lastLogin: string
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Crown, Flame, Inbox, LogOut, Plus, Save, Trash2, Trophy, UserPlus, Users, X } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type {
   Chu3TeamDetail,
   Chu3TeamRankEntry,
@@ -103,33 +103,37 @@ export function TeamCirclePage({
 
   const chu3DetailQuery = useQuery({
     queryKey: ['chu3', 'team-detail'],
-    queryFn: () => apiV2<Chu3TeamDetail>('/api/v2/game/chu3/team-detail'),
+    // 204 (not in a team) becomes null.
+    queryFn: async () => (await apiSdx<Chu3TeamDetail | undefined>('/api/sdx/game/chu3/team')) ?? null,
     enabled: isChu3,
   })
   const chu3ReqQuery = useQuery({
     queryKey: ['chu3', 'team-requests'],
-    queryFn: () => apiV2<Chu3TeamRequestBox>('/api/v2/game/chu3/team-requests'),
+    queryFn: () => apiSdx<Chu3TeamRequestBox>('/api/sdx/game/chu3/team/requests'),
     enabled: isChu3,
   })
   const chu3RankQuery = useQuery({
     queryKey: ['chu3', 'team-ranking'],
-    queryFn: () => apiV2<Chu3TeamRankEntry[]>('/api/v2/game/chu3/team-ranking', { query: { limit: 20 } }),
+    queryFn: async () =>
+      (await apiSdx<{ items: Chu3TeamRankEntry[] }>('/api/sdx/game/chu3/teams', { query: { limit: 20 } })).items,
     enabled: isChu3,
   })
 
   const mai2DetailQuery = useQuery({
     queryKey: ['mai2', 'circle-detail'],
-    queryFn: () => apiV2<Mai2CircleDetail>('/api/v2/game/mai2/circle-detail'),
+    // 204 (not in a circle) becomes null.
+    queryFn: async () => (await apiSdx<Mai2CircleDetail | undefined>('/api/sdx/game/mai2/circle')) ?? null,
     enabled: !isChu3,
   })
   const mai2ReqQuery = useQuery({
     queryKey: ['mai2', 'circle-requests'],
-    queryFn: () => apiV2<Mai2CircleRequestBox>('/api/v2/game/mai2/circle-requests'),
+    queryFn: () => apiSdx<Mai2CircleRequestBox>('/api/sdx/game/mai2/circle/requests'),
     enabled: !isChu3,
   })
   const mai2RankQuery = useQuery({
     queryKey: ['mai2', 'circle-ranking'],
-    queryFn: () => apiV2<Mai2CircleRankEntry[]>('/api/v2/game/mai2/circle-ranking', { query: { limit: 20 } }),
+    queryFn: async () =>
+      (await apiSdx<{ items: Mai2CircleRankEntry[] }>('/api/sdx/game/mai2/circles', { query: { limit: 20 } })).items,
     enabled: !isChu3,
   })
 
@@ -154,14 +158,17 @@ export function TeamCirclePage({
       isChu3
         ? createTeamId.trim()
           ? // Chusan.kt team-set: create the team under a chosen teamId (old frontend's team settings).
-            apiV2('/api/v2/game/chu3/team-set', {
-              query: { teamId: Number(createTeamId), teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
+            apiSdx('/api/sdx/game/chu3/team', {
+              method: 'PUT',
+              body: { teamId: Number(createTeamId), teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
             })
-          : apiV2('/api/v2/game/chu3/team-create', {
-              query: { teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
+          : apiSdx('/api/sdx/game/chu3/teams', {
+              method: 'POST',
+              body: { teamName: createName.trim(), emblemId: Number(createEmblem) || 1 },
             })
-        : apiV2('/api/v2/game/mai2/circle-create', {
-            query: { circleName: createName.trim() },
+        : apiSdx('/api/sdx/game/mai2/circles', {
+            method: 'POST',
+            body: { circleName: createName.trim() },
           }),
     onSuccess: () => {
       invalidateAll()
@@ -175,11 +182,13 @@ export function TeamCirclePage({
   const updateMut = useMutation({
     mutationFn: () =>
       isChu3
-        ? apiV2('/api/v2/game/chu3/team-update', {
-            query: { teamName: editName.trim(), emblemId: Number(editEmblem) || 1 },
+        ? apiSdx('/api/sdx/game/chu3/team', {
+            method: 'PATCH',
+            body: { teamName: editName.trim(), emblemId: Number(editEmblem) || 1 },
           })
-        : apiV2('/api/v2/game/mai2/circle-update', {
-            query: { circleName: editName.trim() },
+        : apiSdx('/api/sdx/game/mai2/circle', {
+            method: 'PATCH',
+            body: { circleName: editName.trim() },
           }),
     onSuccess: () => {
       invalidateAll()
@@ -190,8 +199,9 @@ export function TeamCirclePage({
 
   const classMut = useMutation({
     mutationFn: (cls: number) =>
-      apiV2<Mai2CircleDetail>('/api/v2/game/mai2/circle-class-set', {
-        query: { circleClass: cls },
+      apiSdx<Mai2CircleDetail>('/api/sdx/game/mai2/circle/class', {
+        method: 'PUT',
+        body: { circleClass: cls },
       }),
     onSuccess: () => {
       invalidateAll()
@@ -203,8 +213,8 @@ export function TeamCirclePage({
   const joinMut = useMutation({
     mutationFn: (id: number) =>
       isChu3
-        ? apiV2('/api/v2/game/chu3/team-join', { query: { teamId: id } })
-        : apiV2('/api/v2/game/mai2/circle-join', { query: { circleId: id } }),
+        ? apiSdx(`/api/sdx/game/chu3/teams/${id}/join`, { method: 'POST' })
+        : apiSdx(`/api/sdx/game/mai2/circles/${id}/join`, { method: 'POST' }),
     onSuccess: () => {
       invalidateAll()
       setJoinId('')
@@ -215,9 +225,7 @@ export function TeamCirclePage({
 
   const approveMut = useMutation({
     mutationFn: (requestId: number) =>
-      apiV2(`/api/v2/game/${game}/${isChu3 ? 'team' : 'circle'}-request-approve`, {
-        query: { requestId },
-      }),
+      apiSdx(`/api/sdx/game/${game}/${isChu3 ? 'team' : 'circle'}/requests/${requestId}/approve`, { method: 'POST' }),
     onSuccess: () => {
       invalidateAll()
       toast.success(bi('已通过申请', 'Request approved'))
@@ -227,9 +235,7 @@ export function TeamCirclePage({
 
   const rejectMut = useMutation({
     mutationFn: (requestId: number) =>
-      apiV2(`/api/v2/game/${game}/${isChu3 ? 'team' : 'circle'}-request-reject`, {
-        query: { requestId },
-      }),
+      apiSdx(`/api/sdx/game/${game}/${isChu3 ? 'team' : 'circle'}/requests/${requestId}/reject`, { method: 'POST' }),
     onSuccess: () => {
       invalidateAll()
       toast.success(bi('已拒绝申请', 'Request rejected'))
@@ -239,7 +245,7 @@ export function TeamCirclePage({
 
   const cancelReqMut = useMutation({
     mutationFn: () =>
-      apiV2(`/api/v2/game/${game}/${isChu3 ? 'team' : 'circle'}-request-cancel`),
+      apiSdx(`/api/sdx/game/${game}/${isChu3 ? 'team' : 'circle'}/requests/mine`, { method: 'DELETE' }),
     onSuccess: () => {
       invalidateAll()
       toast.success(bi('已取消申请', 'Request cancelled'))
@@ -249,7 +255,9 @@ export function TeamCirclePage({
 
   const leaveOrDisbandMut = useMutation({
     mutationFn: (mode: 'leave' | 'disband') =>
-      apiV2(`/api/v2/game/${game}/${isChu3 ? 'team' : 'circle'}-${mode}`),
+      mode === 'leave'
+        ? apiSdx(`/api/sdx/game/${game}/${isChu3 ? 'team' : 'circle'}/leave`, { method: 'POST' })
+        : apiSdx(`/api/sdx/game/${game}/${isChu3 ? 'team' : 'circle'}`, { method: 'DELETE' }),
     onSuccess: () => {
       invalidateAll()
       setConfirmAction(null)

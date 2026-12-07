@@ -6,8 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar, Eye, EyeOff, Flag, Globe, MapPin, Palette, Pencil, UserMinus, UserPlus } from 'lucide-react'
 import { apiSdx, apiV2, ApiError } from '@/api/client'
 import type {
-  AquaNetUser,
   CardSummary,
+  PublicUser,
   ModerationKind,
   ReportResponse,
 } from '@/api/types'
@@ -64,8 +64,7 @@ export function UserProfilePage() {
   const profileQuery = useQuery({
     queryKey: ['profile', 'info', username],
     queryFn: () =>
-      apiV2<AquaNetUser>('/api/v2/user/user-info', {
-        query: { username },
+      apiSdx<PublicUser>(`/api/sdx/users/${encodeURIComponent(username)}`, {
         noAuth: !isAuthenticated,
       }),
     enabled: Boolean(username),
@@ -74,8 +73,7 @@ export function UserProfilePage() {
   const gamesQuery = useQuery({
     queryKey: ['profile', 'games', username],
     queryFn: () =>
-      apiV2<CardSummary>('/api/v2/card/user-games', {
-        query: { username },
+      apiSdx<CardSummary>(`/api/sdx/users/${encodeURIComponent(username)}/games`, {
         noAuth: !isAuthenticated,
       }),
     enabled: Boolean(username),
@@ -104,18 +102,24 @@ export function UserProfilePage() {
   const custom = useProfileCustomization(username)
 
   const qc = useQueryClient()
-  // Add / remove this player as a rival (old frontend's profile button; Chusan.kt / Maimai2.kt / Ongeki.kt rival/add|remove).
+  // Add / remove this player as a rival (POST / DELETE /api/sdx/game/{game}/rivals).
   const rivalMutation = useMutation({
     mutationFn: async (add: boolean) => {
       if (add) {
-        await apiV2(`/api/v2/game/${currentGame}/rival/add`, { query: { username } })
+        if (currentGame === 'ongeki') {
+          await apiV2(`/api/v2/game/${currentGame}/rival/add`, { query: { username } })
+        } else {
+          await apiSdx(`/api/sdx/game/${currentGame}/rivals`, { method: 'POST', body: { username } })
+        }
         return
       }
       const id = data.summary?.rivalExtId
       if (id == null) throw new Error(bi('找不到Rivals ID', 'Missing rival id'))
-      await apiV2(`/api/v2/game/${currentGame}/rival/remove`, {
-        query: currentGame === 'mai2' ? { rivalId: id } : { rivalExtId: id },
-      })
+      if (currentGame === 'ongeki') {
+        await apiV2(`/api/v2/game/${currentGame}/rival/remove`, { query: { rivalExtId: id } })
+      } else {
+        await apiSdx(`/api/sdx/game/${currentGame}/rivals/${id}`, { method: 'DELETE' })
+      }
     },
     onSuccess: (_r, add) => {
       void qc.invalidateQueries({ queryKey: ['profile', 'game-summary', username, currentGame] })
@@ -132,7 +136,7 @@ export function UserProfilePage() {
         method: 'POST',
         body: {
           kind: reportKind,
-          targetId: String(profileQuery.data?.auId ?? username),
+          targetId: username,
           reason: reportReason.trim(),
           content: profileQuery.data?.displayName ?? username,
         },

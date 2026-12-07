@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Check, Search } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import { Avatar } from '@/components/Avatar'
 import { GameIcon } from '@/components/GameIcon'
 import { Button, Dialog, EmptyState, Input, Pagination, Skeleton, toast } from '@/components/ui'
@@ -211,7 +211,7 @@ export function CharacterAvatarDialog({
       const file = await urlToAvatarFile(choice.url, choice.key)
       const formData = new FormData()
       formData.append('file', file)
-      await apiV2('/api/v2/user/upload-pfp', { formData })
+      await apiSdx('/api/sdx/me/avatar', { method: 'PUT', formData })
     },
     onSuccess: async () => {
       await onUploaded()

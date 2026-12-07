@@ -14,10 +14,11 @@ import {
   Trophy,
   User,
 } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type { GenericGamePlaylog, GenericGameSummary } from '@/api/types'
 import { GAMES, siteConfig, type GameId, type GameMeta } from '@/lib/config'
 import { useUserGames } from '@/lib/useUserGames'
+import { fetchMyKeychips, MY_KEYCHIPS_KEY } from '@/lib/keychips'
 import { difficultyBadgeBackground, useMusicCatalog } from '@/pages/games/shared'
 import { CommunityLinks } from '@/components/CommunityLinks'
 import { useAuth } from '@/lib/auth'
@@ -103,8 +104,8 @@ export function HomePage() {
   const userGamesQuery = useUserGames()
 
   const keychipsQuery = useQuery({
-    queryKey: ['settings', 'keychips'],
-    queryFn: () => apiV2<{ keychips?: string[] }>('/api/v2/user/keychip'),
+    queryKey: MY_KEYCHIPS_KEY,
+    queryFn: fetchMyKeychips,
     enabled: isAuthenticated,
   })
 
@@ -117,9 +118,7 @@ export function HomePage() {
   const primarySummaryQuery = useQuery({
     queryKey: ['game', primaryGame, 'summary', user?.username],
     queryFn: () =>
-      apiV2<GenericGameSummary>(`/api/v2/game/${primaryGame}/user-summary`, {
-        query: { username: user?.username },
-      }),
+      apiSdx<GenericGameSummary>(`/api/sdx/game/${primaryGame}/summary`),
     enabled: Boolean(user?.username) && hasAnySave,
   })
 
@@ -128,7 +127,7 @@ export function HomePage() {
   // The ghost card is the account's virtual card, not one the user tapped in.
   const realCards = (user?.cards ?? []).filter((c) => !c.isGhost)
   const cardCount = realCards.length
-  const keychipCount = keychipsQuery.data?.keychips?.length ?? 0
+  const keychipCount = keychipsQuery.data?.length ?? 0
   const primaryPlays = primarySummaryQuery.data?.plays
 
   const animatedCards = useCountUp(cardCount)

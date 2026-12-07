@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { startRegistration } from '@simplewebauthn/browser'
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser'
 import { Bot, Copy, KeyRound, Link2, Lock, Plus, Trash2, Unlink } from 'lucide-react'
-import { apiV2, ApiError, getToken } from '@/api/client'
+import { apiSdx, ApiError, getToken } from '@/api/client'
 import type { BotBindingInfo, OAuthLinkedAccount, PasskeyCredentialRow } from '@/api/types'
 import { API_HOST, IS_MOCK_DEMO, siteConfig } from '@/lib/config'
 import { useI18n } from '@/lib/i18n'
@@ -18,25 +18,6 @@ import {
   toast,
 } from '@/components/ui'
 
-function extractList<T>(raw: unknown, keys: string[]): T[] {
-  if (Array.isArray(raw)) return raw as T[]
-  if (raw && typeof raw === 'object') {
-    for (const k of keys) {
-      const val = (raw as Record<string, unknown>)[k]
-      if (Array.isArray(val)) return val as T[]
-    }
-  }
-  return []
-}
-
-function unwrapWebAuthnOptions<T>(raw: unknown): T {
-  if (raw && typeof raw === 'object') {
-    if ('options' in raw) return (raw as { options: T }).options
-    if ('optionsJSON' in raw) return (raw as { optionsJSON: T }).optionsJSON
-  }
-  return raw as T
-}
-
 export function SecurityTab() {
   const { bi, t } = useI18n()
   const qc = useQueryClient()
@@ -48,8 +29,8 @@ export function SecurityTab() {
   const providersQuery = useQuery({
     queryKey: ['auth', 'oauth-providers'],
     queryFn: async () => {
-      const res = await apiV2<unknown>('/api/v2/user/oauth/providers', { method: 'GET', noAuth: true })
-      return extractList<string>(res, ['providers'])
+      const res = await apiSdx<{ items: string[] }>('/api/sdx/auth/oauth/providers', { noAuth: true })
+      return res?.items ?? []
     },
     staleTime: 300_000,
     retry: false,
@@ -58,8 +39,8 @@ export function SecurityTab() {
   const oauthAccountsQuery = useQuery({
     queryKey: ['settings', 'oauth-accounts'],
     queryFn: async () => {
-      const res = await apiV2<unknown>('/api/v2/user/oauth/accounts', { method: 'GET' })
-      return extractList<OAuthLinkedAccount>(res, ['accounts', 'linked'])
+      const res = await apiSdx<{ items: OAuthLinkedAccount[] }>('/api/sdx/me/oauth')
+      return res?.items ?? []
     },
     retry: false,
   })
@@ -67,8 +48,8 @@ export function SecurityTab() {
   const passkeysQuery = useQuery({
     queryKey: ['settings', 'passkeys'],
     queryFn: async () => {
-      const res = await apiV2<unknown>('/api/v2/user/passkey/list')
-      return extractList<PasskeyCredentialRow>(res, ['credentials'])
+      const res = await apiSdx<{ items: PasskeyCredentialRow[] }>('/api/sdx/me/passkeys')
+      return res?.items ?? []
     },
     retry: false,
   })
@@ -76,7 +57,7 @@ export function SecurityTab() {
   const botQuery = useQuery({
     queryKey: ['settings', 'bot-binding'],
     queryFn: async () => {
-      const res = await apiV2<{ binding?: BotBindingInfo | null }>('/api/v2/user/bot-binding')
+      const res = await apiSdx<{ binding?: BotBindingInfo | null }>('/api/sdx/me/bot')
       return res?.binding ?? null
     },
     retry: false,
@@ -84,8 +65,9 @@ export function SecurityTab() {
 
   const passwordMutation = useMutation({
     mutationFn: () =>
-      apiV2('/api/v2/user/setting', {
-        form: { key: 'pwHash', value: newPassword },
+      apiSdx('/api/sdx/me/password', {
+        method: 'PUT',
+        body: { newPassword },
       }),
     onSuccess: () => {
       setNewPassword('')
@@ -99,7 +81,7 @@ export function SecurityTab() {
 
   const unlinkOAuthMutation = useMutation({
     mutationFn: (provider: string) =>
-      apiV2('/api/v2/user/oauth/unlink', { query: { provider } }),
+      apiSdx(`/api/sdx/me/oauth/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['settings', 'oauth-accounts'] })
       toast.success(bi('已解绑 OAuth', 'OAuth unlinked'))
@@ -112,12 +94,13 @@ export function SecurityTab() {
   const addPasskeyMutation = useMutation({
     mutationFn: async () => {
       if (IS_MOCK_DEMO) {
-        return apiV2('/api/v2/user/passkey/register/verify', { body: { id: 'mock-new' } })
+        return apiSdx('/api/sdx/me/passkeys', { method: 'POST', body: { credential: { id: 'mock-new' } } })
       }
-      const rawOpts = await apiV2<unknown>('/api/v2/user/passkey/register/options')
-      const optionsJSON = unwrapWebAuthnOptions<PublicKeyCredentialCreationOptionsJSON>(rawOpts)
+      const optionsJSON = await apiSdx<PublicKeyCredentialCreationOptionsJSON>('/api/sdx/me/passkeys/options', {
+        method: 'POST',
+      })
       const attestation = await startRegistration({ optionsJSON })
-      return apiV2('/api/v2/user/passkey/register/verify', { body: attestation })
+      return apiSdx('/api/sdx/me/passkeys', { method: 'POST', body: { credential: attestation } })
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['settings', 'passkeys'] })
@@ -130,7 +113,7 @@ export function SecurityTab() {
 
   const removePasskeyMutation = useMutation({
     mutationFn: (credentialId: string) =>
-      apiV2('/api/v2/user/passkey/remove', { body: { credentialId } }),
+      apiSdx(`/api/sdx/me/passkeys/${encodeURIComponent(credentialId)}`, { method: 'DELETE' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['settings', 'passkeys'] })
       toast.success(bi('通行密钥已移除', 'Passkey removed'))
@@ -142,7 +125,7 @@ export function SecurityTab() {
 
   const botCodeMutation = useMutation({
     mutationFn: () =>
-      apiV2<{ code: string; expiresAt: number }>('/api/v2/user/bot-binding/code'),
+      apiSdx<{ code: string; expiresAt: number }>('/api/sdx/me/bot/code', { method: 'POST' }),
     onSuccess: (res) => {
       setBotCode(res)
       toast.success(bi('绑定码已生成', 'Bind code generated'))
@@ -153,7 +136,7 @@ export function SecurityTab() {
   })
 
   const botUnbindMutation = useMutation({
-    mutationFn: () => apiV2('/api/v2/user/bot-binding/unbind'),
+    mutationFn: () => apiSdx('/api/sdx/me/bot', { method: 'DELETE' }),
     onSuccess: () => {
       setBotCode(null)
       void qc.invalidateQueries({ queryKey: ['settings', 'bot-binding'] })
@@ -180,7 +163,7 @@ export function SecurityTab() {
     const base = (siteConfig.api?.oauthHost || API_HOST || '').replace(/\/$/, '')
     const token = getToken() ?? ''
     window.location.assign(
-      `${base}/api/v2/user/oauth/bind/${encodeURIComponent(provider)}?token=${encodeURIComponent(token)}`,
+      `${base}/api/sdx/auth/oauth/${encodeURIComponent(provider)}/bind?token=${encodeURIComponent(token)}`,
     )
   }
 

@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react'
-import { apiV2, ApiError } from '@/api/client'
+import { apiSdx, ApiError } from '@/api/client'
 import { useI18n } from '@/lib/i18n'
 import { Button, Field, FormAlert, Input, toast } from '@/components/ui'
 import { Turnstile, type TurnstileHandle } from '@/components/Turnstile'
@@ -22,8 +22,9 @@ export function ResetPasswordPage() {
 
   const resetMutation = useMutation({
     mutationFn: () =>
-      apiV2('/api/v2/user/reset-password', {
-        form: { email: email.trim(), turnstile: captcha },
+      apiSdx('/api/sdx/auth/password/forgot', {
+        method: 'POST',
+        body: { email: email.trim(), turnstile: captcha },
         noAuth: true,
       }),
     onSuccess: () => {

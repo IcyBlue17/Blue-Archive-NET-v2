@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, Star, Trophy } from 'lucide-react'
-import { apiV2 } from '@/api/client'
+import { apiSdx } from '@/api/client'
 import type { Chu3FavoriteBox, MusicMeta } from '@/api/types'
 import type { GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
@@ -214,7 +214,7 @@ export function MusicLibraryPanel({
 
   const favQuery = useQuery({
     queryKey: ['chu3', 'favorites'],
-    queryFn: () => apiV2<Chu3FavoriteBox>('/api/v2/game/chu3/favorite/list'),
+    queryFn: () => apiSdx<Chu3FavoriteBox>('/api/sdx/game/chu3/favorites'),
     enabled: canFavorite,
   })
   // Join the ids so an in-place push (same array the cache already holds) still updates the stars.
@@ -223,9 +223,7 @@ export function MusicLibraryPanel({
 
   const favMut = useMutation({
     mutationFn: ({ id, add }: { id: number; add: boolean }) =>
-      apiV2<Chu3FavoriteBox>(`/api/v2/game/chu3/favorite/${add ? 'add' : 'remove'}`, {
-        query: { kind: 1, id },
-      }),
+      apiSdx<Chu3FavoriteBox>(`/api/sdx/game/chu3/favorites/music/${id}`, { method: add ? 'PUT' : 'DELETE' }),
     onSuccess: (data, vars) => {
       qc.setQueryData(['chu3', 'favorites'], {
         ...data,

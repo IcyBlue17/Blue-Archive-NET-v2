@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, apiSdx, apiV2, apiV2Admin, clearStoredToken, getToken, setStoredToken } from '@/api/client'
+import { ApiError, apiSdx, clearStoredToken, getToken, setStoredToken } from '@/api/client'
 import type { AquaNetUser, SdxAdminMe } from '@/api/types'
-import { IS_MOCK_DEMO, siteConfig } from '@/lib/config'
+import { IS_MOCK_DEMO } from '@/lib/config'
 
 interface AuthContextValue {
   token: string | null
@@ -19,8 +19,8 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-// The admin probe costs one or two requests (and a 403 in the console for normal
-// users) on every page load, so remember the answer for this tab and token.
+// GET /me says whether the user has an admin role at all; only then is
+// /admin/me asked for the permissions. Remember the answer for this tab and token.
 const ADMIN_CACHE_KEY = 'ban.adminProbe'
 const ADMIN_CACHE_TTL = 10 * 60_000
 
@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me', token],
-    queryFn: () => apiV2<AquaNetUser>('/api/v2/user/me'),
+    queryFn: () => apiSdx<AquaNetUser>('/api/sdx/me'),
     enabled: Boolean(token),
     staleTime: 60_000,
     retry: false,
@@ -76,30 +76,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     initialData: cachedAdmin?.data,
     initialDataUpdatedAt: cachedAdmin?.at,
-    enabled: Boolean(token && meQuery.data),
+    enabled: Boolean(token && meQuery.data?.isAdmin),
     staleTime: ADMIN_CACHE_TTL,
     retry: false,
   })
 
   async function probeAdmin(): Promise<SdxAdminMe | null> {
-      if (siteConfig.features?.sorutoSdx !== false) {
-        try {
-          return await apiSdx<SdxAdminMe>('/api/sdx/admin/me')
-        } catch (err) {
-          // 401/403 from SorutoDX is a definite "not an admin". Only a missing
-          // endpoint (plain AquaDX, 404) or a network error falls back to v2.
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return null
-        }
-      }
-      try {
-        const res = await apiV2Admin<{ isAdmin: boolean; username: string }>('/api/v2/admin/status')
-        if (res?.isAdmin) {
-          return { auId: meQuery.data?.auId ?? 0, username: res.username, role: 'admin', permissions: ['*'] }
-        }
-      } catch {
-        // not admin
-      }
-      return null
+    try {
+      return await apiSdx<SdxAdminMe>('/api/sdx/admin/me')
+    } catch (err) {
+      // 401/403: a role without admin-panel access.
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return null
+      throw err
+    }
   }
 
   const setToken = useCallback(
@@ -114,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       if (token && !IS_MOCK_DEMO) {
-        await apiV2('/api/v2/user/logout')
+        await apiSdx('/api/sdx/auth/logout', { method: 'POST' })
       }
     } catch {
       // ignore
@@ -133,29 +122,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await qc.invalidateQueries({ queryKey: ['auth', 'me'] })
   }, [qc])
 
+  const admin = meQuery.data?.isAdmin ? (adminQuery.data ?? null) : null
+
   const hasPermission = useCallback(
     (perm: string) => {
-      const perms = adminQuery.data?.permissions
+      const perms = admin?.permissions
       if (!perms) return false
       return perms.includes('*') || perms.includes(perm)
     },
-    [adminQuery.data],
+    [admin],
   )
 
   const value = useMemo<AuthContextValue>(
     () => ({
       token,
       user: meQuery.data ?? null,
-      admin: adminQuery.data ?? null,
+      admin,
       isAuthenticated: Boolean(token && meQuery.data),
-      isAdmin: Boolean(adminQuery.data),
+      isAdmin: Boolean(admin),
       isLoading: Boolean(token) && meQuery.isLoading,
       setToken,
       logout,
       refetchMe,
       hasPermission,
     }),
-    [token, meQuery.data, meQuery.isLoading, adminQuery.data, setToken, logout, refetchMe, hasPermission],
+    [token, meQuery.data, meQuery.isLoading, admin, setToken, logout, refetchMe, hasPermission],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
