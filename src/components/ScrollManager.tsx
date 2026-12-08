@@ -26,9 +26,13 @@ export function ScrollManager() {
 
   useLayoutEffect(() => {
     currentKey = key
-    const pathChanged = lastPath.current !== null && lastPath.current !== pathname
+    const firstMount = lastPath.current === null
+    const pathChanged = !firstMount && lastPath.current !== pathname
     lastPath.current = pathname
-    if (!pathChanged) return
+    // A fresh mount after Back from an auth page (which lives outside this
+    // shell) still has a saved offset for this entry; a cold page load has none.
+    const returning = firstMount && navType === 'POP' && positions.has(key)
+    if (!pathChanged && !returning) return
 
     const y = navType === 'POP' ? positions.get(key) : undefined
     if (y == null) {
