@@ -6,6 +6,7 @@ import { apiStatic } from '@/api/client'
 import type { MusicMeta, TrendEntry } from '@/api/types'
 import { GAMES, GAME_MAP, type GameId } from '@/lib/config'
 import { cn } from '@/lib/cn'
+import { useSlidingIndicator } from '@/lib/slidingIndicator'
 import { fmtNumber, fmtRating, levelLabel } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { musicJacketUrls } from '@/lib/collectibleAssets'
@@ -221,13 +222,23 @@ export function GameSwitcher({
   className?: string
 }) {
   const list = allowedGames ? GAMES.filter((g) => allowedGames.includes(g.id)) : GAMES
+  const listRef = useRef<HTMLDivElement>(null)
+  const indicatorRef = useRef<HTMLSpanElement>(null)
+  // Switching game opens a new page (a new switcher), so remember the spot to slide from.
+  useSlidingIndicator(listRef, indicatorRef, '[aria-pressed="true"]', [value, list.length], 'game-switcher')
   return (
     <div
+      ref={listRef}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1 overflow-x-auto scrollbar-none',
+        'relative inline-flex max-w-full items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1 overflow-x-auto scrollbar-none',
         className,
       )}
     >
+      <span
+        ref={indicatorRef}
+        aria-hidden
+        className="pointer-events-none absolute left-0 top-1 bottom-1 rounded-md bg-surface opacity-0 shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none dark:bg-surface-elevated"
+      />
       {list.map((g) => {
         const active = g.id === value
         return (
@@ -237,10 +248,8 @@ export function GameSwitcher({
             aria-pressed={active}
             onClick={() => onChange(g.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer',
-              active
-                ? 'bg-surface text-fg shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-fg-muted hover:text-fg',
+              'relative z-[1] inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer',
+              active ? 'text-fg' : 'text-fg-muted hover:text-fg',
             )}
           >
             <GameIcon game={g.id} size={16} />

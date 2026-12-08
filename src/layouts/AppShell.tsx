@@ -25,6 +25,7 @@ import { useAuth } from '@/lib/auth'
 import { useStaggerReveal } from '@/lib/motion'
 import { useModalLayer, usePresence, useScrollLock } from '@/lib/overlay'
 import { ScrollManager } from '@/components/ScrollManager'
+import { preloadOn } from '@/lib/lazy'
 import { useUserGames } from '@/lib/useUserGames'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { getMockBridge } from '@/mock/bridge'
@@ -55,6 +56,7 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
       to={item.to}
       end={item.end}
       onClick={onNavigate}
+      {...preloadOn(item.to)}
       title={item.hint}
       className={({ isActive }) =>
         cn(
@@ -126,6 +128,7 @@ function GameNavGroup({
       >
         <Link
           to={item.to}
+          {...preloadOn(item.to)}
           onClick={() => {
             if (!open) onToggle()
             onNavigate?.()
@@ -166,6 +169,7 @@ function GameNavGroup({
             <Link
               key={sec.id}
               to={gameSectionPath(item.game, sec.id)}
+              {...preloadOn(gameSectionPath(item.game, sec.id))}
               onClick={onNavigate}
               aria-current={activeSection === sec.id ? 'page' : undefined}
               className={cn(
@@ -386,6 +390,7 @@ export function AppShell() {
               <div className="ml-1 flex items-center gap-1 pl-2 border-l border-border">
                 <Link
                   to={`/u/${encodeURIComponent(user.username)}`}
+                  {...preloadOn(`/u/${encodeURIComponent(user.username)}`)}
                   aria-label={`${t('nav.profile')}: ${user.displayName}`}
                   className="inline-flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-fg hover:bg-surface-subtle transition-colors"
                 >

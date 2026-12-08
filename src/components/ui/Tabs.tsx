@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { useSlidingIndicator } from '@/lib/slidingIndicator'
 
 interface TabsContextValue {
   value: string
@@ -31,38 +32,7 @@ export function TabList({ className, children }: { className?: string; children:
   const ref = useRef<HTMLDivElement>(null)
   const [fade, setFade] = useState({ left: false, right: false })
   const indicatorRef = useRef<HTMLSpanElement>(null)
-  const placed = useRef(false)
-
-  // One indicator slides between tabs instead of each tab toggling its own
-  // underline / background. Positioned before paint so it never flashes at 0.
-  useLayoutEffect(() => {
-    const list = ref.current
-    const bar = indicatorRef.current
-    if (!list || !bar) return
-    const place = () => {
-      const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-      if (!tab || tab.offsetWidth === 0) {
-        bar.style.opacity = '0'
-        placed.current = false
-        return
-      }
-      // Jump into place the first time (and after a hidden → shown switch), slide afterwards.
-      if (!placed.current) bar.style.transition = 'none'
-      bar.style.opacity = '1'
-      bar.style.width = `${tab.offsetWidth}px`
-      bar.style.transform = `translateX(${tab.offsetLeft}px)`
-      if (!placed.current) {
-        void bar.offsetWidth
-        bar.style.transition = ''
-        placed.current = true
-      }
-    }
-    place()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null
-    ro?.observe(list)
-    for (const t of list.querySelectorAll('[role="tab"]')) ro?.observe(t)
-    return () => ro?.disconnect()
-  }, [ctx.value, children])
+  useSlidingIndicator(ref, indicatorRef, '[role="tab"][aria-selected="true"]', [ctx.value, children])
 
   // Show edge fades when tabs overflow, so phones can tell there is more to scroll to.
   useEffect(() => {
