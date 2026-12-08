@@ -15,6 +15,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { preloadOn } from '@/lib/lazy'
 import { useAuth } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { Badge, EmptyState, PageSkeleton } from '@/components/ui'
@@ -67,6 +68,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
               key={tab.to}
               to={tab.to}
               end={tab.end}
+              {...preloadOn(tab.to)}
               className={({ isActive }) =>
                 cn(
                   'inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2 -mb-px border-b-2 text-xs font-medium transition-colors',

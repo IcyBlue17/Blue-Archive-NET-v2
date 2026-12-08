@@ -60,7 +60,7 @@ const EChartImpl = lazy(() => import('./EChartImpl'))
 /** ECharts (loaded on first use, in its own chunk) with the site's defaults. */
 export function EChart(props: EChartProps) {
   return (
-    <Suspense fallback={<div style={{ height: props.height }} className="animate-pulse rounded-lg bg-surface-subtle" />}>
+    <Suspense fallback={<div style={{ height: props.height }} className="skeleton-shimmer rounded-lg" />}>
       <EChartImpl {...props} />
     </Suspense>
   )

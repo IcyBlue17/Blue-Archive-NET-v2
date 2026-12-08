@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { siteConfig } from './config'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -48,15 +49,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(() => {
     const setTheme = (mode: ThemeMode) => {
-      setThemeState(mode)
       window.localStorage.setItem(STORAGE_KEY, mode)
+      const nextResolved = mode === 'system' ? systemTheme : mode
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      // Crossfade the whole page instead of every surface snapping to the new colours.
+      if (nextResolved !== resolved && doc.startViewTransition && !reduced) {
+        doc.startViewTransition(() => {
+          flushSync(() => setThemeState(mode))
+          document.documentElement.classList.toggle('dark', nextResolved === 'dark')
+          document.documentElement.style.colorScheme = nextResolved
+        })
+        return
+      }
+      setThemeState(mode)
     }
     const cycleTheme = () => {
       const next: ThemeMode = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light'
       setTheme(next)
     }
     return { theme, resolved, setTheme, cycleTheme }
-  }, [theme, resolved])
+  }, [theme, resolved, systemTheme])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

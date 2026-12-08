@@ -193,3 +193,71 @@
     height: 100%;
   }
 }
+
+/* ── Motion ──────────────────────────────────────────────────────────────
+   Overlays animate in on mount and out while `data-state="closed"` (the
+   component stays mounted for the exit, see usePresence). Page entrances use
+   fill-mode `backwards` so no transform is left behind once they finish:
+   a leftover transform would break `position: fixed` children. */
+@keyframes overlay-in { from { opacity: 0; } }
+@keyframes overlay-out { to { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@keyframes slide-in-right { from { transform: translateX(100%); } }
+@keyframes slide-out-right { to { transform: translateX(100%); } }
+@keyframes slide-in-left { from { transform: translateX(-100%); } }
+@keyframes slide-out-left { to { transform: translateX(-100%); } }
+@keyframes slide-in-up { from { transform: translateY(100%); } }
+@keyframes slide-out-down { to { transform: translateY(100%); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.anim-overlay { animation: overlay-in 180ms ease-out; }
+.anim-overlay[data-state='closed'] { animation: overlay-out 160ms ease-in forwards; }
+.anim-pop { animation: pop-in 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.anim-pop[data-state='closed'] { animation: pop-out 140ms ease-in forwards; }
+.anim-sheet { animation: slide-in-right 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+.anim-sheet[data-state='closed'] { animation: slide-out-right 180ms ease-in forwards; }
+.anim-drawer { animation: slide-in-left 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.anim-drawer[data-state='closed'] { animation: slide-out-left 180ms ease-in forwards; }
+/* Phones: dialogs rise from the bottom edge like a native sheet. */
+@media (max-width: 639px) {
+  .anim-pop.dialog-mobile-sheet { animation: slide-in-up 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .anim-pop.dialog-mobile-sheet[data-state='closed'] { animation: slide-out-down 180ms ease-in forwards; }
+}
+.anim-page { animation: page-in 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+.skeleton-shimmer {
+  background-color: var(--surface-subtle);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--fg) 5%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Theme switch crossfade (View Transitions API, where supported). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-overlay,
+  .anim-pop,
+  .anim-sheet,
+  .anim-drawer,
+  .anim-page,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

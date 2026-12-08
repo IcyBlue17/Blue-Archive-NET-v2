@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- the chunk-error helpers belong with the boundary */
-import { Fragment, Suspense, useEffect, useRef, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import * as Sentry from '@sentry/react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
@@ -125,7 +125,9 @@ export function RouteBoundary({
       }}
     >
       <Suspense fallback={<PageSkeleton />}>
-        <Fragment key={key}>{children}</Fragment>
+        <div key={key} className="anim-page">
+          {children}
+        </div>
       </Suspense>
     </Sentry.ErrorBoundary>
   )

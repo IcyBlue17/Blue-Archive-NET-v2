@@ -9,7 +9,7 @@ import { Toaster } from '@/components/ui'
 import { AppShell } from '@/layouts/AppShell'
 import { AuthShell } from '@/layouts/AuthShell'
 import { Suspense } from 'react'
-import { lazyNamed } from '@/lib/lazy'
+import { lazyNamed, registerRoutePreload } from '@/lib/lazy'
 import { PageSkeleton } from '@/components/ui'
 import {
   ChangePasswordPage,
@@ -53,6 +53,38 @@ const AdminModerationPage = lazyNamed(() => import('@/pages/admin/AdminModeratio
 const AdminRolesPage = lazyNamed(() => import('@/pages/admin/AdminRolesPage'), 'AdminRolesPage')
 const AdminAuditPage = lazyNamed(() => import('@/pages/admin/AdminAuditPage'), 'AdminAuditPage')
 const AdminLegacyPage = lazyNamed(() => import('@/pages/admin/AdminLegacyPage'), 'AdminLegacyPage')
+
+// Which chunks each path needs, so sidebar links can start the download on hover.
+registerRoutePreload('/cards', CardsPage)
+registerRoutePreload('/arcades', MyArcadesPage)
+registerRoutePreload('/arcades/:id', ArcadePublicPage)
+registerRoutePreload('/u/:username/*', UserProfilePage)
+registerRoutePreload('/settings/*', SettingsPage)
+registerRoutePreload('/transfer', SettingsPage)
+registerRoutePreload('/setup', SetupPage)
+registerRoutePreload('/rankings', RankingPage)
+registerRoutePreload('/ranking/:game', RankingPage)
+registerRoutePreload('/games/:game/*', GameDashboardPage)
+registerRoutePreload('/collectibles/*', CollectiblesPage)
+registerRoutePreload('/favorites', Chu3FavoritesPage)
+registerRoutePreload('/friends/*', FriendsPage)
+registerRoutePreload('/team', TeamCirclePage)
+registerRoutePreload('/circle/:game', TeamCirclePage)
+registerRoutePreload('/rank/mai2', Mai2RankPage)
+registerRoutePreload('/on9-story', On9StoryPage)
+registerRoutePreload('/pictures', MaiPhotoPage)
+registerRoutePreload('/admin', AdminLayout, AdminOverviewPage)
+registerRoutePreload('/admin/users', AdminLayout, AdminUsersPage)
+registerRoutePreload('/admin/users/:auId', AdminLayout, AdminUserDetailPage)
+registerRoutePreload('/admin/cards', AdminLayout, AdminCardsPage)
+registerRoutePreload('/admin/sessions', AdminLayout, AdminSessionsPage)
+registerRoutePreload('/admin/keychips', AdminLayout, AdminSessionsPage)
+registerRoutePreload('/admin/arcades', AdminLayout, AdminArcadesPage)
+registerRoutePreload('/admin/billing', AdminLayout, AdminBillingPage)
+registerRoutePreload('/admin/moderation', AdminLayout, AdminModerationPage)
+registerRoutePreload('/admin/roles', AdminLayout, AdminRolesPage)
+registerRoutePreload('/admin/audit', AdminLayout, AdminAuditPage)
+registerRoutePreload('/admin/:legacy', AdminLayout, AdminLegacyPage)
 
 export function App() {
   return (

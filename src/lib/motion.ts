@@ -1,22 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DependencyList, type RefObject } from 'react'
 import gsap from 'gsap'
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+import { prefersReducedMotion } from './overlay'
 
 /**
- * Subtle fade + 8px rise on mount, automatically cleaned up with gsap.context().
+ * Subtle fade + rise when `deps` change (e.g. data finished loading or the
+ * game switched in place). The first mount is skipped: the route boundary
+ * already plays the page entrance, and doing both made pages fade in twice.
  */
 export function usePageEnter(
   ref: RefObject<HTMLElement | null>,
   deps: DependencyList = [],
 ): void {
+  const mounted = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current
+    if (!mounted.current) {
+      mounted.current = true
+      return
+    }
     if (!el || prefersReducedMotion()) return
 
     // fromTo with explicit end values: a tween cut short by a fast re-render can

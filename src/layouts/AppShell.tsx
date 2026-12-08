@@ -1,8 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { RouteBoundary } from '@/components/ErrorBoundary'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import gsap from 'gsap'
 import {
   ArrowLeftRight,
   ChevronRight,
@@ -24,6 +23,9 @@ import { NO_SAVE_SECTIONS, gameSectionPath, getGameSections, parseGameSection } 
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/lib/auth'
 import { useStaggerReveal } from '@/lib/motion'
+import { useModalLayer, usePresence, useScrollLock } from '@/lib/overlay'
+import { ScrollManager } from '@/components/ScrollManager'
+import { preloadOn } from '@/lib/lazy'
 import { useUserGames } from '@/lib/useUserGames'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { getMockBridge } from '@/mock/bridge'
@@ -54,6 +56,7 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
       to={item.to}
       end={item.end}
       onClick={onNavigate}
+      {...preloadOn(item.to)}
       title={item.hint}
       className={({ isActive }) =>
         cn(
@@ -125,6 +128,7 @@ function GameNavGroup({
       >
         <Link
           to={item.to}
+          {...preloadOn(item.to)}
           onClick={() => {
             if (!open) onToggle()
             onNavigate?.()
@@ -152,12 +156,20 @@ function GameNavGroup({
           <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} />
         </button>
       </div>
-      {open ? (
-        <div id={subId} className="ml-[18px] mt-0.5 mb-1 space-y-0.5 border-l border-border pl-2">
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        )}
+        inert={!open}
+      >
+        <div id={subId} className="min-h-0 overflow-hidden">
+        <div className="ml-[18px] mt-0.5 mb-1 space-y-0.5 border-l border-border pl-2">
           {sections.map((sec) => (
             <Link
               key={sec.id}
               to={gameSectionPath(item.game, sec.id)}
+              {...preloadOn(gameSectionPath(item.game, sec.id))}
               onClick={onNavigate}
               aria-current={activeSection === sec.id ? 'page' : undefined}
               className={cn(
@@ -172,7 +184,8 @@ function GameNavGroup({
             </Link>
           ))}
         </div>
-      ) : null}
+        </div>
+      </div>
     </div>
   )
 }
@@ -199,22 +212,13 @@ export function AppShell() {
 
   useStaggerReveal(sidebarRef, '[data-nav-section]', [])
 
-  useLayoutEffect(() => {
-    if (!mobileOpen) return
-    const el = drawerRef.current
-    if (!el) return
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return
-    }
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        el,
-        { x: -24, opacity: 0 },
-        { x: 0, opacity: 1, duration: 0.2, ease: 'power2.out', overwrite: true, clearProps: 'transform,opacity' },
-      )
-    }, drawerRef)
-    return () => ctx.revert()
-  }, [mobileOpen])
+  const drawer = usePresence(mobileOpen, 180)
+  useScrollLock(mobileOpen)
+  useModalLayer(mobileOpen, drawerRef, () => setMobileOpen(false))
+  // Back / Forward (or any navigation not started from the menu) closes it too.
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [location.pathname])
 
   const mainNav: NavItem[] = [
     { to: '/', label: t('nav.overview'), icon: <LayoutDashboard className="h-3.5 w-3.5" />, end: true },
@@ -309,6 +313,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-bg text-fg flex">
+      <ScrollManager />
       <a href="#main" className="skip-link">
         {bi('跳到主要内容', 'Skip to content')}
       </a>
@@ -321,9 +326,13 @@ export function AppShell() {
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileOpen ? (
+      {drawer.mounted ? (
         <div
-          className="fixed inset-0 z-50 flex lg:hidden bg-black/50 backdrop-blur-[2px]"
+          data-state={drawer.closing ? 'closed' : 'open'}
+          className={cn(
+            'anim-overlay fixed inset-0 z-50 flex lg:hidden bg-black/50 backdrop-blur-[2px]',
+            drawer.closing && 'pointer-events-none',
+          )}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setMobileOpen(false)
           }}
@@ -333,10 +342,9 @@ export function AppShell() {
             role="dialog"
             aria-modal="true"
             aria-label={bi('导航菜单', 'Navigation menu')}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setMobileOpen(false)
-            }}
-            className="w-72 max-w-[85vw] bg-surface border-r border-border h-full"
+            tabIndex={-1}
+            data-state={drawer.closing ? 'closed' : 'open'}
+            className="anim-drawer w-72 max-w-[85vw] bg-surface border-r border-border h-full shadow-2xl outline-none"
           >
             {sidebarContent(() => setMobileOpen(false))}
           </aside>
@@ -382,6 +390,7 @@ export function AppShell() {
               <div className="ml-1 flex items-center gap-1 pl-2 border-l border-border">
                 <Link
                   to={`/u/${encodeURIComponent(user.username)}`}
+                  {...preloadOn(`/u/${encodeURIComponent(user.username)}`)}
                   aria-label={`${t('nav.profile')}: ${user.displayName}`}
                   className="inline-flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-fg hover:bg-surface-subtle transition-colors"
                 >
