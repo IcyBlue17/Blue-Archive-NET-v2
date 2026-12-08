@@ -625,7 +625,7 @@ export function CollectiblesPage({
     setModalRarityFilter('ALL')
     setShowCustomId(false)
 
-    let currentVal = 0
+    let currentVal: number
     if (target.kind === 'field') {
       currentVal = Number(mergedUser[target.field] ?? 0) || 0
     } else if (target.kind === 'mai2CharaSlot') {

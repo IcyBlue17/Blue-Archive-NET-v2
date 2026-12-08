@@ -12,7 +12,7 @@ export function usePageTitle() {
 
   useEffect(() => {
     const seg = pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s))
-    let page = ''
+    let page: string
     const [a, b] = seg
     if (!a) page = t('nav.overview')
     else if (a === 'games' && isGameId(b)) page = GAME_MAP[b].name

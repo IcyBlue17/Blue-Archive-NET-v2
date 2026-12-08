@@ -38,7 +38,7 @@ jobs:
         if: env.HAS_CLAUDE_AUTH != 'true'
         run: echo "::notice::未配置 CLAUDE_CODE_OAUTH_TOKEN 或 ANTHROPIC_API_KEY，跳过 Claude 审查。"
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: env.HAS_CLAUDE_AUTH == 'true'
         with:
           fetch-depth: 1
