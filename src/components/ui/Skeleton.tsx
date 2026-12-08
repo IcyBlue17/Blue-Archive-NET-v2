@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn'
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-surface-subtle', className)} />
+  return <div className={cn('skeleton-shimmer rounded-md', className)} />
 }
 
 export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
@@ -20,7 +20,7 @@ export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
 
 export function PageSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy="true" aria-live="polite">
       <div className="flex items-center justify-between pb-4 border-b border-border">
         <Skeleton className="h-6 w-40" />
         <Skeleton className="h-8 w-24" />

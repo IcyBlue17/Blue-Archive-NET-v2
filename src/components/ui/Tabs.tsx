@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
 interface TabsContextValue {
@@ -30,6 +30,39 @@ export function TabList({ className, children }: { className?: string; children:
   if (!ctx) throw new Error('TabList must be used inside Tabs')
   const ref = useRef<HTMLDivElement>(null)
   const [fade, setFade] = useState({ left: false, right: false })
+  const indicatorRef = useRef<HTMLSpanElement>(null)
+  const placed = useRef(false)
+
+  // One indicator slides between tabs instead of each tab toggling its own
+  // underline / background. Positioned before paint so it never flashes at 0.
+  useLayoutEffect(() => {
+    const list = ref.current
+    const bar = indicatorRef.current
+    if (!list || !bar) return
+    const place = () => {
+      const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      if (!tab || tab.offsetWidth === 0) {
+        bar.style.opacity = '0'
+        placed.current = false
+        return
+      }
+      // Jump into place the first time (and after a hidden → shown switch), slide afterwards.
+      if (!placed.current) bar.style.transition = 'none'
+      bar.style.opacity = '1'
+      bar.style.width = `${tab.offsetWidth}px`
+      bar.style.transform = `translateX(${tab.offsetLeft}px)`
+      if (!placed.current) {
+        void bar.offsetWidth
+        bar.style.transition = ''
+        placed.current = true
+      }
+    }
+    place()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null
+    ro?.observe(list)
+    for (const t of list.querySelectorAll('[role="tab"]')) ro?.observe(t)
+    return () => ro?.disconnect()
+  }, [ctx.value, children])
 
   // Show edge fades when tabs overflow, so phones can tell there is more to scroll to.
   useEffect(() => {
@@ -71,11 +104,21 @@ export function TabList({ className, children }: { className?: string; children:
         className={cn(
           'scrollbar-none',
           ctx.variant === 'underline'
-            ? 'flex items-center gap-1 border-b border-border overflow-x-auto'
-            : 'inline-flex max-w-full items-center gap-1 rounded-lg bg-surface-subtle p-1 border border-border overflow-x-auto',
+            ? 'relative flex items-center gap-1 border-b border-border overflow-x-auto'
+            : 'relative inline-flex max-w-full items-center gap-1 rounded-lg bg-surface-subtle p-1 border border-border overflow-x-auto',
           className,
         )}
       >
+        <span
+          ref={indicatorRef}
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute left-0 opacity-0 transition-[transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+            ctx.variant === 'underline'
+              ? 'bottom-0 h-0.5 rounded-full bg-fg'
+              : 'top-1 bottom-1 rounded-md bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:bg-surface-elevated',
+          )}
+        />
         {children}
       </div>
       {fade.left ? (
@@ -115,19 +158,19 @@ export function Tab({ value, className, children, badge }: TabProps) {
       tabIndex={active ? 0 : -1}
       onClick={() => ctx.onChange(value)}
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium transition-colors cursor-pointer',
+        'relative z-[1] inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium transition-colors cursor-pointer',
         ctx.variant === 'underline'
           ? cn(
               'px-3 py-2 -mb-px border-b-2',
               active
-                ? 'border-fg text-fg'
+                ? 'border-transparent text-fg'
                 : 'border-transparent text-fg-muted hover:text-fg hover:border-border-strong',
             )
           : cn(
               'px-2.5 py-1 rounded-md',
               active
-                ? 'bg-surface text-fg shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-fg-muted hover:text-fg',
+                ? 'text-fg'
+                : 'text-fg-muted hover:text-fg hover:bg-surface/50',
             ),
         className,
       )}
@@ -147,7 +190,7 @@ export function TabPanel({ value, className, children }: { value: string; classN
   if (!ctx) throw new Error('TabPanel must be used inside Tabs')
   if (ctx.value !== value) return null
   return (
-    <div role="tabpanel" className={cn('pt-4', className)}>
+    <div role="tabpanel" className={cn('anim-page pt-4', className)}>
       {children}
     </div>
   )
