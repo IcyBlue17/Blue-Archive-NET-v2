@@ -426,10 +426,6 @@ export function chu3CollectibleHasImage(field: string): boolean {
   return !CHU3_TROPHY_FIELDS.has(field)
 }
 
-export function chu3IsWidePreview(field: string): boolean {
-  return field === 'nameplateId' || field === 'stageId' || CHU3_TROPHY_FIELDS.has(field)
-}
-
 export function chu3CollectibleImageUrl(
   field: string,
   itemId: number,
@@ -727,10 +723,6 @@ export function resolveMai2ItemName(field: string, itemId: number, catalog: Mai2
 
 export function mai2CollectibleHasImage(field: string): boolean {
   return field !== 'titleId'
-}
-
-export function mai2IsWidePreview(field: string): boolean {
-  return field === 'plateId' || field === 'frameId'
 }
 
 export function mai2CollectibleImageUrl(
@@ -1036,10 +1028,6 @@ export function resolveOn9ItemName(field: string, itemId: number, catalog: On9Co
 
 export function on9CollectibleHasImage(field: string): boolean {
   return field === 'cardId' || field === 'nameplateId' || field === 'characterId'
-}
-
-export function on9IsWidePreview(field: string): boolean {
-  return field === 'nameplateId'
 }
 
 export function on9CollectibleImageUrl(
