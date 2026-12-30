@@ -615,6 +615,7 @@ export const JA_BY_EN: Record<string, string> = {
   "Reward Claimed": "報酬受け取り済み",
   "Rival": "相手",
   "Rival added": "ライバルを追加しました",
+  "Rival list is full. Remove one to add another": "ライバルは上限です。追加するには誰かを外してください",
   "Rival removed": "ライバルを外しました",
   "Rivals": "ライバル",
   "Rivals & Friends": "ライバルとフレンド",

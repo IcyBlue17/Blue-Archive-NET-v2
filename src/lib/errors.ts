@@ -49,6 +49,7 @@ const ENTRIES: Entry[] = [
   [/^Image exceeds/, () => ({ zh: '图片太大', ja: '画像が大きすぎます' })],
   [/^Unsupported image format/, () => ({ zh: '只支持 JPEG 或 PNG 图片', ja: 'JPEG または PNG のみ対応しています' })],
   [/^Already a rival$/, () => ({ zh: '已经是Rivals了', ja: '既にライバルです' })],
+  [/^(Favorite rival|Rival) list is full$/, () => ({ zh: 'Rivals 最多 3 个', ja: 'ライバルは3人までです' })],
   [/^Cannot add yourself as rival$/, () => ({ zh: '不能把自己加为Rivals', ja: '自分をライバルに追加することはできません' })],
   [/^Already favorite$/, () => ({ zh: '已在收藏中', ja: '既にお気に入りです' })],
   [/^Leave current (team|circle) first$/, () => ({ zh: '请先退出当前团队', ja: '先に現在のチームを抜けてください' })],

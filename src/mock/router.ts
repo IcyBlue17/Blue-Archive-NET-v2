@@ -764,6 +764,7 @@ export async function mockDispatch(
         titleId: 20,
         lastPlayDate: new Date().toISOString(),
       }
+      if (state.mai2Rivals.length >= 3) throw new Error('Rival list is full')
       state.mai2Rivals.push(entry)
       saveMockState()
       return entry
@@ -909,6 +910,7 @@ export async function mockDispatch(
     if (sub === 'rivals' && m === 'POST') {
       const uname = String(payload.username ?? '') || 'arisu'
       const entry = { ...state.chu3Rivals[0], rivalExtId: ++state.nextId, userName: uname, isFavorite: false, addedAt: new Date().toISOString() }
+      if (state.chu3Rivals.length >= 3) throw new Error('Rival list is full')
       state.chu3Rivals.push(entry)
       saveMockState()
       return entry
@@ -1208,6 +1210,7 @@ export async function mockDispatch(
       if (action === 'rival/add') {
         const uname = params.get('username') || 'arisu'
         const entry = { ...state.chu3Rivals[0], rivalExtId: ++state.nextId, userName: uname, addedAt: new Date().toISOString() }
+        if (state.chu3Rivals.length >= 3) throw new Error('Rival list is full')
         state.chu3Rivals.push(entry)
         saveMockState()
         return entry
@@ -1293,6 +1296,7 @@ export async function mockDispatch(
       if (action === 'rival/add') {
         const uname = params.get('username') || 'arisu'
         const entry = { ...state.ongekiRivals[0], rivalExtId: ++state.nextId, userName: uname }
+        if (state.ongekiRivals.length >= 3) throw new Error('Rival list is full')
         state.ongekiRivals.push(entry)
         saveMockState()
         return entry

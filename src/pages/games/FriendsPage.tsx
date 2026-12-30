@@ -57,6 +57,9 @@ function resolveRivalGame(paramGame?: string, pathname = ''): RivalGame {
   return 'chu3'
 }
 
+/** The server allows this many rivals per game. */
+const RIVAL_MAX = 3
+
 export function FriendsPage({
   embedded = false,
   game: propGame,
@@ -176,6 +179,9 @@ export function FriendsPage({
     return compareRows.slice(start, start + COMPARE_PAGE_SIZE)
   }, [compareRows, safeComparePage])
 
+  const rivalCount = (game === 'chu3' ? chu3Query.data : game === 'mai2' ? mai2Query.data : ongekiQuery.data)?.length ?? 0
+  const rivalsFull = rivalCount >= RIVAL_MAX
+
   const isLoading =
     (game === 'chu3' && chu3Query.isLoading) ||
     (game === 'mai2' && mai2Query.isLoading) ||
@@ -210,13 +216,21 @@ export function FriendsPage({
               value={addUsername}
               onChange={(e) => setAddUsername(e.target.value)}
               leadingIcon={<UserPlus className="h-3.5 w-3.5" />}
-              placeholder={bi('输入对方用户名添加Rivals...', 'Enter username to add rival...')}
+              disabled={rivalsFull}
+              placeholder={
+                rivalsFull
+                  ? bi('Rivals 已满，移除后才能再添加', 'Rival list is full. Remove one to add another')
+                  : bi('输入对方用户名添加Rivals...', 'Enter username to add rival...')
+              }
             />
           </div>
-          <Button type="submit" variant="primary" size="sm" loading={addMut.isPending} disabled={!addUsername.trim()}>
+          <Button type="submit" variant="primary" size="sm" loading={addMut.isPending} disabled={rivalsFull || !addUsername.trim()}>
             <UserPlus className="h-3.5 w-3.5" />
             {bi('添加Rivals', 'Add Rival')}
           </Button>
+          <span className="text-xs tabular-nums text-fg-subtle">
+            {rivalCount}/{RIVAL_MAX}
+          </span>
         </form>
       </Card>
 
