@@ -227,6 +227,7 @@ export function AdminModerationPage() {
                   { value: 'user_name', label: 'user_name' },
                   { value: 'mai2_circle_name', label: 'mai2_circle_name' },
                   { value: 'chu3_team_name', label: 'chu3_team_name' },
+                  { value: 'chu3_team_course_name', label: 'chu3_team_course_name' },
                   { value: 'photo', label: 'photo' },
                   { value: 'portrait', label: 'portrait' },
                 ]}

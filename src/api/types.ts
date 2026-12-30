@@ -191,6 +191,8 @@ export interface MusicMeta {
   bpm?: number
   cover?: string
   notes?: Array<{ lv: number; designer?: string; notes?: number }>
+  worldsEndTag?: string
+  worldsEndStars?: number
 }
 
 export interface TrendEntry {
@@ -526,6 +528,53 @@ export interface Chu3TeamRequestBox {
     leaderCharacterId?: number
     createdAt: string
   } | null
+}
+
+export interface Chu3TeamCourseTrack {
+  track: number
+  type: 'music' | 'level'
+  musicId?: number
+  level?: number
+  title?: string
+  selectLevel?: number
+}
+
+export interface Chu3TeamCourseRanking {
+  rank: number
+  extId: number
+  userName: string
+  username?: string
+  profilePicture?: string
+  score: number
+  playCount: number
+  theoryCount: number
+  isPlayed: boolean
+  isClear: boolean
+  isFullCombo: boolean
+  isAllJustice: boolean
+  recordDate?: string
+}
+
+export interface Chu3TeamCourse {
+  orderId: number
+  courseName: string
+  ruleId: number
+  life: number
+  tracks: Chu3TeamCourseTrack[]
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+  closedAt?: string
+  canManage: boolean
+  ranking?: Chu3TeamCourseRanking[]
+}
+
+export interface Chu3TeamCourseHistory {
+  items: Chu3TeamCourse[]
+  total: number
+  page: number
+  size: number
+  totalPages: number
 }
 
 export interface Chu3LxnsImportResult {
@@ -926,7 +975,13 @@ export interface MachineWritePayload {
   memo?: string
 }
 
-export type ModerationKind = 'user_name' | 'mai2_circle_name' | 'chu3_team_name' | 'photo' | 'portrait'
+export type ModerationKind =
+  | 'user_name'
+  | 'mai2_circle_name'
+  | 'chu3_team_name'
+  | 'chu3_team_course_name'
+  | 'photo'
+  | 'portrait'
 
 export interface ReportResponse {
   status: string

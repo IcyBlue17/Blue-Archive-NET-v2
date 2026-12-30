@@ -6,6 +6,7 @@ import type {
   Chu3FavoriteBox,
   Chu3RankingEntry,
   Chu3RivalEntry,
+  Chu3TeamCourse,
   Chu3TeamDetail,
   Chu3TeamRankEntry,
   Chu3TeamRequestBox,
@@ -57,7 +58,7 @@ import type {
 import type { GameId } from '@/lib/config'
 import { avatarSvg, coverSvg, photoSvg } from './art'
 
-const STORAGE_KEY = 'banet-mock-state-v3.3'
+const STORAGE_KEY = 'banet-mock-state-v3.4'
 /** AquaDX-style `ratingComposition` block ("musicId:diff:score,…"; mai2 has a version field before the score). */
 function mockComposition(catalog: Record<string, MusicMeta>, game: GameId, count: number, offset: number): string {
   const ids = Object.keys(catalog)
@@ -172,6 +173,7 @@ export interface MockState {
   chu3Team: Chu3TeamDetail
   chu3TeamRanking: Chu3TeamRankEntry[]
   chu3TeamRequests: Chu3TeamRequestBox
+  chu3TeamCourses: Chu3TeamCourse[]
   ongekiRivals: OngekiRivalEntry[]
   ongekiProgress: OngekiProgress
   chu3UserBox: Chu3MockUserBox
@@ -1930,6 +1932,47 @@ export function createInitialMockState(): MockState {
       { rank: 2, teamId: 21, teamName: 'Abydos Runners', emblemId: 5, leaderExtId: 100401, leaderName: 'Shiroko', leaderUsername: 'shiroko', leaderProfilePicture: avatarSvg(1004, 'SH'), leaderCharacterId: 104, teamPoint: 49100, memberCount: 3 },
     ],
     chu3TeamRequests: { incoming: [], outgoing: null },
+    chu3TeamCourses: [
+      {
+        orderId: 2,
+        courseName: 'Kivotos Challenge',
+        ruleId: 1000,
+        life: 100,
+        tracks: [
+          { track: 0, type: 'music', musicId: 2041, level: 3, title: 'Titania' },
+          { track: 1, type: 'music', musicId: 2142, level: 3, title: 'World Vanquisher' },
+          { track: 2, type: 'level', selectLevel: 25 },
+        ],
+        isActive: true,
+        createdAt: daysAgoIso(3),
+        updatedAt: daysAgoIso(3),
+        canManage: true,
+        ranking: [
+          { rank: 1, extId: 100101, userName: 'Sora', username: 'sora', profilePicture: (me.profilePicture ?? undefined), score: 1004321, playCount: 4, theoryCount: 0, isPlayed: true, isClear: true, isFullCombo: true, isAllJustice: false, recordDate: hoursAgoIso(5) },
+          { rank: 0, extId: 100201, userName: 'Hina', username: 'hina', profilePicture: avatarSvg(1002, 'HI'), score: 0, playCount: 0, theoryCount: 0, isPlayed: false, isClear: false, isFullCombo: false, isAllJustice: false },
+        ],
+      },
+      {
+        orderId: 1,
+        courseName: 'Abydos Trial',
+        ruleId: 1002,
+        life: 60,
+        tracks: [
+          { track: 0, type: 'music', musicId: 2088, level: 2, title: 'BlythE' },
+          { track: 1, type: 'music', musicId: 2115, level: 3, title: 'Elemental Creation' },
+          { track: 2, type: 'level', selectLevel: 25 },
+        ],
+        isActive: false,
+        createdAt: daysAgoIso(12),
+        updatedAt: daysAgoIso(12),
+        closedAt: daysAgoIso(4),
+        canManage: true,
+        ranking: [
+          { rank: 1, extId: 100101, userName: 'Sora', username: 'sora', profilePicture: (me.profilePicture ?? undefined), score: 998120, playCount: 2, theoryCount: 0, isPlayed: true, isClear: true, isFullCombo: false, isAllJustice: false, recordDate: daysAgoIso(5) },
+          { rank: 0, extId: 100201, userName: 'Hina', username: 'hina', profilePicture: avatarSvg(1002, 'HI'), score: 0, playCount: 0, theoryCount: 0, isPlayed: false, isClear: false, isFullCombo: false, isAllJustice: false },
+        ],
+      },
+    ],
     ongekiRivals: [
       { rivalExtId: 100201, username: 'hina', userName: 'Hina', profilePicture: avatarSvg(1002, 'HI'), playerRating: 1658, highestRating: 1664, level: 74, battlePoint: 18420, bestBattlePoint: 18600, cardId: 1001, characterId: 100, nameplateId: 1, trophyId: 1 },
     ],

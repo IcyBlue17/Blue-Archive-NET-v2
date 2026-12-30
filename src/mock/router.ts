@@ -1,3 +1,4 @@
+import type { Chu3TeamCourse, Chu3TeamCourseRanking, Chu3TeamCourseTrack } from '@/api/types'
 import type { GameId } from '@/lib/config'
 import { isGameId } from '@/lib/config'
 import { avatarSvg } from './art'
@@ -969,6 +970,108 @@ export async function mockDispatch(
         lastPlayDate: new Date().toISOString(),
         warnings: [],
       }
+    }
+    if (sub === 'team/course') {
+      const courses = state.chu3TeamCourses
+      const active = courses.find((c) => c.isActive)
+      if (m === 'GET') return state.chu3Team.teamId && active ? active : null
+      if (m === 'DELETE') {
+        if (!active) throw new Error('Team course not found')
+        const now = new Date().toISOString().slice(0, 19)
+        active.isActive = false
+        active.closedAt = now
+        active.updatedAt = now
+        saveMockState()
+        return null
+      }
+      if (m === 'PUT') {
+        if (!state.chu3Team.teamId) throw new Error('Team not found')
+        const courseName = String(payload.courseName ?? '').trim()
+        const ruleId = Number(payload.ruleId ?? 1000)
+        const life = Number(payload.life ?? 100)
+        const rawTracks = Array.isArray(payload.tracks) ? (payload.tracks as Array<Record<string, unknown>>) : []
+        const tracks: Chu3TeamCourseTrack[] = [0, 1, 2].map((i) => {
+          const src = rawTracks.find((tr) => Number(tr.track) === i) ?? rawTracks[i] ?? {}
+          if (src.type === 'level') {
+            return { track: i, type: 'level', selectLevel: Number(src.selectLevel ?? 25) }
+          }
+          const musicId = Number(src.musicId ?? 0)
+          const title = state.musicCatalog.chu3[String(musicId)]?.name
+          return { track: i, type: 'music', musicId, level: Number(src.level ?? 3), ...(title ? { title } : {}) }
+        })
+        const sameConfig = (c: Chu3TeamCourse) =>
+          c.ruleId === ruleId &&
+          c.life === life &&
+          c.tracks.length === tracks.length &&
+          tracks.every((tr, i) => {
+            const orig = c.tracks[i]
+            if (!orig || orig.type !== tr.type) return false
+            if (tr.type === 'music') return orig.musicId === tr.musicId && orig.level === tr.level
+            return orig.selectLevel === tr.selectLevel
+          })
+        const now = new Date().toISOString().slice(0, 19)
+        if (active && sameConfig(active)) {
+          active.courseName = courseName
+          active.updatedAt = now
+          saveMockState()
+          return active
+        }
+        if (active) {
+          active.isActive = false
+          active.closedAt = now
+          active.updatedAt = now
+        }
+        const orderId = Math.max(0, ...courses.map((c) => c.orderId)) + 1
+        const ranking: Chu3TeamCourseRanking[] = (state.chu3Team.members ?? []).map((member) => ({
+          rank: 0,
+          extId: member.extId,
+          userName: member.userName,
+          username: member.username,
+          profilePicture: member.profilePicture,
+          score: 0,
+          playCount: 0,
+          theoryCount: 0,
+          isPlayed: false,
+          isClear: false,
+          isFullCombo: false,
+          isAllJustice: false,
+        }))
+        const created: Chu3TeamCourse = {
+          orderId,
+          courseName,
+          ruleId,
+          life,
+          tracks,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+          canManage: true,
+          ranking,
+        }
+        courses.push(created)
+        saveMockState()
+        return created
+      }
+    }
+    if (sub === 'team/course/history' && m === 'GET') {
+      const page = Math.max(0, Number(params.get('page') ?? 0) || 0)
+      const size = Math.min(50, Math.max(1, Number(params.get('size') ?? 10) || 10))
+      const items = state.chu3TeamCourses
+        .filter((c) => !c.isActive)
+        .slice()
+        .sort((a, b) => b.orderId - a.orderId)
+        .map((c) => {
+          const copy = { ...c }
+          delete copy.ranking
+          return copy
+        })
+      return paginate(items, page, size)
+    }
+    if (seg[0] === 'team' && seg[1] === 'course' && seg[2] === 'history' && seg.length === 4 && m === 'GET') {
+      const orderId = Number(seg[3])
+      const course = state.chu3TeamCourses.find((c) => c.orderId === orderId)
+      if (!course) throw new Error('Team course not found')
+      return course
     }
     if (sub === 'team') {
       if (m === 'GET') return state.chu3Team.teamId ? state.chu3Team : null

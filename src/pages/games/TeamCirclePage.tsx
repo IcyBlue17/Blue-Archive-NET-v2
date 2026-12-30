@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Crown, Flame, Inbox, LogOut, Plus, Save, Trash2, Trophy, UserPlus, Users, X } from 'lucide-react'
+import { Check, Crown, Flame, Inbox, LogOut, Plus, Save, Target, Trash2, Trophy, UserPlus, Users, X } from 'lucide-react'
 import { apiSdx } from '@/api/client'
 import type {
   Chu3TeamDetail,
@@ -45,6 +45,7 @@ import {
   toast,
 } from '@/components/ui'
 import { GameSwitcher, getErrMessage } from './shared'
+import { TeamCoursePanel } from './TeamCoursePanel'
 
 type SocialGame = 'chu3' | 'mai2'
 
@@ -84,12 +85,12 @@ export function TeamCirclePage({
   const derived = propGame ?? resolveSocialGame(params.game, location.pathname)
   const [game, setGame] = useState<SocialGame>(derived)
   const [prevDerived, setPrevDerived] = useState(derived)
+  const [tab, setTab] = useState<'my' | 'requests' | 'ranking' | 'course'>('my')
   if (derived !== prevDerived) {
     setPrevDerived(derived)
     setGame(derived)
+    if (derived !== 'chu3' && tab === 'course') setTab('my')
   }
-
-  const [tab, setTab] = useState<'my' | 'requests' | 'ranking'>('my')
   const [editName, setEditName] = useState('')
   const [editEmblem, setEditEmblem] = useState('1')
   const [classOverride, setClassOverride] = useState('-1')
@@ -269,6 +270,7 @@ export function TeamCirclePage({
   const handleGameChange = (next: GameId) => {
     if (next !== 'chu3' && next !== 'mai2') return
     setGame(next)
+    if (next !== 'chu3' && tab === 'course') setTab('my')
     if (location.pathname.startsWith('/games/')) {
       navigate(`/games/${next}/social`)
     } else if (location.pathname === '/team' || location.pathname.startsWith('/circle')) {
@@ -308,12 +310,18 @@ export function TeamCirclePage({
         />
       ) : null}
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as 'my' | 'requests' | 'ranking')}>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'my' | 'requests' | 'ranking' | 'course')}>
         <TabList>
           <Tab value="my">
             <Flame className="h-3.5 w-3.5" />
             {isChu3 ? bi('我的团队', 'My Team') : bi('我的社团', 'My Circle')}
           </Tab>
+          {isChu3 ? (
+            <Tab value="course">
+              <Target className="h-3.5 w-3.5" />
+              {bi('队伍课题', 'Team Course')}
+            </Tab>
+          ) : null}
           <Tab value="requests" badge={incomingCount || undefined}>
             <Inbox className="h-3.5 w-3.5" />
             {bi('加入申请', 'Requests')}
@@ -642,6 +650,13 @@ export function TeamCirclePage({
             </div>
           )}
         </TabPanel>
+
+        {/* ── TEAM COURSE TAB ── */}
+        {isChu3 ? (
+          <TabPanel value="course" className="space-y-4">
+            <TeamCoursePanel inTeam={hasGroup} canManage={canManage} />
+          </TabPanel>
+        ) : null}
 
         {/* ── REQUESTS TAB ── */}
         <TabPanel value="requests" className="space-y-4">
