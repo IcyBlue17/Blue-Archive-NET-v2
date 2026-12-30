@@ -219,7 +219,7 @@ export function TeamCoursePanel({ inTeam, canManage }: { inTeam: boolean; canMan
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeader>{bi('期号', 'Order', '期')}</TableHeader>
+                  <TableHeader>{bi('期号', 'Round', '期')}</TableHeader>
                   <TableHeader>{bi('课题名', 'Course', 'コース名')}</TableHeader>
                   <TableHeader>{bi('曲目', 'Songs', '楽曲')}</TableHeader>
                   <TableHeader>{bi('期间', 'Period', '期間')}</TableHeader>

@@ -46,11 +46,13 @@ export function normalizeMusicCatalog(raw: Record<string, unknown> | null | unde
     const e = v as Record<string, unknown>
     const id = Number(e.id ?? key)
     if (!Number.isFinite(id)) continue
+    // Purely numeric titles and artists come as JSON numbers.
+    const artist = e.artist ?? e.composer
     out[key] = {
       ...(e as unknown as MusicMeta),
       id,
       name: String(e.name ?? `#${id}`),
-      artist: (e.artist ?? e.composer ?? undefined) as string | undefined,
+      artist: artist != null ? String(artist) : undefined,
     }
   }
   return out

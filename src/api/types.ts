@@ -192,7 +192,6 @@ export interface MusicMeta {
   cover?: string
   notes?: Array<{ lv: number; designer?: string; notes?: number }>
   worldsEndTag?: string
-  worldsEndStars?: number
 }
 
 export interface TrendEntry {

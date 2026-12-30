@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { apiSdx } from '@/api/client'
 import type { Chu3TeamCourse, Chu3TeamCourseTrack, MusicMeta } from '@/api/types'
+import { levelLabel } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import {
   Badge,
@@ -21,7 +22,6 @@ import { getErrMessage, getMusicMeta, MusicJacket, useMusicCatalog } from './sha
 export type Bi = (zh: string, en: string, ja?: string) => string
 
 export const DIFF_NAMES = ['BASIC', 'ADVANCED', 'EXPERT', 'MASTER'] as const
-const DIFF_SHORT = ['BSC', 'ADV', 'EXP', 'MAS'] as const
 
 /** Allowed `selectLevel` values: Lv1–Lv6 without `+`, then Lv7–Lv15 with `+`. */
 export const SELECT_LEVELS: number[] = [1, 3, 5, 7, 9, 11, 13, ...Array.from({ length: 17 }, (_, i) => 14 + i)]
@@ -45,8 +45,8 @@ export function availableLevels(meta: MusicMeta | undefined): number[] {
 }
 
 export function isSelectableSong(meta: MusicMeta): boolean {
-  if (meta.id >= 8000) return false
-  if ((meta.worldsEndStars ?? 0) > 0) return false
+  // The server only accepts positive song ids.
+  if (meta.id <= 0 || meta.id >= 8000) return false
   if (meta.worldsEndTag && meta.worldsEndTag !== 'Invalid') return false
   return availableLevels(meta).length > 0
 }
@@ -77,7 +77,7 @@ export function trackSummary(
     const lv = selectLevelLabel(track.selectLevel ?? 0)
     return bi(`${lv} 随机`, `${lv} Random`, `${lv} ランダム`)
   }
-  const diff = track.level != null ? (DIFF_SHORT[track.level] ?? '') : ''
+  const diff = track.level != null ? levelLabel('chu3', track.level) : ''
   return `${trackMusicName(catalog, track)} ${diff}`.trim()
 }
 
@@ -256,7 +256,7 @@ export function TeamCourseEditor({
             <p className="rounded-md border border-warning/30 bg-warning-subtle px-3 py-2 text-xs text-warning">
               {bi(
                 '修改曲目、规则或 LIFE 会开始新一期，排名从零开始。',
-                'Changing songs, rule or LIFE starts a new order; rankings reset to zero.',
+                'Changing songs, rule or LIFE starts a new round with an empty ranking.',
                 '楽曲・ルール・LIFE を変更すると新しい期が始まり、ランキングはゼロからになります。',
               )}
             </p>
@@ -268,7 +268,7 @@ export function TeamCourseEditor({
             required
             error={
               nameTooLong
-                ? bi('课题名最多 20 个字符', 'Course name can be at most 20 characters', '課題名は20文字以内にしてください')
+                ? bi('课题名最多 20 个字符', 'Course name can be at most 20 characters', 'コース名は20文字以内にしてください')
                 : undefined
             }
             hint={`${nameLength} / 20`}
@@ -336,14 +336,14 @@ export function TeamCourseEditor({
         }}
         onConfirm={() => saveMut.mutate()}
         loading={saveMut.isPending}
-        title={bi('开始新一期课题？', 'Start a new order?', '新しい期のコースを開始しますか？')}
+        title={bi('开始新一期课题？', 'Start a new round?', '新しい期のコースを開始しますか？')}
         confirmLabel={t('common.confirm')}
         cancelLabel={t('common.cancel')}
       >
         <p className="text-sm text-fg-muted">
           {bi(
             '当前一期会移到往期，可以在往期里查看。',
-            'The current order moves to Past courses, where you can still view it.',
+            'The current round moves to Past courses, where you can still view it.',
             '現在の期は過去のコースに移動し、過去のコースから確認できます。',
           )}
         </p>
